@@ -12,7 +12,7 @@
     return;
   }
 
-  const SORT_PLAY_VERSION = "6.15.0";
+  const SORT_PLAY_VERSION = "6.16.0";
 
   const SCHEDULER_INTERVAL_MINUTES = 10;
   const RANDOM_GENRE_HISTORY_SIZE = 200;
@@ -7153,48 +7153,378 @@
       };
   }
 
+  const LFM_KEY_VERSION = "3";
   const REMOTE_KEY_VERSION = "2";
+  const LFM_RATE_CONFIG = {
+    rpsPerKey: 3.5,
+    burstPerKey: 2,
+    maxInFlightPerKey: 3,
+    maxTotalRps: 80,
+    maxTotalInFlight: 60,
+    rateLimitCooldownMs: 20000,
+    keyCacheTtlMs: 24 * 60 * 60 * 1000,
+    softRevokeTtlMs: 12 * 60 * 60 * 1000,
+    revokedRefreshCooldownMs: 15 * 60 * 1000,
+    exhaustedRefreshCooldownMs: 2 * 60 * 1000,
+    minAdaptiveScale: 0.35
+  };
+  const LFM_PRIORITY = { HIGH: 0, NORMAL: 1, LOW: 2 };
 
   let L_F_M_Key_Pool = [];
+  let pendingLfmKeysFetch = null;
+  let lfmLastRemoteFetchTs = 0;
+  let lfmKeysFetchedAt = 0;
+  const lfmSoftRevokedTs = new Map();
+  const lfmSessionRevokedKeys = new Set();
 
-  async function fetchLastFmKeys() {
-    try {
-      const cachedVersion = localStorage.getItem("sort-play-lfm-key-version");
-      if (cachedVersion === REMOTE_KEY_VERSION) {
-        const cachedKeys = localStorage.getItem("sort-play-lfm-keys");
-        if (cachedKeys) {
-          try {
-            L_F_M_Key_Pool = JSON.parse(cachedKeys);
-            if (L_F_M_Key_Pool.length > 0) return;
-          } catch(err) {}
-        }
-      }
+  function getActiveLfmKeys() {
+    return L_F_M_Key_Pool.filter(k => k && !revokedLfmKeys.has(k));
+  }
 
-      const res = await fetch("https://lfm-token-proxy.niko2nio2.workers.dev/", {
-        headers: { "X-Sort-Play-Access": "sp-token-request-v1" }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        L_F_M_Key_Pool = data.keys || [];
-        if (L_F_M_Key_Pool.length > 0) {
-          localStorage.setItem("sort-play-lfm-keys", JSON.stringify(L_F_M_Key_Pool));
-          localStorage.setItem("sort-play-lfm-key-version", REMOTE_KEY_VERSION);
-        }
+  function getLfmWorkerConcurrency(mode = 'normal') {
+    const activeCount = Math.max(1, getActiveLfmKeys().length);
+    const perKey = LFM_RATE_CONFIG.maxInFlightPerKey;
+    const cap = Math.min(LFM_RATE_CONFIG.maxTotalInFlight, activeCount * perKey);
+    if (mode === 'background') return Math.max(1, Math.min(cap, Math.ceil(cap * 0.65)));
+    if (mode === 'gentle') return Math.max(1, Math.min(cap, activeCount * Math.max(1, perKey - 1)));
+    return Math.max(1, cap);
+  }
+
+  function persistLfmKeyCache() {
+    if (!L_F_M_Key_Pool.length) return;
+    const now = Date.now();
+    const dead = {};
+    for (const [k, ts] of lfmSoftRevokedTs.entries()) {
+      if ((now - ts) < LFM_RATE_CONFIG.softRevokeTtlMs && L_F_M_Key_Pool.includes(k)) {
+        dead[k] = ts;
       }
-    } catch (e) {
-      console.error("[Sort-Play] Failed to fetch Last.fm keys", e);
     }
+    localStorage.setItem("sort-play-lfm-keys", JSON.stringify({
+      keys: L_F_M_Key_Pool,
+      fetchedAt: lfmKeysFetchedAt || now,
+      dead
+    }));
+    localStorage.setItem("sort-play-lfm-key-version", LFM_KEY_VERSION);
+  }
+
+  async function fetchLastFmKeys(forceRefresh = false) {
+    if (pendingLfmKeysFetch) return pendingLfmKeysFetch;
+
+    const now = Date.now();
+    let fallbackCachedKeys = [];
+
+    const cachedVersion = localStorage.getItem("sort-play-lfm-key-version");
+    const rawCached = localStorage.getItem("sort-play-lfm-keys");
+    if (rawCached) {
+      try {
+        const parsed = JSON.parse(rawCached);
+        const parsedKeys = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.keys) ? parsed.keys : []);
+        const fetchedAt = typeof parsed?.fetchedAt === 'number' ? parsed.fetchedAt : 0;
+        const deadMap = (parsed && !Array.isArray(parsed) && parsed.dead && typeof parsed.dead === 'object') ? parsed.dead : {};
+
+        if (parsedKeys.length > 0 && cachedVersion === LFM_KEY_VERSION) {
+          fallbackCachedKeys = parsedKeys;
+          for (const [k, ts] of Object.entries(deadMap)) {
+            if (typeof ts === 'number' && (now - ts) < LFM_RATE_CONFIG.softRevokeTtlMs && parsedKeys.includes(k)) {
+              lfmSoftRevokedTs.set(k, ts);
+              revokedLfmKeys.add(k);
+            }
+          }
+          const isFresh = fetchedAt > 0 && (now - fetchedAt) < LFM_RATE_CONFIG.keyCacheTtlMs;
+          const hasLiveCached = parsedKeys.some(k => !revokedLfmKeys.has(k));
+          if (!forceRefresh && isFresh && hasLiveCached) {
+            L_F_M_Key_Pool = parsedKeys;
+            lfmKeysFetchedAt = fetchedAt;
+            lfmScheduler.pump();
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+
+    pendingLfmKeysFetch = (async () => {
+      try {
+        lfmLastRemoteFetchTs = Date.now();
+        const res = await fetch("https://lfm-token-proxy.niko2nio2.workers.dev/", {
+          headers: { "X-Sort-Play-Access": "sp-token-request-v1" }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const remoteKeys = Array.isArray(data?.keys) ? [...new Set(data.keys.filter(Boolean))] : [];
+          if (remoteKeys.length > 0) {
+            const prevSet = new Set(L_F_M_Key_Pool.length ? L_F_M_Key_Pool : fallbackCachedKeys);
+            const changed = remoteKeys.length !== prevSet.size || remoteKeys.some(k => !prevSet.has(k));
+            L_F_M_Key_Pool = remoteKeys;
+            lfmKeysFetchedAt = Date.now();
+            if (changed) {
+              for (const k of remoteKeys) {
+                if (!lfmSessionRevokedKeys.has(k)) {
+                  revokedLfmKeys.delete(k);
+                  lfmSoftRevokedTs.delete(k);
+                }
+              }
+            }
+            for (const k of [...revokedLfmKeys]) {
+              if (!remoteKeys.includes(k)) {
+                revokedLfmKeys.delete(k);
+                lfmSoftRevokedTs.delete(k);
+              }
+            }
+            if (!remoteKeys.some(k => !revokedLfmKeys.has(k))) {
+              for (const k of remoteKeys) {
+                if (!lfmSessionRevokedKeys.has(k)) {
+                  revokedLfmKeys.delete(k);
+                  lfmSoftRevokedTs.delete(k);
+                }
+              }
+            }
+            persistLfmKeyCache();
+            return;
+          }
+        }
+      } catch (e) {
+        console.error("[Sort-Play] Failed to fetch Last.fm keys", e);
+      } finally {
+        if (L_F_M_Key_Pool.length === 0 && fallbackCachedKeys.length > 0) {
+          L_F_M_Key_Pool = fallbackCachedKeys;
+        }
+        pendingLfmKeysFetch = null;
+        lfmScheduler.pump();
+      }
+    })();
+
+    return pendingLfmKeysFetch;
   }
 
   function getNextLfmKey() {
-    if (L_F_M_Key_Pool.length === 0) return null;
-    let validKeys = L_F_M_Key_Pool.filter(key => !revokedLfmKeys.has(key));
+    const validKeys = getActiveLfmKeys();
     if (validKeys.length === 0) return null;
-    const keyIndex = lfmKeyIndex % validKeys.length;
-    const key = validKeys[keyIndex];
+    const key = validKeys[lfmKeyIndex % validKeys.length];
     lfmKeyIndex++;
     return key;
   }
+
+  const lfmScheduler = {
+    keyStates: new Map(),
+    waitQueue: [],
+    seq: 0,
+    rateScale: 1,
+    cleanSinceScale: 0,
+    lastRateLimitTs: 0,
+    pumpTimer: null,
+    pumpDueAt: 0,
+
+    getState(key, now) {
+      let st = this.keyStates.get(key);
+      if (!st) {
+        st = { key, tokens: LFM_RATE_CONFIG.burstPerKey, lastRefill: now, inFlight: 0, cooldownUntil: 0 };
+        this.keyStates.set(key, st);
+      }
+      return st;
+    },
+
+    getTotalInFlight() {
+      let total = 0;
+      for (const st of this.keyStates.values()) total += st.inFlight;
+      return total;
+    },
+
+    getEffectiveRpsPerKey(activeCount) {
+      const base = Math.min(LFM_RATE_CONFIG.rpsPerKey, LFM_RATE_CONFIG.maxTotalRps / Math.max(1, activeCount));
+      return Math.max(0.25, base * this.rateScale);
+    },
+
+    tryAcquire(now, excludeKeys) {
+      const activeKeys = getActiveLfmKeys();
+      if (activeKeys.length === 0) return { key: null, waitMs: Infinity, exhausted: true };
+
+      const effMaxTotalInFlight = Math.min(LFM_RATE_CONFIG.maxTotalInFlight, activeKeys.length * LFM_RATE_CONFIG.maxInFlightPerKey);
+      if (this.getTotalInFlight() >= effMaxTotalInFlight) {
+        return { key: null, waitMs: Infinity, exhausted: false };
+      }
+
+      const effRps = this.getEffectiveRpsPerKey(activeKeys.length);
+      const ignoreExclude = !excludeKeys || excludeKeys.size === 0 || activeKeys.every(k => excludeKeys.has(k));
+
+      let bestIdx = -1;
+      let bestState = null;
+      let earliestWaitMs = Infinity;
+      const startIdx = lfmKeyIndex % activeKeys.length;
+
+      for (let offset = 0; offset < activeKeys.length; offset++) {
+        const idx = (startIdx + offset) % activeKeys.length;
+        const key = activeKeys[idx];
+        const st = this.getState(key, now);
+
+        if (st.cooldownUntil > 0) {
+          if (now >= st.cooldownUntil) {
+            st.cooldownUntil = 0;
+            st.tokens = Math.min(1, LFM_RATE_CONFIG.burstPerKey);
+            st.lastRefill = now;
+          } else {
+            st.tokens = 0;
+            st.lastRefill = now;
+          }
+        } else {
+          const elapsedSec = Math.max(0, (now - st.lastRefill) / 1000);
+          if (elapsedSec > 0) {
+            st.tokens = Math.min(LFM_RATE_CONFIG.burstPerKey, st.tokens + elapsedSec * effRps);
+            st.lastRefill = now;
+          }
+        }
+
+        if (!ignoreExclude && excludeKeys.has(key)) continue;
+        if (st.inFlight >= LFM_RATE_CONFIG.maxInFlightPerKey) continue;
+
+        if (st.cooldownUntil > now) {
+          const w = st.cooldownUntil - now + 25;
+          if (w < earliestWaitMs) earliestWaitMs = w;
+          continue;
+        }
+
+        if (st.tokens >= 1) {
+          if (!bestState || st.inFlight < bestState.inFlight) {
+            bestState = st;
+            bestIdx = idx;
+            if (st.inFlight === 0) break;
+          }
+        } else {
+          const w = Math.ceil(((1 - st.tokens) / effRps) * 1000);
+          if (w < earliestWaitMs) earliestWaitMs = w;
+        }
+      }
+
+      if (bestState) {
+        bestState.tokens = Math.max(0, bestState.tokens - 1);
+        bestState.inFlight += 1;
+        lfmKeyIndex = (bestIdx + 1) % activeKeys.length;
+        return { key: bestState.key, waitMs: 0, exhausted: false };
+      }
+
+      return { key: null, waitMs: earliestWaitMs, exhausted: false };
+    },
+
+    schedulePump(delayMs) {
+      if (!Number.isFinite(delayMs) || delayMs === Infinity) return;
+      const clamped = Math.max(10, Math.ceil(delayMs));
+      const dueAt = Date.now() + clamped;
+      if (this.pumpTimer && this.pumpDueAt <= dueAt) return;
+      if (this.pumpTimer) clearTimeout(this.pumpTimer);
+      this.pumpDueAt = dueAt;
+      this.pumpTimer = setTimeout(() => {
+        this.pumpTimer = null;
+        this.pumpDueAt = 0;
+        this.pump();
+      }, clamped);
+    },
+
+    pump() {
+      if (this.waitQueue.length === 0) return;
+
+      const now = Date.now();
+      let minWaitMs = Infinity;
+
+      for (let i = 0; i < this.waitQueue.length; ) {
+        const waiter = this.waitQueue[i];
+        const res = this.tryAcquire(now, waiter.excludeKeys);
+        if (res.exhausted) {
+          if (pendingLfmKeysFetch) return;
+          if ((now - lfmLastRemoteFetchTs) >= LFM_RATE_CONFIG.exhaustedRefreshCooldownMs) {
+            fetchLastFmKeys(true).catch(() => {});
+            return;
+          }
+          const drained = this.waitQueue.splice(0, this.waitQueue.length);
+          drained.forEach(w => w.resolve(null));
+          return;
+        }
+        if (res.key) {
+          this.waitQueue.splice(i, 1);
+          waiter.resolve(res.key);
+          continue;
+        }
+        if (res.waitMs < minWaitMs) minWaitMs = res.waitMs;
+        if (!waiter.excludeKeys || waiter.excludeKeys.size === 0) break;
+        i++;
+      }
+
+      if (this.waitQueue.length > 0 && Number.isFinite(minWaitMs)) {
+        this.schedulePump(minWaitMs);
+      }
+    },
+
+    async acquire(priority = LFM_PRIORITY.NORMAL, excludeKeys = null) {
+      if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
+      if (getActiveLfmKeys().length === 0 && (Date.now() - lfmLastRemoteFetchTs) >= LFM_RATE_CONFIG.exhaustedRefreshCooldownMs) {
+        await fetchLastFmKeys(true);
+      }
+
+      if (this.waitQueue.length === 0) {
+        const res = this.tryAcquire(Date.now(), excludeKeys);
+        if (res.key) return res.key;
+        if (res.exhausted && !pendingLfmKeysFetch) return null;
+      }
+
+      return new Promise(resolve => {
+        const entry = { priority, seq: ++this.seq, excludeKeys, resolve };
+        let pos = this.waitQueue.length;
+        while (pos > 0) {
+          const prev = this.waitQueue[pos - 1];
+          if (prev.priority < priority || (prev.priority === priority && prev.seq < entry.seq)) break;
+          pos--;
+        }
+        this.waitQueue.splice(pos, 0, entry);
+        this.pump();
+      });
+    },
+
+    release(key) {
+      const st = this.keyStates.get(key);
+      if (st && st.inFlight > 0) st.inFlight -= 1;
+      this.pump();
+    },
+
+    onSuccess() {
+      if (this.rateScale >= 1) return;
+      const now = Date.now();
+      if ((now - this.lastRateLimitTs) < 10000) return;
+      this.cleanSinceScale++;
+      if (this.cleanSinceScale >= 10) {
+        this.cleanSinceScale = 0;
+        this.rateScale = Math.min(1, Number((this.rateScale + 0.05).toFixed(2)));
+      }
+    },
+
+    onRateLimit(key, retryAfterMs = 0) {
+      const now = Date.now();
+      const st = this.getState(key, now);
+      const cooldown = retryAfterMs > 0
+        ? Math.min(60000, Math.max(5000, retryAfterMs))
+        : LFM_RATE_CONFIG.rateLimitCooldownMs;
+      st.cooldownUntil = Math.max(st.cooldownUntil, now + cooldown);
+      st.tokens = 0;
+      st.lastRefill = now;
+      if ((now - this.lastRateLimitTs) >= 1500) {
+        this.rateScale = Math.max(LFM_RATE_CONFIG.minAdaptiveScale, Number((this.rateScale * 0.7).toFixed(2)));
+        this.lastRateLimitTs = now;
+      }
+      this.cleanSinceScale = 0;
+    },
+
+    onKeyRevoked(key) {
+      if (!key) return;
+      const isNew = !revokedLfmKeys.has(key);
+      revokedLfmKeys.add(key);
+      lfmSessionRevokedKeys.add(key);
+      lfmSuspectKeyStrikes.delete(key);
+      lfmSoftRevokedTs.set(key, Date.now());
+      if (isNew) {
+        persistLfmKeyCache();
+        if ((Date.now() - lfmLastRemoteFetchTs) >= LFM_RATE_CONFIG.revokedRefreshCooldownMs) {
+          fetchLastFmKeys(true).catch(() => {});
+        }
+      }
+    }
+  };
 
   let Ge_mini_Key_Pool = [];
 
@@ -7240,6 +7570,7 @@
   let lfmGatewayHasWorkingKey = false;
   const lfmSuspectKeyStrikes = new Map();
   const inFlightLfmTrackInfo = new Map();
+  const inFlightLfmLastScrobbled = new Map();
   const inFlightLfmTrends = new Map();
   const pendingLfmArtistFetches = new Map();
   const pendingLfmTrackGenresFetches = new Map();
@@ -7249,171 +7580,278 @@
     'artist.gettoptracks', 'artist.gettopalbums'
   ]);
 
-  async function fetchLfmWithGateway(params) {
+  async function fetchLfmWithGateway(params, options = {}) {
     if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
+    const priority = options?.priority ?? LFM_PRIORITY.NORMAL;
     let networkErrorRetries = 0;
+    let rateLimitRetries = 0;
+    let transientRetries = 0;
+    const triedSuspectKeys = new Set();
 
-    const checkKeyStatus = async (response) => {
-        if (response.status !== 403 && response.status !== 401) return 'ok';
-        try {
-            const contentType = (response.headers.get('content-type') || '').toLowerCase();
-            const text = await response.clone().text();
-            if (!text) return 'suspect_403';
-            try {
-                const data = JSON.parse(text);
-                if (data && (data.error === 10 || data.error === 26 || /invalid api key|suspended api key/i.test(data.message || ''))) {
-                    return 'revoked';
-                }
-                if (data && typeof data.error === 'number') return 'lfm_error';
-            } catch (_) {
-                if (/invalid api key|suspended api key|error code="(10|26)"/i.test(text)) {
-                    return 'revoked';
-                }
-                if (contentType.includes('text/html') || /<!doctype html|<html\b/i.test(text)) {
-                    return 'waf_blocked';
-                }
-            }
-            return 'suspect_403';
-        } catch (_) {
-            return 'waf_blocked';
-        }
+    const makeReplayResponse = (response, text) => {
+        const status = (response.status >= 200 && response.status <= 599) ? response.status : 502;
+        const noBody = status === 204 || status === 205 || status === 304;
+        const headers = new Headers();
+        const ct = response.headers.get('content-type');
+        if (ct) headers.set('content-type', ct);
+        return new Response(noBody ? null : text, { status, statusText: response.statusText || '', headers });
     };
 
-    const handleGatewayKeyCheck = async (response, apiKey) => {
-        const status = await checkKeyStatus(response);
-        if (status === 'revoked') {
-            console.warn(`Last.fm request failed with Invalid Key. Revoking key ...${apiKey.slice(-4)} and retrying.`);
-            revokedLfmKeys.add(apiKey);
-            lfmSuspectKeyStrikes.delete(apiKey);
-            return { shouldRetry: true, status };
+    const parseRetryAfterMs = (response) => {
+        const raw = response.headers.get('retry-after');
+        if (!raw) return 0;
+        const secs = Number(raw);
+        if (Number.isFinite(secs) && secs > 0) return secs * 1000;
+        const dt = Date.parse(raw);
+        return Number.isFinite(dt) ? Math.max(0, dt - Date.now()) : 0;
+    };
+
+    const classifyLfmResponse = (response, text) => {
+        const status = response.status;
+        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+        const trimmed = (text || '').trim();
+        let data = null;
+
+        if (trimmed && (!response.ok || trimmed.length <= 512 || trimmed.startsWith('{"error"'))) {
+            try { data = JSON.parse(trimmed); } catch (_) {}
         }
-        if (status === 'suspect_403' || status === 'waf_blocked') {
-            const remainingValidKeys = L_F_M_Key_Pool.length - revokedLfmKeys.size;
-            if (status === 'suspect_403' && lfmGatewayHasWorkingKey) {
+
+        if (data && typeof data.error === 'number') {
+            const msg = data.message || '';
+            if (data.error === 10 || data.error === 26 || data.error === 33 || /invalid api key|suspended api key|pro required/i.test(msg)) {
+                return { kind: 'revoked', isJson: true, retryAfterMs: 0 };
+            }
+            if (data.error === 29 || /rate limit/i.test(msg)) {
+                return { kind: 'rate_limited', isJson: true, retryAfterMs: parseRetryAfterMs(response) };
+            }
+            if (data.error === 8 || data.error === 11 || data.error === 16) {
+                return { kind: 'transient', isJson: true, retryAfterMs: 0 };
+            }
+            return { kind: 'lfm_error', isJson: true, retryAfterMs: 0 };
+        }
+
+        if (status === 429) {
+            return { kind: 'rate_limited', isJson: false, retryAfterMs: parseRetryAfterMs(response) };
+        }
+
+        if (status === 403 || status === 401) {
+            if (!trimmed) return { kind: 'suspect_403', isJson: false, retryAfterMs: 0 };
+            if (/invalid api key|suspended api key|pro required|error code="(10|26|33)"/i.test(trimmed)) {
+                return { kind: 'revoked', isJson: false, retryAfterMs: 0 };
+            }
+            if (contentType.includes('text/html') || /<!doctype html|<html\b/i.test(trimmed)) {
+                return { kind: 'waf_blocked', isJson: false, retryAfterMs: 0 };
+            }
+            return { kind: 'suspect_403', isJson: false, retryAfterMs: 0 };
+        }
+
+        if (status >= 500 || status === 0 || (response.ok && !trimmed)) {
+            return { kind: 'transient', isJson: false, retryAfterMs: 0 };
+        }
+
+        return { kind: 'ok', isJson: Boolean(data), retryAfterMs: 0 };
+    };
+
+    const markDirectHealthy = (apiKey) => {
+        lfmDirectHasSucceeded = true;
+        lfmDirectConsecutive403 = 0;
+        lfmDirectFailureStrikes = 0;
+        lfmDirectLastStrikeTs = 0;
+        lfmSuspectKeyStrikes.delete(apiKey);
+    };
+
+    const handleGatewayKeyCheck = (response, text, apiKey) => {
+        const info = classifyLfmResponse(response, text);
+        if (info.kind === 'revoked') {
+            console.warn(`Last.fm request failed with Invalid/Revoked Key. Revoking key ...${apiKey.slice(-4)} and retrying.`);
+            lfmScheduler.onKeyRevoked(apiKey);
+            return { action: 'retry', info };
+        }
+        if (info.kind === 'rate_limited') {
+            lfmGatewayHasWorkingKey = true;
+            lfmSuspectKeyStrikes.delete(apiKey);
+            lfmScheduler.onRateLimit(apiKey, info.retryAfterMs);
+            if (rateLimitRetries < 4) {
+                rateLimitRetries++;
+                return { action: 'retry', info };
+            }
+            return { action: 'return', info };
+        }
+        if (info.kind === 'transient') {
+            if (transientRetries < 3) {
+                const waitMs = 500 * Math.pow(2, transientRetries) + Math.floor(Math.random() * 250);
+                transientRetries++;
+                return { action: 'backoff', waitMs, info };
+            }
+            return { action: 'return', info };
+        }
+        if (info.kind === 'suspect_403' || info.kind === 'waf_blocked') {
+            const remainingValidKeys = getActiveLfmKeys().length;
+            if (info.kind === 'suspect_403' && lfmGatewayHasWorkingKey) {
                 const strikes = (lfmSuspectKeyStrikes.get(apiKey) || 0) + 1;
                 lfmSuspectKeyStrikes.set(apiKey, strikes);
                 if (strikes >= 2 && remainingValidKeys > 1) {
                     console.warn(`Last.fm key ...${apiKey.slice(-4)} repeatedly returned 403 on gateway. Revoking and retrying.`);
-                    revokedLfmKeys.add(apiKey);
-                    lfmSuspectKeyStrikes.delete(apiKey);
-                    return { shouldRetry: true, status };
+                    lfmScheduler.onKeyRevoked(apiKey);
+                    return { action: 'retry', info };
                 }
             }
             if (remainingValidKeys > 1 && networkErrorRetries < 2) {
+                triedSuspectKeys.add(apiKey);
                 networkErrorRetries++;
-                return { shouldRetry: true, status };
+                return { action: 'retry', info };
             }
-        } else if (response.ok || status === 'lfm_error') {
+        } else if (response.ok || info.kind === 'lfm_error') {
             lfmGatewayHasWorkingKey = true;
             lfmSuspectKeyStrikes.delete(apiKey);
+            lfmScheduler.onSuccess();
         }
-        return { shouldRetry: false, status };
+        return { action: 'return', info };
     };
 
-    const method = (params.get('method') || '').toLowerCase();
+    const reqParams = new URLSearchParams(params);
+    const method = (reqParams.get('method') || '').toLowerCase();
     const shouldDoubleEncodePlus = LFM_DOUBLE_ENCODE_PLUS_METHODS.has(method);
+    const maxLoopIterations = Math.max(25, L_F_M_Key_Pool.length + 18);
 
-    while (true) {
-        const apiKey = getNextLfmKey();
+    for (let iter = 0; iter < maxLoopIterations; iter++) {
+        const apiKey = await lfmScheduler.acquire(priority, triedSuspectKeys.size ? triedSuspectKeys : null);
         if (!apiKey) {
-            throw new Error("All Last.fm API keys are invalid or have been revoked.");
+            const err = new Error("All Last.fm API keys are invalid or have been revoked.");
+            err.isLfmKeysExhausted = true;
+            throw err;
         }
-        params.set('api_key', apiKey);
-        const rawQuery = params.toString().replace(/\+/g, '%20');
+
+        reqParams.set('api_key', apiKey);
+        const rawQuery = reqParams.toString().replace(/\+/g, '%20');
         const queryString = shouldDoubleEncodePlus ? rawQuery.replace(/%2B/ig, '%252B') : rawQuery;
         const directUrl = `${CONFIG.lastfm.baseUrl}?${queryString}`;
         const gatewayUrl = `${GATEWAY_URL}${encodeURIComponent(directUrl)}`;
 
-        if (useLfmGateway) {
-            try {
-                const response = await fetch(gatewayUrl);
-                const { shouldRetry } = await handleGatewayKeyCheck(response, apiKey);
-                if (shouldRetry) continue;
-                return response;
-            } catch (gatewayError) {
-                if (networkErrorRetries < 2) {
-                    networkErrorRetries++;
-                    await new Promise(r => setTimeout(r, 1000));
-                    continue;
-                }
-                throw gatewayError;
-            }
-        } else {
-            let response;
-            let needsGateway = false;
-            let isDirectBlocked403 = false;
-            try {
-                const directFetchOpts = (!lfmDirectHasSucceeded && typeof AbortSignal?.timeout === 'function')
-                    ? { signal: AbortSignal.timeout(8000) }
-                    : undefined;
-                response = await fetch(directUrl, directFetchOpts);
-                const directKeyStatus = await checkKeyStatus(response);
-
-                if (directKeyStatus === 'revoked') {
-                    lfmDirectHasSucceeded = true;
-                    lfmDirectConsecutive403 = 0;
-                    lfmDirectFailureStrikes = 0;
-                    lfmDirectLastStrikeTs = 0;
-                    console.warn(`Last.fm direct request returned Invalid Key for ...${apiKey.slice(-4)}. Revoking and retrying.`);
-                    revokedLfmKeys.add(apiKey);
-                    continue;
-                } else if (directKeyStatus === 'waf_blocked' || directKeyStatus === 'suspect_403') {
-                    console.warn(`Last.fm direct request blocked with ${response.status}. Trying gateway.`);
-                    needsGateway = true;
-                    isDirectBlocked403 = true;
-                } else {
-                    if (response.status < 500) {
-                        lfmDirectHasSucceeded = true;
-                        lfmDirectConsecutive403 = 0;
-                        lfmDirectFailureStrikes = 0;
-                        lfmDirectLastStrikeTs = 0;
-                        lfmSuspectKeyStrikes.delete(apiKey);
-                    }
-                    return response;
-                }
-            } catch (error) {
-                needsGateway = true;
-            }
-
-            if (!needsGateway) {
-                return response;
-            }
-
-            try {
-                response = await fetch(gatewayUrl);
-                const { shouldRetry, status: gwStatus } = await handleGatewayKeyCheck(response, apiKey);
-                if (shouldRetry) continue;
-
-                if (response.ok || gwStatus === 'lfm_error') {
-                    if (isDirectBlocked403) {
-                        lfmDirectConsecutive403++;
-                        if (lfmDirectConsecutive403 >= 3) {
-                            console.log("Last.fm direct 403 block confirmed. Using gateway for the rest of the session.");
-                            useLfmGateway = true;
-                        }
+        let stepResult = null;
+        try {
+            if (useLfmGateway) {
+                try {
+                    const gwFetchOpts = typeof AbortSignal?.timeout === 'function' ? { signal: AbortSignal.timeout(20000) } : undefined;
+                    const response = await fetch(gatewayUrl, gwFetchOpts);
+                    const text = await response.text();
+                    const check = handleGatewayKeyCheck(response, text, apiKey);
+                    stepResult = check.action === 'return'
+                        ? { done: true, response: makeReplayResponse(response, text) }
+                        : { done: false, waitMs: check.waitMs || 0 };
+                } catch (gatewayError) {
+                    if (networkErrorRetries < 2) {
+                        networkErrorRetries++;
+                        stepResult = { done: false, waitMs: 1000 };
                     } else {
-                        const now = Date.now();
-                        if (now - lfmDirectLastStrikeTs >= 2500) {
-                            lfmDirectFailureStrikes++;
-                            lfmDirectLastStrikeTs = now;
-                            if (lfmDirectFailureStrikes >= 5) {
-                                console.log("Last.fm direct connection persistently unreachable. Using gateway for the rest of the session.");
-                                useLfmGateway = true;
+                        throw gatewayError;
+                    }
+                }
+            } else {
+                let needsGateway = false;
+                let isDirectBlocked403 = false;
+
+                try {
+                    const directTimeoutMs = lfmDirectHasSucceeded ? 15000 : 8000;
+                    const directFetchOpts = typeof AbortSignal?.timeout === 'function' ? { signal: AbortSignal.timeout(directTimeoutMs) } : undefined;
+                    const response = await fetch(directUrl, directFetchOpts);
+                    const text = await response.text();
+                    const directInfo = classifyLfmResponse(response, text);
+
+                    if (directInfo.kind === 'revoked') {
+                        markDirectHealthy(apiKey);
+                        console.warn(`Last.fm direct request returned Invalid/Revoked Key for ...${apiKey.slice(-4)}. Revoking and retrying.`);
+                        lfmScheduler.onKeyRevoked(apiKey);
+                        stepResult = { done: false, waitMs: 0 };
+                    } else if (directInfo.kind === 'rate_limited') {
+                        markDirectHealthy(apiKey);
+                        lfmScheduler.onRateLimit(apiKey, directInfo.retryAfterMs);
+                        if (rateLimitRetries < 4) {
+                            rateLimitRetries++;
+                            stepResult = { done: false, waitMs: 0 };
+                        } else {
+                            stepResult = { done: true, response: makeReplayResponse(response, text) };
+                        }
+                    } else if (directInfo.kind === 'transient') {
+                        if (!lfmDirectHasSucceeded && response.status >= 500 && !directInfo.isJson) {
+                            needsGateway = true;
+                        } else {
+                            if (directInfo.isJson) markDirectHealthy(apiKey);
+                            if (transientRetries < 3) {
+                                const waitMs = 500 * Math.pow(2, transientRetries) + Math.floor(Math.random() * 250);
+                                transientRetries++;
+                                stepResult = { done: false, waitMs };
+                            } else {
+                                stepResult = { done: true, response: makeReplayResponse(response, text) };
                             }
                         }
+                    } else if (directInfo.kind === 'waf_blocked' || directInfo.kind === 'suspect_403') {
+                        console.warn(`Last.fm direct request blocked with ${response.status}. Trying gateway.`);
+                        needsGateway = true;
+                        isDirectBlocked403 = true;
+                    } else {
+                        if (response.status < 500) {
+                            markDirectHealthy(apiKey);
+                            lfmScheduler.onSuccess();
+                        }
+                        stepResult = { done: true, response: makeReplayResponse(response, text) };
+                    }
+                } catch (_) {
+                    needsGateway = true;
+                }
+
+                if (needsGateway) {
+                    try {
+                        const gwFetchOpts = typeof AbortSignal?.timeout === 'function' ? { signal: AbortSignal.timeout(20000) } : undefined;
+                        const response = await fetch(gatewayUrl, gwFetchOpts);
+                        const text = await response.text();
+                        const check = handleGatewayKeyCheck(response, text, apiKey);
+
+                        if (check.action !== 'return') {
+                            stepResult = { done: false, waitMs: check.waitMs || 0 };
+                        } else {
+                            if (response.ok || check.info.kind === 'lfm_error') {
+                                if (isDirectBlocked403) {
+                                    lfmDirectConsecutive403++;
+                                    if (lfmDirectConsecutive403 >= 3) {
+                                        console.log("Last.fm direct 403 block confirmed. Using gateway for the rest of the session.");
+                                        useLfmGateway = true;
+                                    }
+                                } else {
+                                    const now = Date.now();
+                                    if (now - lfmDirectLastStrikeTs >= 2500) {
+                                        lfmDirectFailureStrikes++;
+                                        lfmDirectLastStrikeTs = now;
+                                        if (lfmDirectFailureStrikes >= 5) {
+                                            console.log("Last.fm direct connection persistently unreachable. Using gateway for the rest of the session.");
+                                            useLfmGateway = true;
+                                        }
+                                    }
+                                }
+                            }
+                            stepResult = { done: true, response: makeReplayResponse(response, text) };
+                        }
+                    } catch (gatewayError) {
+                        if (networkErrorRetries < 2) {
+                            networkErrorRetries++;
+                            stepResult = { done: false, waitMs: 1000 };
+                        } else {
+                            throw gatewayError;
+                        }
                     }
                 }
-                return response;
-            } catch (gatewayError) {
-                if (networkErrorRetries < 2) {
-                    networkErrorRetries++;
-                    await new Promise(r => setTimeout(r, 1000));
-                    continue;
-                }
-                throw gatewayError;
             }
+        } finally {
+            lfmScheduler.release(apiKey);
+        }
+
+        if (stepResult?.done) return stepResult.response;
+        if (stepResult?.waitMs > 0) {
+            await new Promise(r => setTimeout(r, stepResult.waitMs));
         }
     }
+
+    throw new Error("Last.fm request exceeded maximum retry attempts.");
   }
   
   const possibleSuffixes = [
@@ -24320,9 +24758,10 @@
                       const fetchArtistTask = cachedLfmArtist ? Promise.resolve(cachedLfmArtist) : (async () => {
                           try {
                               const params = new URLSearchParams({ method: 'artist.getInfo', artist: artistName, format: 'json' });
-                              const res = await fetchLfmWithGateway(params);
+                              const res = await fetchLfmWithGateway(params, { priority: LFM_PRIORITY.HIGH });
                               if (res.ok) {
                                   const data = await res.json();
+                                  if (data?.error && data.error !== 6) return [];
                                   const rawTags = Array.isArray(data?.artist?.tags?.tag)
                                       ? data.artist.tags.tag.map(t => t.name.toLowerCase()).filter(g => !/^\d+$/.test(g))
                                       : [];
@@ -24349,9 +24788,10 @@
                               : (async () => {
                                   try {
                                       const params = new URLSearchParams({ method: 'track.getInfo', artist: artistName, track: trackName, format: 'json' });
-                                      const res = await fetchLfmWithGateway(params);
+                                      const res = await fetchLfmWithGateway(params, { priority: LFM_PRIORITY.HIGH });
                                       if (res.ok) {
                                           const data = await res.json();
+                                          if (data?.error && data.error !== 6) return { fromCache: true, tags: [] };
                                           const rawTags = Array.isArray(data?.track?.toptags?.tag)
                                               ? data.track.toptags.tag.map(t => t.name.toLowerCase()).filter(g => !/^\d+$/.test(g))
                                               : [];
@@ -24748,13 +25188,13 @@
                   fetchInternalTrackMetadata(trackId).catch(() => {});
               }
               if (typesNeeded.has('scrobbles')) {
-                  getTrackDetailsWithScrobbles(mockTrackObj, true).catch(() => {});
+                  getTrackDetailsWithScrobbles(mockTrackObj, true, false, false, LFM_PRIORITY.LOW).catch(() => {});
               }
               if (typesNeeded.has('personalScrobbles')) {
-                  getTrackDetailsWithPersonalScrobbles(mockTrackObj, true).catch(() => {});
+                  getTrackDetailsWithPersonalScrobbles(mockTrackObj, true, false, false, LFM_PRIORITY.LOW).catch(() => {});
               }
               if (typesNeeded.has('lastScrobbled')) {
-                  getTrackDetailsWithLastScrobbled(mockTrackObj, true).catch(() => {});
+                  getTrackDetailsWithLastScrobbled(mockTrackObj, true, LFM_PRIORITY.LOW).catch(() => {});
               }
               
               const audioFeatureTypes = ['tempo', 'energy', 'danceability', 'valence', 'key'];
@@ -25492,27 +25932,29 @@
                                   const trackParams = new URLSearchParams({
                                       method: 'track.getInfo', artist: domArtistName, track: trackToUse.name, format: 'json', autocorrect: '1'
                                   });
-                                  const trackRes = await fetchLfmWithGateway(trackParams);
+                                  const trackRes = await fetchLfmWithGateway(trackParams, { priority: LFM_PRIORITY.HIGH });
                                   if (trackRes.ok) {
                                       const trackData = await trackRes.json();
-                                      if (trackData?.track?.artist?.name) canonicalArtistName = trackData.track.artist.name;
+                                      if (!trackData?.error && trackData?.track?.artist?.name) canonicalArtistName = trackData.track.artist.name;
                                   }
                               }
 
                               const artistParams = new URLSearchParams({ method: 'artist.getInfo', artist: canonicalArtistName, format: 'json' });
-                              const artistRes = await fetchLfmWithGateway(artistParams);
+                              const artistRes = await fetchLfmWithGateway(artistParams, { priority: LFM_PRIORITY.HIGH });
                               if (artistRes.ok) {
                                   const data = await artistRes.json();
-                                  const rawTags = Array.isArray(data?.artist?.tags?.tag)
-                                      ? data.artist.tags.tag.map(t => t.name.toLowerCase()).filter(g => !/^\d+$/.test(g))
-                                      : [];
-                                  lastfmArtistRawTagsCache.set(domArtistName, rawTags);
-                                  const synthTags = synthesizeLastfmSplitTags(rawTags);
-                                  lastfmArtistTagsCache.set(domArtistName, synthTags);
-                                  idb.set('lastfmArtistTags', domArtistName, synthTags);
-                                  queueSingleArtistTursoWrite('lastfm', artistId, synthTags);
-                                  const validTags = filterApGenres(synthTags);
-                                  if (validTags.length > 0) addGenres(validTags, 'Last.fm Artist');
+                                  if (!data?.error || data.error === 6) {
+                                      const rawTags = Array.isArray(data?.artist?.tags?.tag)
+                                          ? data.artist.tags.tag.map(t => t.name.toLowerCase()).filter(g => !/^\d+$/.test(g))
+                                          : [];
+                                      lastfmArtistRawTagsCache.set(domArtistName, rawTags);
+                                      const synthTags = synthesizeLastfmSplitTags(rawTags);
+                                      lastfmArtistTagsCache.set(domArtistName, synthTags);
+                                      idb.set('lastfmArtistTags', domArtistName, synthTags);
+                                      queueSingleArtistTursoWrite('lastfm', artistId, synthTags);
+                                      const validTags = filterApGenres(synthTags);
+                                      if (validTags.length > 0) addGenres(validTags, 'Last.fm Artist');
+                                  }
                               }
                           } catch (e) {}
                       })());
@@ -25741,13 +26183,13 @@
                     uri: track.uri
                 };
                 if (typesNeeded.has('scrobbles')) {
-                    promises.push(getTrackDetailsWithScrobbles(trackInfo, true).then(d => dataContext.scrobbles = d));
+                    promises.push(getTrackDetailsWithScrobbles(trackInfo, true, false, false, LFM_PRIORITY.HIGH).then(d => dataContext.scrobbles = d));
                 }
                 if (typesNeeded.has('personalScrobbles')) {
-                    promises.push(getTrackDetailsWithPersonalScrobbles(trackInfo, true).then(d => dataContext.personalScrobbles = d));
+                    promises.push(getTrackDetailsWithPersonalScrobbles(trackInfo, true, false, false, LFM_PRIORITY.HIGH).then(d => dataContext.personalScrobbles = d));
                 }
                 if (typesNeeded.has('lastScrobbled')) {
-                    promises.push(getTrackDetailsWithLastScrobbled(trackInfo, true).then(d => dataContext.lastScrobbled = d));
+                    promises.push(getTrackDetailsWithLastScrobbled(trackInfo, true, LFM_PRIORITY.HIGH).then(d => dataContext.lastScrobbled = d));
                 }
             }
 
@@ -45365,8 +45807,7 @@ shadowRoot.innerHTML = `
     const missingEverywhere = uniqueEntries.filter(e => !lastfmArtistTagsCache.has(e.name));
     if (missingEverywhere.length > 0) {
       if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
-      const validKeys = Math.max(1, L_F_M_Key_Pool.length - revokedLfmKeys.size);
-      const concurrency = Math.min(100, Math.max(5, validKeys * 3));
+      const concurrency = getLfmWorkerConcurrency('normal');
       let idx = 0;
       let done = 0;
 
@@ -46121,8 +46562,7 @@ shadowRoot.innerHTML = `
             }
           } else {
             if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
-            const validKeys = Math.max(1, L_F_M_Key_Pool.length - revokedLfmKeys.size);
-            const totalConcurrency = Math.min(100, Math.max(5, validKeys * 3));
+            const totalConcurrency = getLfmWorkerConcurrency('normal');
             let currentIndex = 0;
 
             const worker = async () => {
@@ -49544,7 +49984,7 @@ shadowRoot.innerHTML = `
     }
   }
   
-  async function _fetchLastFmBackslashTrackInfo(artistName, trackName, username = null, noRedirect = false) {
+  async function _fetchLastFmBackslashTrackInfo(artistName, trackName, username = null, noRedirect = false, lfmPriority = LFM_PRIORITY.NORMAL) {
     const trendPromise = fetchLastFmTrend(artistName, trackName, noRedirect, true);
     const userScrobblePromise = username ? (async () => {
       const scrobbleParams = new URLSearchParams({
@@ -49558,7 +49998,7 @@ shadowRoot.innerHTML = `
       if (lastFmAutocorrect && !noRedirect) scrobbleParams.set('autocorrect', '1');
       else if (noRedirect) scrobbleParams.set('autocorrect', '0');
 
-      const res = await fetchLfmWithGateway(scrobbleParams);
+      const res = await fetchLfmWithGateway(scrobbleParams, { priority: lfmPriority });
       const text = await res.text();
       if (!text || text.trim() === '') throw new Error("Received empty response from Last.fm");
       const data = JSON.parse(text);
@@ -49606,7 +50046,7 @@ shadowRoot.innerHTML = `
     return { track: trackObj };
   }
 
-  async function _fetchLastFmBackslashArtistInfo(artistName, noRedirect = false) {
+  async function _fetchLastFmBackslashArtistInfo(artistName, noRedirect = false, lfmPriority = LFM_PRIORITY.NORMAL) {
     if (!artistName) return null;
     const params = new URLSearchParams({
       method: 'artist.search',
@@ -49614,7 +50054,7 @@ shadowRoot.innerHTML = `
       limit: '10',
       format: 'json'
     });
-    const res = await fetchLfmWithGateway(params);
+    const res = await fetchLfmWithGateway(params, { priority: lfmPriority });
     if (!res.ok) return null;
     const data = await res.json();
     const rawList = data?.results?.artistmatches?.artist;
@@ -49635,14 +50075,14 @@ shadowRoot.innerHTML = `
     };
   }
 
-  async function _fetchLastFmTrackInfoCore(artistName, trackName, username = null, useFallback = false, noRedirect = false) {
+  async function _fetchLastFmTrackInfoCore(artistName, trackName, username = null, useFallback = false, noRedirect = false, lfmPriority = LFM_PRIORITY.NORMAL) {
     const inFlightKey = `${(artistName || '').toLowerCase().trim()}|${(trackName || '').toLowerCase().trim()}|${(username || '').toLowerCase().trim()}|${useFallback ? 1 : 0}|${noRedirect ? 1 : 0}`;
     if (inFlightLfmTrackInfo.has(inFlightKey)) {
       return await inFlightLfmTrackInfo.get(inFlightKey);
     }
 
     const requestPromise = (async () => {
-      const maxRetries = 5;
+      const maxRetries = 2;
       let delay = 1000;
       const hasBackslash = Boolean(artistName?.includes('\\') || trackName?.includes('\\'));
 
@@ -49658,7 +50098,7 @@ shadowRoot.innerHTML = `
           if (lastFmAutocorrect && !noRedirect) params.set('autocorrect', '1');
           else if (noRedirect) params.set('autocorrect', '0');
 
-          let response = await fetchLfmWithGateway(params);
+          let response = await fetchLfmWithGateway(params, { priority: lfmPriority });
           let text = await response.text();
           if (!text || text.trim() === '') throw new Error("Received empty response from Last.fm");
           
@@ -49674,7 +50114,7 @@ shadowRoot.innerHTML = `
 
           if (data.error === 6 && useFallback && !noRedirect && !hasBackslash) {
             params.set('autocorrect', lastFmAutocorrect ? '0' : '1');
-            const responseRetry = await fetchLfmWithGateway(params);
+            const responseRetry = await fetchLfmWithGateway(params, { priority: lfmPriority });
             const textRetry = await responseRetry.text();
             if (textRetry && textRetry.trim() !== '') {
               const dataRetry = JSON.parse(textRetry);
@@ -49683,12 +50123,12 @@ shadowRoot.innerHTML = `
           }
 
           if (data.error === 6 && hasBackslash) {
-            return await _fetchLastFmBackslashTrackInfo(artistName, trackName, username, noRedirect);
+            return await _fetchLastFmBackslashTrackInfo(artistName, trackName, username, noRedirect, lfmPriority);
           }
 
           return data;
         } catch (error) {
-          if (retries === maxRetries - 1) throw error;
+          if (error?.isLfmKeysExhausted || retries === maxRetries - 1) throw error;
           await new Promise(resolve => setTimeout(resolve, delay));
           delay *= 2;
         }
@@ -49731,7 +50171,7 @@ shadowRoot.innerHTML = `
       };
   }
 
-  async function getTrackDetailsWithScrobbles(track, useFallback = false, skipCacheWrite = false, skipCacheRead = false) {
+  async function getTrackDetailsWithScrobbles(track, useFallback = false, skipCacheWrite = false, skipCacheRead = false, lfmPriority = LFM_PRIORITY.NORMAL) {
     const lfmInfo = getLfmInfo(track);
     if (!lfmInfo) {
       return { ...track, scrobbles: null, error: "Missing track title or artist name", errorLabel: "No Meta" };
@@ -49749,10 +50189,10 @@ shadowRoot.innerHTML = `
 
     try {
       const username = loadLastFmUsername();
-      let data = await _fetchLastFmTrackInfoCore(lfmInfo.artistName, lfmInfo.trackName, username, useFallback, lfmInfo.noRedirect);
+      let data = await _fetchLastFmTrackInfoCore(lfmInfo.artistName, lfmInfo.trackName, username, useFallback, lfmInfo.noRedirect, lfmPriority);
 
       if (data && data.error === 17 && username) {
-          data = await _fetchLastFmTrackInfoCore(lfmInfo.artistName, lfmInfo.trackName, null, useFallback, lfmInfo.noRedirect);
+          data = await _fetchLastFmTrackInfoCore(lfmInfo.artistName, lfmInfo.trackName, null, useFallback, lfmInfo.noRedirect, lfmPriority);
       }
 
       if (data.error) {
@@ -49805,7 +50245,7 @@ shadowRoot.innerHTML = `
     }
   }
 
-  async function getTrackDetailsWithPersonalScrobbles(track, useFallback = false, skipCacheWrite = false, skipCacheRead = false) {
+  async function getTrackDetailsWithPersonalScrobbles(track, useFallback = false, skipCacheWrite = false, skipCacheRead = false, lfmPriority = LFM_PRIORITY.NORMAL) {
     const isLocal = Spicetify.URI.isLocal(track.uri);
     if (isLocal && (!track.name || !track.artistName)) {
         return { ...track, personalScrobbles: null, error: "Local file missing metadata.", errorLabel: "No Meta" };
@@ -49836,7 +50276,7 @@ shadowRoot.innerHTML = `
     }
 
     try {
-      const data = await _fetchLastFmTrackInfoCore(lfmInfo.artistName, lfmInfo.trackName, username, useFallback, lfmInfo.noRedirect);
+      const data = await _fetchLastFmTrackInfoCore(lfmInfo.artistName, lfmInfo.trackName, username, useFallback, lfmInfo.noRedirect, lfmPriority);
 
       if (data.error) {
         if (data.error === 17) {
@@ -49888,7 +50328,7 @@ shadowRoot.innerHTML = `
     }
   }
 
-  async function getTrackDetailsWithLastScrobbled(track, useFallback = false) {
+  async function getTrackDetailsWithLastScrobbled(track, useFallback = false, lfmPriority = LFM_PRIORITY.NORMAL) {
     const isLocal = Spicetify.URI.isLocal(track.uri);
     if (isLocal && (!track.name || !track.artistName)) {
         return { ...track, lastScrobbled: null, error: "Local file missing metadata.", errorLabel: "No Meta" };
@@ -49911,95 +50351,111 @@ shadowRoot.innerHTML = `
       return { ...track, lastScrobbled: null, error: "Last.fm username not set.", errorLabel: "No User" };
     }
 
+    const inFlightKey = `${lfmInfo.key}|${username.toLowerCase().trim()}|${useFallback ? 1 : 0}|${lfmInfo.noRedirect ? 1 : 0}`;
+    if (inFlightLfmLastScrobbled.has(inFlightKey)) {
+      const shared = await inFlightLfmLastScrobbled.get(inFlightKey);
+      return { ...track, ...shared };
+    }
+
+    const fetchPromise = (async () => {
+      try {
+        const maxRetries = 2;
+        let delay = 1000;
+        let data = null;
+        
+        for (let retries = 0; retries < maxRetries; retries++) {
+            try {
+                const params = new URLSearchParams({
+                    method: 'user.getTrackScrobbles',
+                    user: username,
+                    artist: lfmInfo.artistName,
+                    track: lfmInfo.trackName,
+                    limit: '1',
+                    format: 'json'
+                });
+                if (lastFmAutocorrect && !lfmInfo.noRedirect) params.set('autocorrect', '1');
+                else if (lfmInfo.noRedirect) params.set('autocorrect', '0');
+
+                let response = await fetchLfmWithGateway(params, { priority: lfmPriority });
+                let text = await response.text();
+                if (!text || text.trim() === '') throw new Error("Received empty response from Last.fm");
+                
+                data = JSON.parse(text);
+
+                if (data && data.error === 17) {
+                    break;
+                }
+
+                if (!response.ok && (!data || data.error !== 6)) {
+                    throw new Error(`Last.fm API request failed with status ${response.status}`);
+                }
+
+                if (data.error === 6 && useFallback && !lfmInfo.noRedirect) {
+                    params.set('autocorrect', lastFmAutocorrect ? '0' : '1');
+                    const responseRetry = await fetchLfmWithGateway(params, { priority: lfmPriority });
+                    const textRetry = await responseRetry.text();
+                    if (textRetry && textRetry.trim() !== '') {
+                        const dataRetry = JSON.parse(textRetry);
+                        if (!dataRetry.error) data = dataRetry;
+                    }
+                }
+                break;
+            } catch (error) {
+                if (error?.isLfmKeysExhausted || retries === maxRetries - 1) throw error;
+                await new Promise(resolve => setTimeout(resolve, delay));
+                delay *= 2;
+            }
+        }
+
+        if (data && data.error) {
+          if (data.error === 17) {
+              return { lastScrobbled: -1, error: "Last.fm profile is private. Make your listening history public.", errorLabel: "Private" };
+          }
+          if (data.error === 6) { 
+            if (!isLocal) {
+              await idb.set('lastScrobbledDates', lfmInfo.key, -1);
+              setExtraColMem('lastScrobbled', lfmInfo.key, -1);
+            }
+            return { lastScrobbled: -1, error: "Track not found on Last.fm", errorLabel: "N/A" };
+          }
+          throw new Error(`Last.fm API error: ${data.message}`);
+        }
+        
+        let lastScrobbled = 0;
+        let isNowPlaying = false;
+        let tracksArr = data?.trackscrobbles?.track;
+        if (tracksArr) {
+            if (!Array.isArray(tracksArr)) tracksArr = [tracksArr];
+            if (tracksArr.length > 0) {
+                const mostRecent = tracksArr[0];
+                if (mostRecent.date && mostRecent.date.uts) {
+                    lastScrobbled = parseInt(mostRecent.date.uts, 10) * 1000;
+                } else if (mostRecent['@attr'] && mostRecent['@attr'].nowplaying === 'true') {
+                    lastScrobbled = Date.now();
+                    isNowPlaying = true;
+                }
+            }
+        }
+        
+        if (!isLocal && !isNowPlaying) {
+            await idb.set('lastScrobbledDates', lfmInfo.key, lastScrobbled);
+            setExtraColMem('lastScrobbled', lfmInfo.key, lastScrobbled);
+        }
+
+        return { lastScrobbled };
+
+      } catch (error) {
+        console.error(`Error fetching last scrobbled for track ${lfmInfo.trackName}:`, error);
+        return { lastScrobbled: null, error: "Failed to fetch after multiple attempts.", errorLabel: "Failed" };
+      }
+    })();
+
+    inFlightLfmLastScrobbled.set(inFlightKey, fetchPromise);
     try {
-      const maxRetries = 5;
-      let delay = 1000;
-      let data = null;
-      
-      for (let retries = 0; retries < maxRetries; retries++) {
-          try {
-              const params = new URLSearchParams({
-                  method: 'user.getTrackScrobbles',
-                  user: username,
-                  artist: lfmInfo.artistName,
-                  track: lfmInfo.trackName,
-                  limit: '1',
-                  format: 'json'
-              });
-              if (lastFmAutocorrect && !lfmInfo.noRedirect) params.set('autocorrect', '1');
-              else if (lfmInfo.noRedirect) params.set('autocorrect', '0');
-
-              let response = await fetchLfmWithGateway(params);
-              let text = await response.text();
-              if (!text || text.trim() === '') throw new Error("Received empty response from Last.fm");
-              
-              data = JSON.parse(text);
-
-              if (data && data.error === 17) {
-                  break;
-              }
-
-              if (!response.ok && (!data || data.error !== 6)) {
-                  throw new Error(`Last.fm API request failed with status ${response.status}`);
-              }
-
-              if (data.error === 6 && useFallback && !lfmInfo.noRedirect) {
-                  params.set('autocorrect', lastFmAutocorrect ? '0' : '1');
-                  const responseRetry = await fetchLfmWithGateway(params);
-                  const textRetry = await responseRetry.text();
-                  if (textRetry && textRetry.trim() !== '') {
-                      const dataRetry = JSON.parse(textRetry);
-                      if (!dataRetry.error) data = dataRetry;
-                  }
-              }
-              break;
-          } catch (error) {
-              if (retries === maxRetries - 1) throw error;
-              await new Promise(resolve => setTimeout(resolve, delay));
-              delay *= 2;
-          }
-      }
-
-      if (data && data.error) {
-        if (data.error === 17) {
-            return { ...track, lastScrobbled: -1, error: "Last.fm profile is private. Make your listening history public.", errorLabel: "Private" };
-        }
-        if (data.error === 6) { 
-          if (!isLocal) {
-            await idb.set('lastScrobbledDates', lfmInfo.key, -1);
-            setExtraColMem('lastScrobbled', lfmInfo.key, -1);
-          }
-          return { ...track, lastScrobbled: -1, error: "Track not found on Last.fm", errorLabel: "N/A" };
-        }
-        throw new Error(`Last.fm API error: ${data.message}`);
-      }
-      
-      let lastScrobbled = 0;
-      let isNowPlaying = false;
-      let tracksArr = data?.trackscrobbles?.track;
-      if (tracksArr) {
-          if (!Array.isArray(tracksArr)) tracksArr = [tracksArr];
-          if (tracksArr.length > 0) {
-              const mostRecent = tracksArr[0];
-              if (mostRecent.date && mostRecent.date.uts) {
-                  lastScrobbled = parseInt(mostRecent.date.uts, 10) * 1000;
-              } else if (mostRecent['@attr'] && mostRecent['@attr'].nowplaying === 'true') {
-                  lastScrobbled = Date.now();
-                  isNowPlaying = true;
-              }
-          }
-      }
-      
-      if (!isLocal && !isNowPlaying) {
-          await idb.set('lastScrobbledDates', lfmInfo.key, lastScrobbled);
-          setExtraColMem('lastScrobbled', lfmInfo.key, lastScrobbled);
-      }
-
-      return { ...track, lastScrobbled: lastScrobbled };
-
-    } catch (error) {
-      console.error(`Error fetching last scrobbled for track ${lfmInfo.trackName}:`, error);
-      return { ...track, lastScrobbled: null, error: "Failed to fetch after multiple attempts.", errorLabel: "Failed" };
+      const res = await fetchPromise;
+      return { ...track, ...res };
+    } finally {
+      inFlightLfmLastScrobbled.delete(inFlightKey);
     }
   }
   
@@ -61139,58 +61595,65 @@ shadowRoot.innerHTML = `
         }
 
         updateProgress("Echoes...");
+        if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
         const candidates = new Map(); 
+        let seedIdx = 0;
 
-        const seedProcessingPromises = seeds.map(async (seed, index) => {
-            const params = new URLSearchParams({
-                method: 'track.getsimilar',
-                artist: seed.artist,
-                track: seed.name,
-                limit: '30',
-                format: 'json'
-            });
-            
-            try {
-                const res = await fetchLfmWithGateway(params);
-                if (res.ok) {
-                    const data = await res.json();
-                    const similarTracks = data.similartracks?.track || [];
-                    const seedArtistLower = seed.artist.toLowerCase().trim();
-                    
-                    similarTracks.forEach(simTrack => {
-                        const matchScore = parseFloat(simTrack.match);
-                        if (matchScore < 0.15) return;
-
-                        const sArtistName = simTrack.artist.name;
-                        const sArtistLower = sArtistName.toLowerCase().trim();
-
-                        if (sArtistLower.includes(seedArtistLower) || seedArtistLower.includes(sArtistLower)) {
-                            return;
-                        }
-
-                        const sName = simTrack.name;
-                        const key = `${sArtistLower}|${sName.toLowerCase().trim()}`;
+        const seedWorker = async () => {
+            while (seedIdx < seeds.length) {
+                const index = seedIdx++;
+                const seed = seeds[index];
+                const params = new URLSearchParams({
+                    method: 'track.getsimilar',
+                    artist: seed.artist,
+                    track: seed.name,
+                    limit: '30',
+                    format: 'json'
+                });
+                
+                try {
+                    const res = await fetchLfmWithGateway(params);
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data?.error) continue;
+                        const similarTracks = data.similartracks?.track || [];
+                        const seedArtistLower = seed.artist.toLowerCase().trim();
                         
-                        if (!candidates.has(key)) {
-                            candidates.set(key, {
-                                score: 0,
-                                sources: new Set(),
-                                trackName: sName,
-                                artistName: sArtistName
-                            });
-                        }
-                        
-                        const candidate = candidates.get(key);
-                        candidate.score += 1;
-                        candidate.sources.add(`seed-${index}`); 
-                    });
+                        similarTracks.forEach(simTrack => {
+                            const matchScore = parseFloat(simTrack.match);
+                            if (matchScore < 0.15) return;
+
+                            const sArtistName = simTrack.artist.name;
+                            const sArtistLower = sArtistName.toLowerCase().trim();
+
+                            if (sArtistLower.includes(seedArtistLower) || seedArtistLower.includes(sArtistLower)) {
+                                return;
+                            }
+
+                            const sName = simTrack.name;
+                            const key = `${sArtistLower}|${sName.toLowerCase().trim()}`;
+                            
+                            if (!candidates.has(key)) {
+                                candidates.set(key, {
+                                    score: 0,
+                                    sources: new Set(),
+                                    trackName: sName,
+                                    artistName: sArtistName
+                                });
+                            }
+                            
+                            const candidate = candidates.get(key);
+                            candidate.score += 1;
+                            candidate.sources.add(`seed-${index}`); 
+                        });
+                    }
+                } catch (e) {
+                    console.warn(`Failed to get similar tracks for seed: ${seed.name}`, e);
                 }
-            } catch (e) {
-                console.warn(`Failed to get similar tracks for seed: ${seed.name}`, e);
             }
-        });
+        };
 
-        await Promise.all(seedProcessingPromises);
+        await Promise.all(Array.from({ length: Math.min(seeds.length, getLfmWorkerConcurrency('normal')) }, seedWorker));
 
         const scoredCandidates = [];
         const seedKeys = new Set(seeds.map(s => `${s.artist.toLowerCase().trim()}|${s.name.toLowerCase().trim()}`));
@@ -61765,88 +62228,94 @@ shadowRoot.innerHTML = `
         }
 
         updateProgress("Scanning...");
+        if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
         const rawCandidateMap = new Map();
         let neighborIndex = 0;
+        let neighborCursor = 0;
 
-        const neighborPromises = activeNeighbors.map(async (neighbor) => {
-            const name = neighbor.name;
-            try {
-                const p1 = fetchLfmWithGateway(new URLSearchParams({ method: 'user.gettoptracks', user: name, period: '7day', limit: '30', format: 'json' }));
-                const p2 = fetchLfmWithGateway(new URLSearchParams({ method: 'user.gettoptracks', user: name, period: '1month', limit: '25', format: 'json' }));
-                const p3 = fetchLfmWithGateway(new URLSearchParams({ method: 'user.getlovedtracks', user: name, limit: '20', format: 'json' }));
+        const neighborWorker = async () => {
+            while (neighborCursor < activeNeighbors.length) {
+                const neighbor = activeNeighbors[neighborCursor++];
+                const name = neighbor.name;
+                try {
+                    const p1 = fetchLfmWithGateway(new URLSearchParams({ method: 'user.gettoptracks', user: name, period: '7day', limit: '30', format: 'json' }));
+                    const p2 = fetchLfmWithGateway(new URLSearchParams({ method: 'user.gettoptracks', user: name, period: '1month', limit: '25', format: 'json' }));
+                    const p3 = fetchLfmWithGateway(new URLSearchParams({ method: 'user.getlovedtracks', user: name, limit: '20', format: 'json' }));
 
-                const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
-                const d1 = r1.ok ? await r1.json().catch(() => ({})) : {};
-                const d2 = r2.ok ? await r2.json().catch(() => ({})) : {};
-                const d3 = r3.ok ? await r3.json().catch(() => ({})) : {};
+                    const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
+                    const d1 = r1.ok ? await r1.json().catch(() => ({})) : {};
+                    const d2 = r2.ok ? await r2.json().catch(() => ({})) : {};
+                    const d3 = r3.ok ? await r3.json().catch(() => ({})) : {};
 
-                const tracks7day = Array.isArray(d1.toptracks?.track) ? d1.toptracks.track : (d1.toptracks?.track ? [d1.toptracks.track] : []);
-                const tracks1month = Array.isArray(d2.toptracks?.track) ? d2.toptracks.track : (d2.toptracks?.track ? [d2.toptracks.track] : []);
-                const tracksLoved = Array.isArray(d3.lovedtracks?.track) ? d3.lovedtracks.track : (d3.lovedtracks?.track ? [d3.lovedtracks.track] : []);
+                    const tracks7day = Array.isArray(d1.toptracks?.track) ? d1.toptracks.track : (d1.toptracks?.track ? [d1.toptracks.track] : []);
+                    const tracks1month = Array.isArray(d2.toptracks?.track) ? d2.toptracks.track : (d2.toptracks?.track ? [d2.toptracks.track] : []);
+                    const tracksLoved = Array.isArray(d3.lovedtracks?.track) ? d3.lovedtracks.track : (d3.lovedtracks?.track ? [d3.lovedtracks.track] : []);
 
-                const neighborArtistCounts = new Map();
-                const neighborSeenTracks = new Set();
+                    const neighborArtistCounts = new Map();
+                    const neighborSeenTracks = new Set();
 
-                const addNeighborTrack = (t, periodType) => {
-                    if (!t || !t.name) return;
-                    const artistName = (t.artist?.name || t.artist?.['#text'] || '').trim();
-                    const trackName = t.name.trim();
-                    if (!artistName || !trackName) return;
+                    const addNeighborTrack = (t, periodType) => {
+                        if (!t || !t.name) return;
+                        const artistName = (t.artist?.name || t.artist?.['#text'] || '').trim();
+                        const trackName = t.name.trim();
+                        if (!artistName || !trackName) return;
 
-                    const artistKey = artistName.toLowerCase();
-                    const key = `${artistKey}|${trackName.toLowerCase()}`;
+                        const artistKey = artistName.toLowerCase();
+                        const key = `${artistKey}|${trackName.toLowerCase()}`;
 
-                    if (!neighborSeenTracks.has(key)) {
-                        const currentArtCount = neighborArtistCounts.get(artistKey) || 0;
-                        if (currentArtCount >= 2) return;
-                        neighborArtistCounts.set(artistKey, currentArtCount + 1);
-                        neighborSeenTracks.add(key);
-                    }
-
-                    const playCount = parseInt(t.playcount, 10) || 1;
-
-                    let velocityPoints = 10;
-                    if (periodType === '7day') {
-                        if (playCount >= 2) {
-                            const cappedPlays = Math.min(playCount, 8);
-                            velocityPoints = 25 + (cappedPlays * 4);
-                        } else {
-                            velocityPoints = 12;
+                        if (!neighborSeenTracks.has(key)) {
+                            const currentArtCount = neighborArtistCounts.get(artistKey) || 0;
+                            if (currentArtCount >= 2) return;
+                            neighborArtistCounts.set(artistKey, currentArtCount + 1);
+                            neighborSeenTracks.add(key);
                         }
-                    } else if (periodType === '1month') {
-                        velocityPoints = playCount >= 4 ? 18 : 10;
-                    } else if (periodType === 'loved') {
-                        velocityPoints = 15;
-                    }
 
-                    if (!rawCandidateMap.has(key)) {
-                        rawCandidateMap.set(key, {
-                            artist: artistName,
-                            track: trackName,
-                            rawScore: 0,
-                            neighbors: new Set(),
-                            hasRepeat: false
-                        });
-                    }
+                        const playCount = parseInt(t.playcount, 10) || 1;
 
-                    const entry = rawCandidateMap.get(key);
-                    entry.rawScore += velocityPoints;
-                    entry.neighbors.add(name);
-                    if (periodType === '7day' && playCount >= 2) entry.hasRepeat = true;
-                };
+                        let velocityPoints = 10;
+                        if (periodType === '7day') {
+                            if (playCount >= 2) {
+                                const cappedPlays = Math.min(playCount, 8);
+                                velocityPoints = 25 + (cappedPlays * 4);
+                            } else {
+                                velocityPoints = 12;
+                            }
+                        } else if (periodType === '1month') {
+                            velocityPoints = playCount >= 4 ? 18 : 10;
+                        } else if (periodType === 'loved') {
+                            velocityPoints = 15;
+                        }
 
-                tracks7day.forEach(t => addNeighborTrack(t, '7day'));
-                tracks1month.forEach(t => addNeighborTrack(t, '1month'));
-                tracksLoved.forEach(t => addNeighborTrack(t, 'loved'));
-            } catch (err) {
-                console.warn(`[Sort-Play] Skipped neighbor ${name} due to fetch error:`, err);
-            } finally {
-                neighborIndex++;
-                updateProgress(`Scan ${Math.round((neighborIndex / activeNeighbors.length) * 100)}%`);
+                        if (!rawCandidateMap.has(key)) {
+                            rawCandidateMap.set(key, {
+                                artist: artistName,
+                                track: trackName,
+                                rawScore: 0,
+                                neighbors: new Set(),
+                                hasRepeat: false
+                            });
+                        }
+
+                        const entry = rawCandidateMap.get(key);
+                        entry.rawScore += velocityPoints;
+                        entry.neighbors.add(name);
+                        if (periodType === '7day' && playCount >= 2) entry.hasRepeat = true;
+                    };
+
+                    tracks7day.forEach(t => addNeighborTrack(t, '7day'));
+                    tracks1month.forEach(t => addNeighborTrack(t, '1month'));
+                    tracksLoved.forEach(t => addNeighborTrack(t, 'loved'));
+                } catch (err) {
+                    console.warn(`[Sort-Play] Skipped neighbor ${name} due to fetch error:`, err);
+                } finally {
+                    neighborIndex++;
+                    updateProgress(`Scan ${Math.round((neighborIndex / activeNeighbors.length) * 100)}%`);
+                }
             }
-        });
+        };
 
-        await Promise.all(neighborPromises);
+        const neighborWorkerCount = Math.min(activeNeighbors.length, Math.max(1, Math.ceil(getLfmWorkerConcurrency('normal') / 3)));
+        await Promise.all(Array.from({ length: neighborWorkerCount }, neighborWorker));
 
         rawCandidateMap.forEach(entry => {
             if (entry.neighbors.size > 1) {
@@ -66711,9 +67180,7 @@ shadowRoot.innerHTML = `
         
         if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
         if (isCancelled()) return results;
-        const safeConcurrencyPerKey = 3;
-        const validKeys = Math.max(1, L_F_M_Key_Pool.length - revokedLfmKeys.size);
-        const totalConcurrency = Math.min(100, Math.max(5, validKeys * safeConcurrencyPerKey));
+        const totalConcurrency = getLfmWorkerConcurrency('normal');
 
         let currentIndex = 0;
         let processedCount = 0;
@@ -66925,6 +67392,7 @@ shadowRoot.innerHTML = `
       }
     };
 
+    if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
     if (isCancelled()) return scrobblesMap;
     const firstPageData = await fetchPage(1);
     extractPageTracks(firstPageData);
@@ -66942,8 +67410,7 @@ shadowRoot.innerHTML = `
     updateProgress(Math.floor((completedPages / totalPages) * 100));
 
     const remainingPageNumbers = Array.from({ length: totalPages - 1 }, (_, i) => i + 2);
-    const validKeys = Math.max(1, L_F_M_Key_Pool.length - revokedLfmKeys.size);
-    const concurrency = Math.min(remainingPageNumbers.length, Math.max(4, validKeys * 3));
+    const concurrency = Math.min(remainingPageNumbers.length, getLfmWorkerConcurrency('normal'));
     const pageResults = [];
     let pageIdx = 0;
 
@@ -67073,6 +67540,7 @@ shadowRoot.innerHTML = `
           }
       };
 
+      if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
       const firstPageData = await fetchRecentPage(1, outerFromSec);
       extractRecentTracks(firstPageData);
 
@@ -67087,8 +67555,7 @@ shadowRoot.innerHTML = `
           updateProgress(Math.floor((completedPages / rawTotalPages) * 100));
 
           const remainingPages = Array.from({ length: rawTotalPages - 1 }, (_, i) => i + 2);
-          const validKeys = Math.max(1, L_F_M_Key_Pool.length - revokedLfmKeys.size);
-          const concurrency = Math.min(remainingPages.length, Math.max(4, validKeys * 3));
+          const concurrency = Math.min(remainingPages.length, getLfmWorkerConcurrency('normal'));
           let pageIdx = 0;
 
           const workers = Array.from({ length: concurrency }, async () => {
@@ -67136,7 +67603,17 @@ shadowRoot.innerHTML = `
           if (exTotalPages <= maxRecentPages) {
               if (excludeFromSec !== outerFromSec) extractRecentTracks(exPage1);
               const rem = Array.from({ length: exTotalPages - 1 }, (_, i) => i + 2);
-              rangePromises.push(Promise.all(rem.map(p => fetchRecentPage(p, excludeFromSec))).then(list => list.forEach(extractRecentTracks)));
+              rangePromises.push((async () => {
+                  let rIdx = 0;
+                  const exConc = Math.min(rem.length, getLfmWorkerConcurrency('normal'));
+                  await Promise.all(Array.from({ length: exConc }, async () => {
+                      while (rIdx < rem.length) {
+                          const p = rem[rIdx++];
+                          const d = await fetchRecentPage(p, excludeFromSec);
+                          extractRecentTracks(d);
+                      }
+                  }));
+              })());
           } else {
               rangePromises.push(populateFromRangeChart(excludeFromSec, excludeKeys));
           }
@@ -68726,7 +69203,7 @@ shadowRoot.innerHTML = `
           });
           if (username) trackParams.append('username', username);
           
-          promises.push(fetchLfmWithGateway(trackParams).then(async res => {
+          promises.push(fetchLfmWithGateway(trackParams, { priority: LFM_PRIORITY.HIGH }).then(async res => {
               if (res.ok) {
                   const data = await res.json();
                   results.track = data.track;
@@ -68742,7 +69219,7 @@ shadowRoot.innerHTML = `
       });
       if (username) artistParams.append('username', username);
 
-      promises.push(fetchLfmWithGateway(artistParams).then(async res => {
+      promises.push(fetchLfmWithGateway(artistParams, { priority: LFM_PRIORITY.HIGH }).then(async res => {
           if (res.ok) {
               const data = await res.json();
               results.artist = data.artist;
@@ -68754,15 +69231,15 @@ shadowRoot.innerHTML = `
       const fallbackPromises = [];
       if (lfmTrack && !results.track && (lfmArtist?.includes('\\') || lfmTrack?.includes('\\'))) {
           fallbackPromises.push((async () => {
-              let fb = await _fetchLastFmBackslashTrackInfo(lfmArtist, lfmTrack, username, isNoRedirect);
+              let fb = await _fetchLastFmBackslashTrackInfo(lfmArtist, lfmTrack, username, isNoRedirect, LFM_PRIORITY.HIGH);
               if (fb?.error === 17 && username) {
-                  fb = await _fetchLastFmBackslashTrackInfo(lfmArtist, lfmTrack, null, isNoRedirect);
+                  fb = await _fetchLastFmBackslashTrackInfo(lfmArtist, lfmTrack, null, isNoRedirect, LFM_PRIORITY.HIGH);
               }
               if (fb?.track) results.track = fb.track;
           })().catch(() => {}));
       }
       if (!results.artist && lfmArtist?.includes('\\')) {
-          fallbackPromises.push(_fetchLastFmBackslashArtistInfo(lfmArtist, isNoRedirect).then(fbArtist => {
+          fallbackPromises.push(_fetchLastFmBackslashArtistInfo(lfmArtist, isNoRedirect, LFM_PRIORITY.HIGH).then(fbArtist => {
               if (fbArtist) results.artist = fbArtist;
           }).catch(() => {}));
       }
@@ -70402,8 +70879,7 @@ shadowRoot.innerHTML = `
               if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
               if (isCancelled()) return null;
               const keyResultMap = new Map();
-              const validKeys = Math.max(1, L_F_M_Key_Pool.length - revokedLfmKeys.size);
-              const conc = Math.min(missingEntries.length, Math.min(20, Math.max(5, validKeys * 2)));
+              const conc = Math.min(missingEntries.length, getLfmWorkerConcurrency('gentle'));
               let idx = 0;
               await Promise.all(Array.from({ length: conc }, async () => {
                   while (idx < missingEntries.length && !isCancelled()) {
@@ -70874,6 +71350,13 @@ shadowRoot.innerHTML = `
 
       const fastAllowed = trackIds.length > 0 && trackIds.length <= FAST_MAX;
       const slowAllowed = totalTracks > 0 && totalTracks <= SLOW_MAX;
+      const needAnyLfmPrefetch = needScrobbles || needPersonal || needLastScrobbled;
+      if (needAnyLfmPrefetch && slowAllowed && L_F_M_Key_Pool.length === 0) {
+          await fetchLastFmKeys();
+          if (isStale()) return;
+      }
+      const lfmPrefetchMax = Math.min(SLOW_MAX, Math.max(50, Math.max(1, getActiveLfmKeys().length) * 50));
+      const lfmSlowAllowed = totalTracks > 0 && totalTracks <= lfmPrefetchMax;
 
       const missPC = (fastAllowed && needPC) ? trackIds.filter(id => { const v = getExtraColMem('playCounts', id, CACHE_EXPIRE_PLAYCOUNTS); return v === undefined || v === null; }) : [];
       const missCoreSet = new Set();
@@ -70892,14 +71375,14 @@ shadowRoot.innerHTML = `
 
       const missFullAudio = (slowAllowed && needFullAudio) ? trackIds.filter(id => getExtraColMem('aiStats', id, CACHE_EXPIRE_AI_DATA) === undefined) : [];
       const missLfmTrackInfo = [];
-      if (slowAllowed && (needScrobbles || needPersonal)) {
+      if (lfmSlowAllowed && (needScrobbles || needPersonal)) {
           for (const entry of lfmEntries) {
               const needG = needScrobbles && getExtraColMem('scrobbles', entry.key, CACHE_EXPIRE_GLOBAL_SCROBBLES) === undefined;
               const needP = needPersonal && getExtraColMem('personalScrobbles', entry.key, CACHE_EXPIRE_PERSONAL_SCROBBLES) === undefined;
               if (needG || needP) missLfmTrackInfo.push({ ...entry, needG, needP });
           }
       }
-      const missLfmLast = (slowAllowed && needLastScrobbled) ? lfmEntries.filter(e => !e.isLocal && getExtraColMem('lastScrobbled', e.key, CACHE_EXPIRE_PERSONAL_SCROBBLES) === undefined) : [];
+      const missLfmLast = (lfmSlowAllowed && needLastScrobbled) ? lfmEntries.filter(e => !e.isLocal && getExtraColMem('lastScrobbled', e.key, CACHE_EXPIRE_PERSONAL_SCROBBLES) === undefined) : [];
 
       const hasNetworkWork = missPC.length || missCore.length || missTK.length || missFullAudio.length || missLfmTrackInfo.length || missLfmLast.length;
       if (!hasNetworkWork) {
@@ -70976,8 +71459,7 @@ shadowRoot.innerHTML = `
           tasks.push((async () => {
               if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
               if (isStale()) return;
-              const validKeys = Math.max(1, L_F_M_Key_Pool.length - revokedLfmKeys.size);
-              const conc = Math.min(100, Math.max(5, validKeys * 3));
+              const conc = getLfmWorkerConcurrency('background');
               const globalToSave = [];
               const personalToSave = [];
               const flushLfmIdb = () => {
@@ -70993,8 +71475,8 @@ shadowRoot.innerHTML = `
                       if (!stillG && !stillP) continue;
                       try {
                           const r = stillP
-                              ? await getTrackDetailsWithPersonalScrobbles(entry.track, true, true, true)
-                              : await getTrackDetailsWithScrobbles(entry.track, true, true, true);
+                              ? await getTrackDetailsWithPersonalScrobbles(entry.track, true, true, true, LFM_PRIORITY.LOW)
+                              : await getTrackDetailsWithScrobbles(entry.track, true, true, true, LFM_PRIORITY.LOW);
                           if (typeof r?.scrobbles === 'number') {
                               setExtraColMem('scrobbles', entry.key, r.scrobbles);
                               if (!entry.isLocal) globalToSave.push({ key: entry.key, val: r.scrobbles });
@@ -71020,15 +71502,14 @@ shadowRoot.innerHTML = `
           tasks.push((async () => {
               if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
               if (isStale()) return;
-              const validKeys = Math.max(1, L_F_M_Key_Pool.length - revokedLfmKeys.size);
-              const conc = Math.min(20, Math.max(5, validKeys * 2));
+              const conc = getLfmWorkerConcurrency('background');
               let idx = 0;
               const worker = async () => {
                   while (idx < missLfmLast.length && !isStale()) {
                       const entry = missLfmLast[idx++];
                       if (getExtraColMem('lastScrobbled', entry.key, CACHE_EXPIRE_PERSONAL_SCROBBLES) !== undefined) continue;
                       try {
-                          await getTrackDetailsWithLastScrobbled(entry.track, true);
+                          await getTrackDetailsWithLastScrobbled(entry.track, true, LFM_PRIORITY.LOW);
                       } catch (_) {}
                   }
               };
@@ -72494,17 +72975,17 @@ shadowRoot.innerHTML = `
                 const localPromises = asyncLocalCols.map(async ({ config, dataElement }) => {
                     try {
                         if (config.type === 'scrobbles') {
-                            localResolved.scrobbles ??= getTrackDetailsWithScrobbles(localTrackInfo, true);
+                            localResolved.scrobbles ??= getTrackDetailsWithScrobbles(localTrackInfo, true, false, false, LFM_PRIORITY.HIGH);
                             const result = await localResolved.scrobbles;
                             if (!isRowValid(trackElement, trackUri)) return;
                             updateDisplay(dataElement, (result.scrobbles === -1 || result.error) ? { error: result.error || "Track not found on Last.fm", errorLabel: result.errorLabel || "N/A" } : result.scrobbles, config.type, config.format);
                         } else if (config.type === 'personalScrobbles') {
-                            localResolved.personalScrobbles ??= getTrackDetailsWithPersonalScrobbles(localTrackInfo, true);
+                            localResolved.personalScrobbles ??= getTrackDetailsWithPersonalScrobbles(localTrackInfo, true, false, false, LFM_PRIORITY.HIGH);
                             const result = await localResolved.personalScrobbles;
                             if (!isRowValid(trackElement, trackUri)) return;
                             updateDisplay(dataElement, (result.personalScrobbles === -1 || result.error) ? { error: result.error || "Track not found on Last.fm", errorLabel: result.errorLabel || "N/A" } : result.personalScrobbles, config.type, config.format);
                         } else {
-                            localResolved.lastScrobbled ??= getTrackDetailsWithLastScrobbled(localTrackInfo, true);
+                            localResolved.lastScrobbled ??= getTrackDetailsWithLastScrobbled(localTrackInfo, true, LFM_PRIORITY.HIGH);
                             const result = await localResolved.lastScrobbled;
                             if (!isRowValid(trackElement, trackUri)) return;
                             updateDisplay(dataElement, (result.lastScrobbled === -1 || result.error) ? { error: result.error || "Track not found on Last.fm", errorLabel: result.errorLabel || "N/A" } : result.lastScrobbled, config.type, config.format);
@@ -72958,8 +73439,7 @@ shadowRoot.innerHTML = `
             netTasks.push((async () => {
                 const albumIdFromUrl = isAlbumPage ? currentUri.split(':')[2] : null;
                 if (hasAnyLfm && L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
-                const validLfmKeys = Math.max(1, L_F_M_Key_Pool.length - revokedLfmKeys.size);
-                const CONCURRENCY_LIMIT = hasAnyLfm ? Math.min(25, Math.max(5, validLfmKeys * 2)) : 5;
+                const CONCURRENCY_LIMIT = hasAnyLfm ? getLfmWorkerConcurrency('gentle') : 5;
 
                 const processSlowId = async (id) => {
                     const rows = (rowsById.get(id) || []).filter(r => isRowValid(r.element, r.uri));
@@ -73007,7 +73487,7 @@ shadowRoot.innerHTML = `
                         resolved.trueReleaseDate = { val: r?.trueReleaseDate ?? "―", trdObj: trdCached };
                     }
                     if (activeSlowTypes.has('scrobbles') && resolved.scrobbles === undefined) {
-                        const r = await getTrackDetailsWithScrobbles(info, true);
+                        const r = await getTrackDetailsWithScrobbles(info, true, false, false, LFM_PRIORITY.HIGH);
                         resolved.scrobbles = (r.scrobbles === -1 || r.error) ? { error: r.error || "Not found", errorLabel: r.errorLabel || "N/A" } : r.scrobbles;
                         if (lfmK && typeof r.scrobbles === 'number') setExtraColMem('scrobbles', lfmK, r.scrobbles);
                         if (r.personalScrobbles !== undefined && resolved.personalScrobbles === undefined) {
@@ -73016,7 +73496,7 @@ shadowRoot.innerHTML = `
                         }
                     }
                     if (activeSlowTypes.has('personalScrobbles') && resolved.personalScrobbles === undefined) {
-                        const r = await getTrackDetailsWithPersonalScrobbles(info, true);
+                        const r = await getTrackDetailsWithPersonalScrobbles(info, true, false, false, LFM_PRIORITY.HIGH);
                         resolved.personalScrobbles = (r.personalScrobbles === -1 || r.error) ? { error: r.error || "Not found", errorLabel: r.errorLabel || "N/A" } : r.personalScrobbles;
                         if (lfmK && typeof r.personalScrobbles === 'number') setExtraColMem('personalScrobbles', lfmK, r.personalScrobbles);
                         if (r.scrobbles !== undefined && resolved.scrobbles === undefined) {
@@ -73025,7 +73505,7 @@ shadowRoot.innerHTML = `
                         }
                     }
                     if (activeSlowTypes.has('lastScrobbled')) {
-                        const r = await getTrackDetailsWithLastScrobbled(info, true);
+                        const r = await getTrackDetailsWithLastScrobbled(info, true, LFM_PRIORITY.HIGH);
                         resolved.lastScrobbled = (r.lastScrobbled === -1 || r.error) ? { error: r.error || "Not found", errorLabel: "N/A" } : r.lastScrobbled;
                         if (lfmK && r.lastScrobbled !== undefined && !r.error) setExtraColMem('lastScrobbled', lfmK, r.lastScrobbled);
                     }
