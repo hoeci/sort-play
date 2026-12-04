@@ -12,7 +12,7 @@
     return;
   }
 
-  const SORT_PLAY_VERSION = "6.16.0";
+  const SORT_PLAY_VERSION = "6.17.0";
 
   const SCHEDULER_INTERVAL_MINUTES = 10;
   const RANDOM_GENRE_HISTORY_SIZE = 200;
@@ -250,8 +250,10 @@
   const EXTRA_COLUMN_TYPES = {
     playCount: { label: 'Plays', fullLabel: 'Play Count', weight: 1.8, minW: 112, numeric: true },
     popularity: { label: 'Popularity', fullLabel: 'Popularity', weight: 1.1, minW: 80, numeric: true },
+    artistMonthlyListeners: { label: 'Listeners', fullLabel: 'Monthly Listeners', weight: 1.35, minW: 88, numeric: true },
     releaseDate: { label: 'Rel. Date', fullLabel: 'Release Date', weight: 1.5, minW: 98, numeric: true },
     trueReleaseDate: { label: 'True Date', fullLabel: 'True Release Date', weight: 1.5, minW: 98, numeric: true },
+    releaseType: { label: 'Type', fullLabel: 'Release Type', weight: 1.0, minW: 68 },
     scrobbles: { label: 'Scrobbles', fullLabel: 'Scrobbles', weight: 1.65, minW: 98, numeric: true },
     personalScrobbles: { label: 'My Scrobbles', fullLabel: 'My Scrobbles', weight: 1.4, minW: 96, numeric: true },
     lastScrobbled: { label: 'Last Played', fullLabel: 'Last Scrobbled', weight: 1.65, minW: 108 },
@@ -260,8 +262,21 @@
     tempo: { label: 'BPM', fullLabel: 'Tempo (BPM)', weight: 0.9, minW: 58, numeric: true },
     energy: { label: 'Energy', fullLabel: 'Energy', weight: 0.95, minW: 62, numeric: true },
     danceability: { label: 'Dance', fullLabel: 'Danceability', weight: 0.95, minW: 62, numeric: true },
-    valence: { label: 'Valence', fullLabel: 'Valence', weight: 0.95, minW: 62, numeric: true }
+    valence: { label: 'Valence', fullLabel: 'Valence', weight: 0.95, minW: 62, numeric: true },
+    acousticness: { label: 'Acoustic', fullLabel: 'Acousticness', weight: 1.0, minW: 68, numeric: true },
+    instrumentalness: { label: 'Instrum.', fullLabel: 'Instrumentalness', weight: 1.0, minW: 68, numeric: true },
+    speechiness: { label: 'Speech', fullLabel: 'Speechiness', weight: 0.95, minW: 64, numeric: true },
+    liveness: { label: 'Live', fullLabel: 'Liveness', weight: 0.9, minW: 58, numeric: true },
+    loudness: { label: 'Loudness', fullLabel: 'Loudness', weight: 1.15, minW: 76, numeric: true }
   };
+  const DATA_TYPE_GROUPS = [
+    { label: 'Spotify Stats', types: ['playCount', 'popularity', 'artistMonthlyListeners'] },
+    { label: 'Release Info', types: ['releaseDate', 'trueReleaseDate', 'releaseType'] },
+    { label: 'Last.fm', types: ['scrobbles', 'personalScrobbles', 'lastScrobbled'] },
+    { label: 'Audio / DJ', types: ['djInfo', 'key', 'tempo', 'energy', 'danceability', 'valence', 'acousticness', 'instrumentalness', 'speechiness', 'liveness', 'loudness'] }
+  ];
+  const PERCENT_AUDIO_FEATURE_TYPES = new Set(['energy', 'danceability', 'valence', 'acousticness', 'instrumentalness', 'speechiness', 'liveness']);
+  const FULL_AUDIO_FEATURE_TYPES = new Set(['energy', 'danceability', 'valence', 'acousticness', 'instrumentalness', 'speechiness', 'liveness', 'loudness']);
   const EXTRA_COLUMN_FORMAT_OPTIONS = {
     playCount: [
       { value: 'raw', label: 'Full (1,234,567)' },
@@ -309,14 +324,14 @@
     djInfo: [
       { value: 'standard', label: 'Standard (Cm)' },
       { value: 'camelot', label: 'Camelot (5A)' },
-      { value: 'openkey', label: 'Open Key (4d)' },
+      { value: 'openkey', label: 'Open Key (10m)' },
       { value: 'full_name', label: 'Full (C Minor)' },
       { value: 'standard_camelot', label: 'Std + Camelot' }
     ],
     key: [
       { value: 'standard', label: 'Standard (Cm)' },
       { value: 'camelot', label: 'Camelot (5A)' },
-      { value: 'openkey', label: 'Open Key (4d)' },
+      { value: 'openkey', label: 'Open Key (10m)' },
       { value: 'full_name', label: 'Full (C Minor)' },
       { value: 'standard_camelot', label: 'Std + Camelot' }
     ]
@@ -327,6 +342,8 @@
     playCounts: new Map(),
     releaseDates: new Map(),
     trueReleaseDates: new Map(),
+    releaseTypes: new Map(),
+    artistMonthlyListeners: new Map(),
     scrobbles: new Map(),
     personalScrobbles: new Map(),
     lastScrobbled: new Map(),
@@ -3679,6 +3696,8 @@
   const likeMenuViewVersionsIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M 7 1.75 a 5.25 5.25 0 1 0 0 10.5 a 5.25 5.25 0 0 0 0 -10.5 M 0.25 7 a 6.75 6.75 0 1 1 12.096 4.12 l 3.184 3.185 a 0.75 0.75 0 1 1 -1.06 1.06 L 11.304 12.2 A 6.75 6.75 0 0 1 0.25 7"></path></svg>`;
   const likeMenuCopyIsrcIconSvg = copyIconSVG;
   const likeMenuUnlikeIconSvg = deleteJobIconSvg;
+  const spListenedCheckSvg = `<svg class="sp-listened-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4L6.4 11.6L12.8 4.8"/></svg>`;
+  const spListenedDotSvg = `<svg class="sp-listened-icon sp-listened-dot" width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="3.4"/></svg>`;
   
   const ICON_PATHS = {
     sortAsc: "M.998 8.81A.749.749 0 0 1 .47 7.53L7.99 0l7.522 7.53a.75.75 0 1 1-1.06 1.06L8.74 2.87v12.38a.75.75 0 1 1-1.498 0V2.87L1.528 8.59a.751.751 0 0 1-.53.22z",
@@ -3893,142 +3912,485 @@
     return isAsc ? aVal - bVal : bVal - aVal;
   }
 
-  function formatPlayCount(count, format, showUnderThousand = false) {
-    if (count === null || count === undefined || isNaN(count) || count === "N/A" || count === "_" || count === "―") {
-        return 'N/A';
-    }
+  const SP_MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const SP_DJ_ALL_FIELDS = ['key', 'tempo', 'energy', 'danceability', 'valence'];
 
-    const num = Number(count);
-    if (!Number.isFinite(num) || num < 0) return 'N/A';
-    if (num === 0) {
-        if (!showUnderThousand) return 'N/A';
-        return (format === 'abbreviated' || format === 'rounded_abbreviated') ? '<1K' : '<1,000';
+  function normalizeReleaseDateWithPrecision(rawDate, precision = null) {
+    if (!rawDate) return null;
+    if (typeof rawDate === 'object' && !(rawDate instanceof Date) && rawDate.date !== undefined) {
+      precision = precision || rawDate.precision || null;
+      rawDate = rawDate.date;
     }
-
-    if (format === 'abbreviated') {
-        if (num >= 1_000_000_000) {
-            return (num / 1_000_000_000).toFixed(1).replace(/\.0$/, '') + 'B';
-        }
-        if (num >= 1_000_000) {
-            return (num / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
-        }
-        if (num >= 1_000) {
-            return (num / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
-        }
-        return num.toString();
-    } else if (format === 'rounded_abbreviated') {
-        if (num >= 1_000_000_000) {
-            return Math.round(num / 1_000_000_000) + 'B';
-        }
-        if (num >= 1_000_000) {
-            return Math.round(num / 1_000_000) + 'M';
-        }
-        if (num >= 1_000) {
-            return Math.round(num / 1_000) + 'K';
-        }
-        return num.toString();
+    const p = precision ? String(precision).toLowerCase() : null;
+    if (typeof rawDate === 'string') {
+      const m = rawDate.trim().match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/);
+      if (m) {
+        if (p === 'year') return m[1];
+        if (p === 'month' && m[2]) return `${m[1]}-${m[2]}`;
+        if (m[2] && m[3]) return `${m[1]}-${m[2]}-${m[3]}`;
+        if (m[2]) return `${m[1]}-${m[2]}`;
+        return m[1];
+      }
+      return rawDate.trim();
     }
-
-    return new Intl.NumberFormat('en-US').format(num);
+    if (typeof rawDate === 'number' && Number.isFinite(rawDate)) {
+      const d = new Date(rawDate);
+      if (!isNaN(d.getTime())) {
+        const y = d.getUTCFullYear();
+        const mo = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const da = String(d.getUTCDate()).padStart(2, '0');
+        if (p === 'year') return String(y);
+        if (p === 'month') return `${y}-${mo}`;
+        return `${y}-${mo}-${da}`;
+      }
+    }
+    return rawDate;
   }
 
-  function formatReleaseDate(rawDate, format = 'YYYY-MM-DD') {
-    if (rawDate && typeof rawDate === 'object' && rawDate.date !== undefined) {
-        rawDate = rawDate.date;
+  function extractDatePartsAndPrecision(rawDate, precisionHint = null) {
+    let precision = precisionHint ? String(precisionHint).toLowerCase() : null;
+    if (rawDate && typeof rawDate === 'object' && !(rawDate instanceof Date) && rawDate.date !== undefined) {
+      if (!precision && rawDate.precision) precision = String(rawDate.precision).toLowerCase();
+      rawDate = rawDate.date;
     }
-
-    if (!rawDate || rawDate === "_" || rawDate === "―") {
-        return "―";
-    }
+    if (rawDate === null || rawDate === undefined || rawDate === '' || rawDate === '_' || rawDate === '―') return null;
 
     let dateObj;
-    let yearOnly = false;
-    let monthYearOnly = false;
-
     if (rawDate instanceof Date) {
-        dateObj = rawDate;
-    } else if (typeof rawDate === 'number') { 
-        dateObj = new Date(rawDate);
+      dateObj = rawDate;
+      precision = precision || 'day';
+    } else if (typeof rawDate === 'number') {
+      dateObj = new Date(rawDate);
+      precision = precision || 'day';
     } else if (typeof rawDate === 'string') {
-        let dateStrToParse = rawDate;
-        if (rawDate.length === 4) { 
-             yearOnly = true;
-             dateStrToParse = `${rawDate}-01-01`;
-        } else if (rawDate.length === 7) {
-             monthYearOnly = true;
-             dateStrToParse = `${rawDate}-01`; 
-        }
-        dateObj = new Date(dateStrToParse);
+      const trimmed = rawDate.trim();
+      if (!trimmed || trimmed === '_' || trimmed === '―') return null;
+      const m = trimmed.match(/^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?/);
+      if (m) {
+        const yr = parseInt(m[1], 10);
+        const mo = m[2] ? parseInt(m[2], 10) : null;
+        const da = m[3] ? parseInt(m[3], 10) : null;
+        if (!precision) precision = da ? 'day' : (mo ? 'month' : 'year');
+        const effMo = precision === 'year' ? null : (mo || 1);
+        const effDa = precision === 'day' ? (da || 1) : null;
+        dateObj = new Date(Date.UTC(yr, (effMo || 1) - 1, effDa || 1));
+        if (isNaN(dateObj.getTime())) return null;
+        return { year: yr, month: effMo, day: effDa, precision, dateObj };
+      }
+      dateObj = new Date(trimmed);
+      precision = precision || 'day';
     } else {
-        return "―";
+      return null;
     }
 
-    if (isNaN(dateObj.getTime())) {
-        return "―";
+    if (isNaN(dateObj.getTime())) return null;
+    const yr = dateObj.getUTCFullYear();
+    const mo = precision === 'year' ? null : (dateObj.getUTCMonth() + 1);
+    const da = precision === 'day' ? dateObj.getUTCDate() : null;
+    return { year: yr, month: mo, day: da, precision: precision || 'day', dateObj };
+  }
+
+  function datesGenuinelyDiffer(dateA, precA, dateB, precB) {
+    const a = extractDatePartsAndPrecision(dateA, precA);
+    const b = extractDatePartsAndPrecision(dateB, precB);
+    if (!a || !b) return false;
+    if (a.year !== b.year) return true;
+    if (a.precision === 'year' || b.precision === 'year') return false;
+    if (a.month !== b.month) return true;
+    if (a.precision === 'month' || b.precision === 'month') return false;
+    return a.day !== b.day;
+  }
+
+  function getDefaultExtraColClickAction(type) {
+    if (type === 'scrobbles' || type === 'personalScrobbles' || type === 'lastScrobbled') return 'openLastFm';
+    if (type === 'releaseDate' || type === 'trueReleaseDate') return 'openAlbum';
+    if (type === 'artistMonthlyListeners') return 'openArtist';
+    return 'none';
+  }
+
+  function getDefaultFormatOptions(type, mode = 'ec') {
+    const npBase = mode === 'np' ? { wrap: 'none', prefix: '', suffix: '' } : {};
+    if (type === 'releaseDate') {
+      return { order: mode === 'np' ? 'y' : 'ymd', sep: '-', yearLen: '4', zeroPad: true, ...npBase };
+    }
+    if (type === 'trueReleaseDate') {
+      return { order: mode === 'np' ? 'y' : 'ymd', sep: '-', yearLen: '4', zeroPad: true, markEditionDiff: false, ...(mode === 'np' ? { ...npBase, hideIfSameAsReleaseDate: false } : {}) };
+    }
+    if (type === 'playCount' || type === 'scrobbles') {
+      return { style: 'full', groupSep: 'comma', unitCase: 'upper', ...npBase };
+    }
+    if (type === 'artistMonthlyListeners') {
+      return { style: 'short', groupSep: 'comma', unitCase: 'upper', artistMode: 'primary', ...npBase };
+    }
+    if (type === 'personalScrobbles') {
+      return { style: 'full', groupSep: 'comma', unitCase: 'upper', signIcon: 'check', ...(mode === 'ec' ? { zeroAsDash: false } : { ...npBase, hideIfZero: false }) };
+    }
+    if (type === 'lastScrobbled') {
+      return { style: 'relative', dateOrder: 'locale', dateSep: '-', clock: '12h', neverText: 'dash', ...(mode === 'np' ? { ...npBase, hideIfNever: false } : {}) };
+    }
+    if (type === 'popularity') {
+      return { style: 'raw', ...(mode === 'ec' ? { barMode: 'bars' } : npBase) };
+    }
+    if (type === 'tempo') {
+      return { style: mode === 'np' ? 'with_unit' : 'raw', ...npBase };
+    }
+    if (PERCENT_AUDIO_FEATURE_TYPES.has(type)) {
+      return { style: 'percentage', ...(mode === 'ec' ? { barMode: 'bar_val' } : npBase) };
+    }
+    if (type === 'loudness') {
+      return { style: 'db1', ...npBase };
+    }
+    if (type === 'key') {
+      return { notation: 'standard', accidental: 'both', minorStyle: 'm', ...npBase };
+    }
+    if (type === 'djInfo') {
+      return { fields: ['key', 'tempo', 'energy'], sep: ' | ', keyNotation: 'standard', keyAccidental: 'both', keyMinorStyle: 'm', tempoStyle: 'note', featStyle: 'prefix', ...npBase };
+    }
+    if (type === 'releaseType') {
+      return { style: 'full', detectEpFromTitle: true, ...npBase };
+    }
+    return { ...npBase };
+  }
+
+  function migrateLegacyFormatToOptions(type, legacyFormat, mode = 'ec') {
+    const def = getDefaultFormatOptions(type, mode);
+    if (!legacyFormat || typeof legacyFormat !== 'string') return def;
+    const f = legacyFormat.trim();
+    if (!f) return def;
+
+    if (type === 'releaseDate' || type === 'trueReleaseDate') {
+      const map = {
+        'YYYY-MM-DD': { order: 'ymd', sep: '-', yearLen: '4', zeroPad: true },
+        'MM-DD-YYYY': { order: 'mdy', sep: '-', yearLen: '4', zeroPad: true },
+        'DD-MM-YYYY': { order: 'dmy', sep: '-', yearLen: '4', zeroPad: true },
+        'MMM D, YYYY': { order: 'mon_d_y', sep: '-', yearLen: '4', zeroPad: false },
+        'D MMM, YYYY': { order: 'd_mon_y', sep: '-', yearLen: '4', zeroPad: false },
+        'YYYY, MMM D': { order: 'y_mon_d', sep: '-', yearLen: '4', zeroPad: false },
+        'YYYY-MM': { order: 'ym', sep: '-', yearLen: '4', zeroPad: true },
+        'MM-YYYY': { order: 'my', sep: '-', yearLen: '4', zeroPad: true },
+        'YYYY': { order: 'y', sep: '-', yearLen: '4', zeroPad: true }
+      };
+      return { ...def, ...(map[f] || {}) };
+    }
+    if (type === 'playCount' || type === 'scrobbles' || type === 'artistMonthlyListeners') {
+      if (f === 'raw') return { ...def, style: 'full' };
+      if (f === 'abbreviated') return { ...def, style: 'short', unitCase: (type === 'scrobbles' && mode === 'np') ? 'lower' : 'upper' };
+      if (f === 'rounded_abbreviated') return { ...def, style: 'rounded' };
+      if (f === 'with_label') return { ...def, style: 'short', unitCase: 'lower', ...(mode === 'np' ? { prefix: type === 'scrobbles' ? 'LFM: ' : 'Plays: ' } : {}) };
+      return def;
+    }
+    if (type === 'personalScrobbles') {
+      if (f === 'number' || f === 'raw') return { ...def, style: 'full' };
+      if (f === 'abbreviated') return { ...def, style: 'short' };
+      if (f === 'sign') return { ...def, style: 'sign', signIcon: 'emoji' };
+      if (f === 'with_label') return { ...def, style: 'full', ...(mode === 'np' ? { prefix: 'Me: ' } : {}) };
+      if (f === 'with_suffix') return { ...def, style: 'full', ...(mode === 'np' ? { suffix: ' scrobbles' } : {}) };
+      return def;
+    }
+    if (type === 'lastScrobbled') {
+      if (f === 'relative') return { ...def, style: 'relative' };
+      if (f === 'compact') return { ...def, style: 'compact' };
+      if (f === 'tiered') return { ...def, style: 'tiered' };
+      if (f === 'standard' || f === 'date') return { ...def, style: 'date', dateOrder: 'locale' };
+      if (f === 'datetime') return { ...def, style: 'datetime', dateOrder: 'locale' };
+      return def;
+    }
+    if (type === 'popularity') {
+      if (f === 'percentage' || f === 'fraction' || f === 'tier' || f === 'raw') return { ...def, style: f };
+      if (f === 'with_label') return { ...def, style: 'raw', ...(mode === 'np' ? { prefix: 'Pop: ' } : {}) };
+      return def;
+    }
+    if (type === 'tempo') {
+      if (['raw', 'with_unit', 'compact_unit', 'note', 'tier'].includes(f)) return { ...def, style: f };
+      return def;
+    }
+    if (PERCENT_AUDIO_FEATURE_TYPES.has(type)) {
+      if (['percentage', 'raw', 'decimal', 'tier'].includes(f)) return { ...def, style: f };
+      if (f === 'with_unit') {
+        const unitMap = { energy: 'Energy', danceability: 'Dance', valence: 'Valence', acousticness: 'Acoustic', instrumentalness: 'Instr.', speechiness: 'Speech', liveness: 'Live' };
+        return { ...def, style: 'raw', ...(mode === 'np' ? { suffix: ` ${unitMap[type] || ''}` } : {}) };
+      }
+      return def;
+    }
+    if (type === 'loudness') {
+      if (['db1', 'db0', 'raw', 'tier'].includes(f)) return { ...def, style: f };
+      return def;
+    }
+    if (type === 'key') {
+      if (['standard', 'camelot', 'openkey', 'full_name', 'standard_camelot'].includes(f)) return { ...def, notation: f };
+      return def;
+    }
+    if (type === 'djInfo') {
+      if (['standard', 'camelot', 'openkey', 'full_name', 'standard_camelot'].includes(f)) return { ...def, keyNotation: f };
+      return def;
+    }
+    if (type === 'releaseType') {
+      if (['full', 'short', 'letter'].includes(f)) return { ...def, style: f };
+      return def;
+    }
+    return def;
+  }
+
+  function normalizeFormatOptions(type, rawOptsOrLegacy, mode = 'ec') {
+    if (typeof rawOptsOrLegacy === 'string') return migrateLegacyFormatToOptions(type, rawOptsOrLegacy, mode);
+    const def = getDefaultFormatOptions(type, mode);
+    if (!rawOptsOrLegacy || typeof rawOptsOrLegacy !== 'object') return def;
+    const src = rawOptsOrLegacy;
+    const out = { ...def };
+    const pick = (key, allowed) => { if (allowed.includes(src[key])) out[key] = src[key]; };
+
+    if (type === 'releaseDate' || type === 'trueReleaseDate') {
+      pick('order', ['ymd', 'dmy', 'mdy', 'ym', 'my', 'y', 'mon_d_y', 'd_mon_y', 'y_mon_d', 'mon_y', 'relative']);
+      pick('sep', ['-', '.', '/', ' ']);
+      pick('yearLen', ['4', '2', '2apos']);
+      if (typeof src.zeroPad === 'boolean') out.zeroPad = src.zeroPad;
+      if (type === 'trueReleaseDate') {
+        if (typeof src.markEditionDiff === 'boolean') out.markEditionDiff = src.markEditionDiff;
+        if (mode === 'np' && typeof src.hideIfSameAsReleaseDate === 'boolean') out.hideIfSameAsReleaseDate = src.hideIfSameAsReleaseDate;
+      }
+    } else if (type === 'playCount' || type === 'scrobbles' || type === 'artistMonthlyListeners') {
+      pick('style', ['full', 'short', 'short2', 'rounded']);
+      pick('groupSep', ['comma', 'dot', 'space', 'auto']);
+      pick('unitCase', ['upper', 'lower']);
+      if (type === 'artistMonthlyListeners') pick('artistMode', ['primary', 'highest']);
+    } else if (type === 'personalScrobbles') {
+      pick('style', ['full', 'short', 'multiplier', 'sign']);
+      pick('groupSep', ['comma', 'dot', 'space', 'auto']);
+      pick('unitCase', ['upper', 'lower']);
+      pick('signIcon', ['check', 'dot', 'emoji']);
+      if (mode === 'ec' && typeof src.zeroAsDash === 'boolean') out.zeroAsDash = src.zeroAsDash;
+      if (mode === 'np' && typeof src.hideIfZero === 'boolean') out.hideIfZero = src.hideIfZero;
+    } else if (type === 'lastScrobbled') {
+      pick('style', ['relative', 'compact', 'tiered', 'date', 'datetime']);
+      pick('dateOrder', ['locale', 'ymd', 'dmy', 'mdy', 'mon_d_y', 'd_mon_y']);
+      pick('dateSep', ['-', '.', '/']);
+      pick('clock', ['12h', '24h']);
+      pick('neverText', ['dash', 'never', 'blank']);
+      if (mode === 'np' && typeof src.hideIfNever === 'boolean') out.hideIfNever = src.hideIfNever;
+    } else if (type === 'popularity') {
+      pick('style', mode === 'ec' ? ['raw', 'percentage', 'fraction', 'tier', 'bars'] : ['raw', 'percentage', 'fraction', 'tier']);
+      if (mode === 'ec') pick('barMode', ['bars', 'bars_num']);
+    } else if (type === 'tempo') {
+      pick('style', ['raw', 'with_unit', 'compact_unit', 'note', 'tier']);
+    } else if (PERCENT_AUDIO_FEATURE_TYPES.has(type)) {
+      pick('style', mode === 'ec' ? ['percentage', 'raw', 'decimal', 'tier', 'bar'] : ['percentage', 'raw', 'decimal', 'tier']);
+      if (mode === 'ec') pick('barMode', ['bar', 'bar_val']);
+    } else if (type === 'loudness') {
+      pick('style', ['db1', 'db0', 'raw', 'tier']);
+    } else if (type === 'key') {
+      pick('notation', ['standard', 'camelot', 'openkey', 'full_name', 'standard_camelot']);
+      pick('accidental', ['sharp', 'flat', 'both']);
+      pick('minorStyle', ['m', 'min']);
+    } else if (type === 'djInfo') {
+      if (Array.isArray(src.fields)) {
+        const clean = [...new Set(src.fields.filter(k => SP_DJ_ALL_FIELDS.includes(k)))];
+        if (clean.length > 0) out.fields = clean;
+      }
+      pick('sep', [' | ', ' • ', ' / ', ' ']);
+      pick('keyNotation', ['standard', 'camelot', 'openkey', 'full_name', 'standard_camelot']);
+      pick('keyAccidental', ['sharp', 'flat', 'both']);
+      pick('keyMinorStyle', ['m', 'min']);
+      pick('tempoStyle', ['note', 'with_unit', 'raw']);
+      pick('featStyle', ['prefix', 'percentage', 'raw']);
+    } else if (type === 'releaseType') {
+      pick('style', ['full', 'short', 'letter']);
+      if (typeof src.detectEpFromTitle === 'boolean') out.detectEpFromTitle = src.detectEpFromTitle;
     }
 
-    const year = dateObj.getUTCFullYear();
-    const monthNumeric = (dateObj.getUTCMonth() + 1).toString().padStart(2, '0');
-    const dayNumeric = dateObj.getUTCDate().toString().padStart(2, '0');
-    let monthShort;
-    try {
-        monthShort = dateObj.toLocaleString('default', { month: 'short', timeZone: 'UTC' });
-    } catch(e) {
-        const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        monthShort = monthNames[dateObj.getUTCMonth()];
+    if (mode === 'np') {
+      pick('wrap', ['none', 'paren', 'bracket']);
+      if (typeof src.prefix === 'string') out.prefix = src.prefix.slice(0, 24);
+      if (typeof src.suffix === 'string') out.suffix = src.suffix.slice(0, 24);
+    }
+    return out;
+  }
+
+  function djInfoNeedsFullAudio(opts) {
+    const fields = Array.isArray(opts?.fields) ? opts.fields : ['key', 'tempo', 'energy'];
+    return fields.some(f => f === 'energy' || f === 'danceability' || f === 'valence');
+  }
+
+  function applyNpAffixes(text, opts) {
+    if (!text) return text;
+    const inner = `${opts?.prefix || ''}${text}${opts?.suffix || ''}`;
+    if (opts?.wrap === 'paren') return `(${inner})`;
+    if (opts?.wrap === 'bracket') return `[${inner}]`;
+    return inner;
+  }
+
+  function formatGroupedNumber(num, groupSep = 'comma') {
+    const rounded = Math.round(num);
+    if (groupSep === 'auto') return rounded.toLocaleString();
+    if (groupSep === 'dot') return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    if (groupSep === 'space') return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return spNumberFormatter.format(rounded);
+  }
+
+  function formatCompactNumber(num, style = 'full', unitCase = 'upper', groupSep = 'comma') {
+    if (style === 'full' || style === 'raw') return formatGroupedNumber(num, groupSep);
+    const units = unitCase === 'lower' ? ['k', 'm', 'b'] : ['K', 'M', 'B'];
+    const fmt = (val, u) => {
+      if (style === 'rounded' || style === 'rounded_abbreviated') return `${Math.round(val)}${u}`;
+      if (style === 'short2') return `${val.toFixed(2).replace(/\.?0+$/, '')}${u}`;
+      return `${val.toFixed(1).replace(/\.0$/, '')}${u}`;
+    };
+    if (num >= 1_000_000_000) return fmt(num / 1_000_000_000, units[2]);
+    if (num >= 1_000_000) return fmt(num / 1_000_000, units[1]);
+    if (num >= 1_000) return fmt(num / 1_000, units[0]);
+    return String(Math.round(num));
+  }
+
+  function resolveReleaseType(rawVal, detectEpFromTitle = true) {
+    if (!rawVal || rawVal === '―' || rawVal === '_') return null;
+    const isObj = typeof rawVal === 'object';
+    const rawType = String(isObj ? (rawVal.albumType || rawVal.album_type || '') : rawVal).toLowerCase().trim();
+    const albumName = isObj ? String(rawVal.albumName || rawVal.name || '') : '';
+    const artistName = isObj ? String(rawVal.artistName || '') : '';
+    if (!rawType && !albumName) return null;
+    const isComp = rawType === 'compilation' || artistName.toLowerCase().includes('various artists');
+    if (isComp) return { resolved: 'compilation', fromTitle: false };
+    if (rawType === 'ep') return { resolved: 'ep', fromTitle: false };
+    if (detectEpFromTitle && (rawType === 'single' || rawType === 'album' || !rawType) && /\bep\b/i.test(albumName)) {
+      return { resolved: 'ep', fromTitle: true };
+    }
+    if (rawType === 'single') return { resolved: 'single', fromTitle: false };
+    return { resolved: 'album', fromTitle: false };
+  }
+
+  function formatReleaseType(rawVal, formatOrOpts = 'full') {
+    const opts = typeof formatOrOpts === 'object' && formatOrOpts
+      ? normalizeFormatOptions('releaseType', formatOrOpts)
+      : normalizeFormatOptions('releaseType', formatOrOpts);
+    const info = resolveReleaseType(rawVal, opts.detectEpFromTitle);
+    if (!info) return '―';
+    const labels = {
+      full: { album: 'Album', single: 'Single', ep: 'EP', compilation: 'Compilation' },
+      short: { album: 'Alb', single: 'Sgl', ep: 'EP', compilation: 'Comp' },
+      letter: { album: 'A', single: 'S', ep: 'E', compilation: 'C' }
+    };
+    return (labels[opts.style] || labels.full)[info.resolved] || 'Album';
+  }
+
+  function formatLoudness(value, formatOrOpts = 'db1') {
+    if (value === null || value === undefined || value === '' || value === '―' || value === 'N/A') return '―';
+    const num = Number(value);
+    if (!Number.isFinite(num)) return '―';
+    const opts = normalizeFormatOptions('loudness', formatOrOpts);
+    const d1 = Math.abs(num) < 0.05 ? 0 : num;
+    const d0 = Math.round(num) === 0 ? 0 : Math.round(num);
+    if (opts.style === 'db0') return `${d0} dB`;
+    if (opts.style === 'raw') return d1.toFixed(1);
+    if (opts.style === 'tier') {
+      if (num <= -18) return 'Very Quiet';
+      if (num <= -12) return 'Quiet';
+      if (num <= -8) return 'Moderate';
+      if (num <= -5) return 'Loud';
+      return 'Very Loud';
+    }
+    return `${d1.toFixed(1)} dB`;
+  }
+
+  function renderPopularityBarsHtml(value, barMode = 'bars') {
+    const num = Math.max(0, Math.min(100, Math.round(Number(value))));
+    const filled = Math.round((num / 100) * 8);
+    let bars = '<span class="sp-pop-bars" aria-hidden="true">';
+    for (let i = 0; i < 8; i++) bars += `<i class="sp-pop-bar${i < filled ? ' is-filled' : ''}"></i>`;
+    bars += '</span>';
+    if (barMode === 'bars_num') return `<span class="sp-vis-wrap">${bars}<span class="sp-vis-num">${num}</span></span>`;
+    return `<span class="sp-vis-wrap">${bars}</span>`;
+  }
+
+  function renderAudioMiniBarHtml(value, barMode = 'bar_val') {
+    const num = Math.max(0, Math.min(100, Math.round(Number(value))));
+    const bar = `<span class="sp-audio-bar" aria-hidden="true"><span class="sp-audio-bar-track"></span><span class="sp-audio-bar-fill" style="width:${num}%"></span></span>`;
+    if (barMode === 'bar_val') return `<span class="sp-vis-wrap">${bar}<span class="sp-vis-num">${num}%</span></span>`;
+    return `<span class="sp-vis-wrap">${bar}</span>`;
+  }
+
+  function formatPlayCount(count, format, showUnderThousand = false) {
+    if (count === null || count === undefined || count === '' || isNaN(count) || count === "N/A" || count === "_" || count === "―") {
+      return 'N/A';
+    }
+    const num = Number(count);
+    if (!Number.isFinite(num) || num < 0) return 'N/A';
+    const opts = typeof format === 'object' && format
+      ? normalizeFormatOptions('playCount', format)
+      : migrateLegacyFormatToOptions('playCount', format || 'raw', 'ec');
+    if (num === 0) {
+      if (!showUnderThousand) return 'N/A';
+      if (opts.style === 'full') return `<${formatGroupedNumber(1000, opts.groupSep)}`;
+      return opts.unitCase === 'lower' ? '<1k' : '<1K';
+    }
+    return formatCompactNumber(num, opts.style, opts.unitCase, opts.groupSep);
+  }
+
+  function formatReleaseDate(rawDate, format = 'YYYY-MM-DD', precisionHint = null) {
+    const parts = extractDatePartsAndPrecision(rawDate, precisionHint);
+    if (!parts) return "―";
+    const opts = typeof format === 'object' && format
+      ? normalizeFormatOptions('releaseDate', format)
+      : migrateLegacyFormatToOptions('releaseDate', format || 'YYYY-MM-DD', 'ec');
+
+    const { year, month, day, precision, dateObj } = parts;
+    const yStr = opts.yearLen === '2'
+      ? String(year).slice(-2)
+      : (opts.yearLen === '2apos' ? `'${String(year).slice(-2)}` : String(year));
+    const sep = opts.sep ?? '-';
+    const pad = (n) => opts.zeroPad ? String(n).padStart(2, '0') : String(n);
+
+    if (opts.order === 'relative') {
+      const now = new Date();
+      const nowUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      if (precision === 'year') {
+        const diffY = now.getUTCFullYear() - year;
+        if (diffY <= 0) return diffY === 0 ? 'This year' : `In ${Math.abs(diffY)}y`;
+        return `${diffY}y ago`;
+      }
+      if (precision === 'month') {
+        const diffM = (now.getUTCFullYear() - year) * 12 + (now.getUTCMonth() + 1 - month);
+        if (diffM <= 0) return diffM === 0 ? 'This month' : `In ${Math.abs(diffM)}mo`;
+        if (diffM < 12) return `${diffM}mo ago`;
+        return `${Math.floor(diffM / 12)}y ago`;
+      }
+      const diffDays = Math.floor((nowUtc - dateObj.getTime()) / 86400000);
+      if (diffDays < 0) return `In ${Math.abs(diffDays)}d`;
+      if (diffDays === 0) return 'Today';
+      if (diffDays < 30) return `${diffDays}d ago`;
+      const diffMo = Math.floor(diffDays / 30.44);
+      if (diffMo < 12) return `${Math.max(1, diffMo)}mo ago`;
+      return `${Math.floor(diffDays / 365.25)}y ago`;
     }
 
-    if (yearOnly) {
-        switch (format) {
-            case 'YYYY': return year.toString();
-            case 'MM-YYYY': return `??-${year}`;
-            case 'YYYY-MM': return `${year}-??`;
-            case 'MMM D, YYYY': return `???, ${year}`; 
-            case 'D MMM, YYYY': return `???, ${year}`; 
-            case 'YYYY, MMM D': return `${year}, ???`;
-            default: return year.toString();
-        }
+    if (precision === 'year' || opts.order === 'y') return yStr;
+
+    const mStr = pad(month);
+    const mShort = SP_MONTH_SHORT[(month || 1) - 1] || 'Jan';
+
+    if (precision === 'month') {
+      if (opts.order === 'ymd' || opts.order === 'ym') return `${yStr}${sep}${mStr}`;
+      if (opts.order === 'dmy' || opts.order === 'mdy' || opts.order === 'my') return `${mStr}${sep}${yStr}`;
+      if (opts.order === 'y_mon_d') return `${yStr}, ${mShort}`;
+      return `${mShort} ${yStr}`;
     }
 
-    if (monthYearOnly) {
-        switch (format) {
-            case 'YYYY': return year.toString();
-            case 'MM-YYYY': return `${monthNumeric}-${year}`;
-            case 'YYYY-MM': return `${year}-${monthNumeric}`;
-            case 'MMM D, YYYY': return `${monthShort}, ${year}`; 
-            case 'D MMM, YYYY': return `${monthShort}, ${year}`; 
-            case 'YYYY, MMM D': return `${year}, ${monthShort}`;
-            default: return `${year}-${monthNumeric}`;
-        }
-    }
-
-    switch (format) {
-        case 'YYYY-MM-DD':
-            return `${year}-${monthNumeric}-${dayNumeric}`;
-        case 'DD-MM-YYYY':
-            return `${dayNumeric}-${monthNumeric}-${year}`;
-        case 'MM-DD-YYYY':
-            return `${monthNumeric}-${dayNumeric}-${year}`;
-        case 'YYYY':
-            return year.toString();
-        case 'YYYY-MM':
-            return `${year}-${monthNumeric}`;
-        case 'MM-YYYY':
-            return `${monthNumeric}-${year}`;
-        case 'MMM D, YYYY':
-            return `${monthShort} ${dayNumeric}, ${year}`;
-        case 'D MMM, YYYY':
-            return `${dayNumeric} ${monthShort}, ${year}`;
-        case 'YYYY, MMM D':
-            return `${year}, ${monthShort} ${dayNumeric}`;
-        default:
-            return `${year}-${monthNumeric}-${dayNumeric}`;
+    const dStr = pad(day);
+    switch (opts.order) {
+      case 'dmy': return `${dStr}${sep}${mStr}${sep}${yStr}`;
+      case 'mdy': return `${mStr}${sep}${dStr}${sep}${yStr}`;
+      case 'ym': return `${yStr}${sep}${mStr}`;
+      case 'my': return `${mStr}${sep}${yStr}`;
+      case 'mon_d_y': return `${mShort} ${dStr}, ${yStr}`;
+      case 'd_mon_y': return `${dStr} ${mShort} ${yStr}`;
+      case 'y_mon_d': return `${yStr}, ${mShort} ${dStr}`;
+      case 'mon_y': return `${mShort} ${yStr}`;
+      case 'ymd':
+      default: return `${yStr}${sep}${mStr}${sep}${dStr}`;
     }
   }
 
   function formatDuration(ms) {
     if (ms === null || ms === undefined || isNaN(ms)) {
-        return "N/A";
+      return "N/A";
     }
     const totalSeconds = Math.floor(ms / 1000);
     const minutes = Math.floor(totalSeconds / 60);
@@ -4037,185 +4399,504 @@
   }
 
   function formatTempo(value, format) {
-    if (value === null || value === undefined || isNaN(value) || Number(value) <= 0) return '―';
-    const rounded = Math.round(value);
-    if (format === 'raw') {
-        return rounded.toString();
+    if (value === null || value === undefined || value === '' || isNaN(value) || Number(value) <= 0) return '―';
+    const rounded = Math.round(Number(value));
+    const opts = typeof format === 'object' && format
+      ? normalizeFormatOptions('tempo', format)
+      : migrateLegacyFormatToOptions('tempo', format || 'with_unit', 'np');
+    if (opts.style === 'raw') return String(rounded);
+    if (opts.style === 'compact_unit') return `${rounded}bpm`;
+    if (opts.style === 'note') return `${rounded}♫`;
+    if (opts.style === 'tier') {
+      if (rounded < 90) return 'Slow';
+      if (rounded < 115) return 'Mid';
+      if (rounded < 135) return 'Upbeat';
+      return 'Fast';
     }
     return `${rounded} BPM`;
   }
 
   function formatAudioFeature(value, format, unitName = '') {
-    if (value === null || isNaN(value)) return '―';
-    
-    const roundedValue = Math.round(value);
-
-    if (format === 'raw') {
-        return roundedValue.toString();
-    } else if (format === 'decimal') {
-        return (value / 100).toFixed(2);
-    } else if (format === 'tier') {
-        if (value <= 20) return 'Very Low';
-        if (value <= 40) return 'Low';
-        if (value <= 60) return 'Medium';
-        if (value <= 80) return 'High';
-        return 'Very High';
-    } else if (format === 'with_unit') {
-        return `${roundedValue} ${unitName}`;
+    if (value === null || value === undefined || value === '' || isNaN(value)) return '―';
+    const num = Number(value);
+    const roundedValue = Math.round(num);
+    if (format === 'with_unit') return `${roundedValue} ${unitName}`.trim();
+    const opts = typeof format === 'object' && format
+      ? normalizeFormatOptions('energy', format)
+      : migrateLegacyFormatToOptions('energy', format || 'percentage', 'ec');
+    if (opts.style === 'raw') return String(roundedValue);
+    if (opts.style === 'decimal') return (num / 100).toFixed(2);
+    if (opts.style === 'tier') {
+      if (num <= 20) return 'Very Low';
+      if (num <= 40) return 'Low';
+      if (num <= 60) return 'Medium';
+      if (num <= 80) return 'High';
+      return 'Very High';
     }
     return `${roundedValue}%`;
   }
 
   function formatKey(key, mode, format, rawCamelot) {
-    if (format === 'camelot' && rawCamelot) return rawCamelot;
-    if (key === null || key === -1 || isNaN(key) || mode === null || isNaN(mode)) return '―';
+    const opts = typeof format === 'object' && format
+      ? normalizeFormatOptions('key', format)
+      : migrateLegacyFormatToOptions('key', format || 'standard', 'ec');
+    if (opts.notation === 'camelot' && rawCamelot) return rawCamelot;
+    if (key === null || key === undefined || key === -1 || isNaN(key) || mode === null || mode === undefined || isNaN(mode)) return '―';
+    const kIdx = Number(key);
+    if (kIdx < 0 || kIdx > 11) return '―';
 
-    const pitchClasses = ["C", "C♯/D♭", "D", "D♯/E♭", "E", "F", "F♯/G♭", "G", "G♯/A♭", "A", "A♯/B♭", "B"];
-    
+    const pitchSets = {
+      both: ["C", "C♯/D♭", "D", "D♯/E♭", "E", "F", "F♯/G♭", "G", "G♯/A♭", "A", "A♯/B♭", "B"],
+      sharp: ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"],
+      flat: ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
+    };
     const camelotMap = [
-        { major: '8B', minor: '5A' }, { major: '3B', minor: '12A' }, { major: '10B', minor: '7A' },
-        { major: '5B', minor: '2A' }, { major: '12B', minor: '9A' }, { major: '7B', minor: '4A' },
-        { major: '2B', minor: '11A' }, { major: '9B', minor: '6A' }, { major: '4B', minor: '1A' },
-        { major: '11B', minor: '8A' }, { major: '6B', minor: '3A' }, { major: '1B', minor: '10A' }
+      { major: '8B', minor: '5A' }, { major: '3B', minor: '12A' }, { major: '10B', minor: '7A' },
+      { major: '5B', minor: '2A' }, { major: '12B', minor: '9A' }, { major: '7B', minor: '4A' },
+      { major: '2B', minor: '11A' }, { major: '9B', minor: '6A' }, { major: '4B', minor: '1A' },
+      { major: '11B', minor: '8A' }, { major: '6B', minor: '3A' }, { major: '1B', minor: '10A' }
     ];
-
     const openKeyMap = [
-        { major: '1d', minor: '10m' }, { major: '8d', minor: '5m' }, { major: '3d', minor: '12m' },
-        { major: '10d', minor: '7m' }, { major: '5d', minor: '2m' }, { major: '12d', minor: '9m' },
-        { major: '7d', minor: '4m' }, { major: '2d', minor: '11m' }, { major: '9d', minor: '6m' },
-        { major: '4d', minor: '1m' }, { major: '11d', minor: '8m' }, { major: '6d', minor: '3m' }
+      { major: '1d', minor: '10m' }, { major: '8d', minor: '5m' }, { major: '3d', minor: '12m' },
+      { major: '10d', minor: '7m' }, { major: '5d', minor: '2m' }, { major: '12d', minor: '9m' },
+      { major: '7d', minor: '4m' }, { major: '2d', minor: '11m' }, { major: '9d', minor: '6m' },
+      { major: '4d', minor: '1m' }, { major: '11d', minor: '8m' }, { major: '6d', minor: '3m' }
     ];
 
-    const standardKey = mode === 0 ? `${pitchClasses[key]}m` : pitchClasses[key];
-    const camelotKey = rawCamelot || (mode === 1 ? camelotMap[key].major : camelotMap[key].minor);
+    const root = (pitchSets[opts.accidental] || pitchSets.both)[kIdx];
+    const isMajor = Number(mode) === 1;
+    const minorSuffix = opts.minorStyle === 'min' ? ' min' : 'm';
+    const standardKey = isMajor ? root : `${root}${minorSuffix}`;
+    const camelotKey = rawCamelot || (isMajor ? camelotMap[kIdx].major : camelotMap[kIdx].minor);
 
-    switch (format) {
-        case 'camelot':
-            return camelotKey;
-        case 'openkey':
-            return mode === 1 ? openKeyMap[key].major : openKeyMap[key].minor;
-        case 'full_name':
-            return `${pitchClasses[key]} ${mode === 1 ? 'Major' : 'Minor'}`;
-        case 'standard_camelot':
-             return `${standardKey} (${camelotKey})`;
-        case 'standard':
-        default:
-            return standardKey;
+    switch (opts.notation) {
+      case 'camelot': return camelotKey;
+      case 'openkey': return isMajor ? openKeyMap[kIdx].major : openKeyMap[kIdx].minor;
+      case 'full_name': return `${root} ${isMajor ? 'Major' : 'Minor'}`;
+      case 'standard_camelot': return `${standardKey} (${camelotKey})`;
+      case 'standard':
+      default: return standardKey;
     }
+  }
+
+  function formatDjInfo(stats, formatOrOpts) {
+    if (!stats || typeof stats !== 'object') return '―';
+    const opts = normalizeFormatOptions('djInfo', formatOrOpts, 'ec');
+    const parts = [];
+    const keyOpts = { notation: opts.keyNotation, accidental: opts.keyAccidental, minorStyle: opts.keyMinorStyle };
+    const featPrefixes = { energy: 'E', danceability: 'D', valence: 'V' };
+    for (const f of opts.fields) {
+      if (f === 'key') {
+        const k = formatKey(stats.key_raw, stats.mode, keyOpts, stats.camelot);
+        if (k && k !== '―') parts.push(k);
+      } else if (f === 'tempo') {
+        if (typeof stats.tempo === 'number' && Number.isFinite(stats.tempo) && stats.tempo > 0) {
+          parts.push(formatTempo(stats.tempo, { style: opts.tempoStyle }));
+        }
+      } else if (featPrefixes[f]) {
+        const v = stats[f];
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          const r = Math.round(v);
+          if (opts.featStyle === 'percentage') parts.push(`${r}%`);
+          else if (opts.featStyle === 'raw') parts.push(String(r));
+          else parts.push(`${featPrefixes[f]}${r}`);
+        }
+      }
+    }
+    return parts.length > 0 ? parts.join(opts.sep) : '―';
   }
 
   function formatPopularity(value, format) {
-    if (value === null || isNaN(value)) return '―';
-    const num = Math.round(value);
-
-    switch (format) {
-        case 'with_label':
-            return `Pop: ${num}`;
-        case 'percentage':
-            return `${num}%`;
-        case 'tier':
-            if (num >= 90) return 'Global Hit';
-            if (num >= 75) return 'Major Hit';
-            if (num >= 55) return 'Popular';
-            if (num >= 30) return 'Niche';
-            return 'Underground';
-        case 'raw':
-        default:
-            return num.toString();
+    if (value === null || value === undefined || value === '' || isNaN(value)) return '―';
+    const num = Math.round(Number(value));
+    if (format === 'with_label') return `Pop: ${num}`;
+    const opts = typeof format === 'object' && format
+      ? normalizeFormatOptions('popularity', format)
+      : migrateLegacyFormatToOptions('popularity', format || 'raw', 'ec');
+    switch (opts.style) {
+      case 'percentage': return `${num}%`;
+      case 'fraction': return `${num}/100`;
+      case 'tier':
+        if (num >= 90) return 'Global Hit';
+        if (num >= 75) return 'Major Hit';
+        if (num >= 55) return 'Popular';
+        if (num >= 30) return 'Niche';
+        return 'Underground';
+      case 'raw':
+      default: return String(num);
     }
   }
-  
-  function formatScrobbles(count, format) {
-      if (count === null || isNaN(count)) return '―';
-      const num = Number(count);
-      
-      let val = new Intl.NumberFormat('en-US').format(num);
-      let shortVal = val;
-      
-      if (num >= 1000000) shortVal = (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-      else if (num >= 1000) shortVal = (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
 
-      switch (format) {
-          case 'abbreviated': return shortVal;
-          case 'with_label': return `LFM: ${shortVal}`;
-          case 'raw': default: return val;
-      }
+  function formatScrobbles(count, format) {
+    if (count === null || count === undefined || count === '' || isNaN(count)) return '―';
+    const num = Number(count);
+    if (!Number.isFinite(num) || num < 0) return '―';
+    if (format === 'with_label') return `LFM: ${formatCompactNumber(num, 'short', 'lower', 'comma')}`;
+    const opts = typeof format === 'object' && format
+      ? normalizeFormatOptions('scrobbles', format)
+      : migrateLegacyFormatToOptions('scrobbles', format || 'raw', 'ec');
+    return formatCompactNumber(num, opts.style, opts.unitCase, opts.groupSep);
   }
 
   function formatPersonalScrobbles(count, format) {
-      if (count === null || isNaN(count)) return '―';
-      const num = Number(count);
-      const val = new Intl.NumberFormat('en-US').format(num);
-
-      switch (format) {
-          case 'with_label': return `Me: ${val}`;
-          case 'with_suffix': return `${val} scrobbles`;
-          case 'raw': default: return val;
-      }
+    if (count === null || count === undefined || count === '' || isNaN(count)) return '―';
+    const num = Number(count);
+    if (!Number.isFinite(num) || num < 0) return '―';
+    if (format === 'with_label') return `Me: ${spNumberFormatter.format(num)}`;
+    if (format === 'with_suffix') return `${spNumberFormatter.format(num)} scrobbles`;
+    const opts = typeof format === 'object' && format
+      ? normalizeFormatOptions('personalScrobbles', format)
+      : migrateLegacyFormatToOptions('personalScrobbles', format || 'number', 'ec');
+    if (opts.style === 'sign') return num > 0 ? (opts.signIcon === 'emoji' ? '\u2705' : '\u2713') : '―';
+    if (num === 0 && opts.zeroAsDash) return '―';
+    if (opts.style === 'multiplier') return `${formatGroupedNumber(num, opts.groupSep)}×`;
+    return formatCompactNumber(num, opts.style, opts.unitCase, opts.groupSep);
   }
 
   function formatLastScrobbled(timestamp, format) {
-      if (timestamp === null || timestamp === undefined || timestamp === -1) return 'Err';
-      if (timestamp === 0) return '—';
+    if (timestamp === null || timestamp === undefined || timestamp === -1) return 'Err';
+    const opts = typeof format === 'object' && format
+      ? normalizeFormatOptions('lastScrobbled', format)
+      : migrateLegacyFormatToOptions('lastScrobbled', format || 'relative', 'ec');
+    if (timestamp === 0) {
+      if (opts.neverText === 'never') return 'Never';
+      if (opts.neverText === 'blank') return '';
+      return '―';
+    }
 
-      const date = new Date(timestamp);
-      const now = new Date();
-      const diffMs = Math.max(0, now - date);
-      
-      const diffSec = Math.floor(diffMs / 1000);
-      const diffMin = Math.floor(diffSec / 60);
-      const diffHour = Math.floor(diffMin / 60);
-      const diffDay = Math.floor(diffHour / 24);
-      const diffWeek = Math.floor(diffDay / 7);
-      const diffMonth = Math.floor(diffDay / 30.44); 
-      const diffYear = Math.floor(diffDay / 365.25); 
+    const date = new Date(timestamp);
+    if (isNaN(date.getTime())) return '―';
+    const now = new Date();
+    const diffMs = Math.max(0, now - date);
+    const diffSec = Math.floor(diffMs / 1000);
+    const diffMin = Math.floor(diffSec / 60);
+    const diffHour = Math.floor(diffMin / 60);
+    const diffDay = Math.floor(diffHour / 24);
+    const diffWeek = Math.floor(diffDay / 7);
+    const diffMonth = Math.floor(diffDay / 30.44);
+    const diffYear = Math.floor(diffDay / 365.25);
 
-      const isCurrentYear = date.getFullYear() === now.getFullYear();
-      const dateOptions = isCurrentYear 
-          ? { month: 'short', day: 'numeric' } 
+    const formatLocalDatePart = () => {
+      if (!opts.dateOrder || opts.dateOrder === 'locale') {
+        const isCurrentYear = date.getFullYear() === now.getFullYear();
+        const dateOptions = isCurrentYear
+          ? { month: 'short', day: 'numeric' }
           : { year: 'numeric', month: 'short', day: 'numeric' };
-
-      if (format === 'relative') {
-          if (diffMin < 1) return 'Just now';
-          if (diffMin === 1) return '1 min ago';
-          if (diffMin < 60) return `${diffMin} mins ago`;
-          if (diffHour === 1) return '1 hour ago';
-          if (diffHour < 24) return `${diffHour} hours ago`;
-          if (diffDay === 1) return 'Yesterday';
-          if (diffDay < 7) return `${diffDay} days ago`;
-          if (diffWeek === 1) return 'Last week';
-          if (diffWeek < 4) return `${diffWeek} weeks ago`;
-          if (diffMonth === 1) return 'Last month';
-          if (diffMonth < 12) return `${diffMonth} months ago`;
-          if (diffYear === 1) return 'Last year';
-          return `${diffYear} years ago`;
+        return date.toLocaleDateString(undefined, dateOptions);
       }
-      
-      if (format === 'standard') {
-          return date.toLocaleDateString(undefined, dateOptions);
-      }
+      const y = date.getFullYear();
+      const m = date.getMonth() + 1;
+      const d = date.getDate();
+      const ms = String(m).padStart(2, '0');
+      const ds = String(d).padStart(2, '0');
+      const mShort = SP_MONTH_SHORT[m - 1] || 'Jan';
+      const sep = opts.dateSep || '-';
+      if (opts.dateOrder === 'ymd') return `${y}${sep}${ms}${sep}${ds}`;
+      if (opts.dateOrder === 'dmy') return `${ds}${sep}${ms}${sep}${y}`;
+      if (opts.dateOrder === 'mdy') return `${ms}${sep}${ds}${sep}${y}`;
+      if (opts.dateOrder === 'd_mon_y') return `${d} ${mShort} ${y}`;
+      return `${mShort} ${d}, ${y}`;
+    };
 
-      if (format === 'datetime') {
-          const dateStr = date.toLocaleDateString(undefined, dateOptions);
-          const timeStr = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-          return `${dateStr} • ${timeStr}`;
-      }
+    if (opts.style === 'compact') {
+      if (diffMin < 1) return 'Now';
+      if (diffMin < 60) return `${diffMin}m`;
+      if (diffHour < 24) return `${diffHour}h`;
+      if (diffDay < 7) return `${diffDay}d`;
+      if (diffDay < 30) return `${Math.max(1, diffWeek)}w`;
+      if (diffMonth < 12) return `${Math.max(1, diffMonth)}mo`;
+      return `${Math.max(1, diffYear)}y`;
+    }
 
-      if (format === 'tiered') {
-          if (diffHour < 24) return 'Today';
-          if (diffDay === 1) return 'Yesterday';
-          if (diffDay <= 7) return 'This Week';
-          if (diffDay <= 14) return 'Last Week';
-          if (diffDay <= 30) return 'This Month';
-          if (diffMonth === 1) return 'Last Month';
-          if (diffMonth <= 3) return 'Past 3 Months';
-          if (diffMonth <= 6) return 'Past 6 Months';
-          if (diffYear < 1) return 'This Year';
-          if (diffYear === 1) return 'Last Year';
-          return `${diffYear} Years Ago`;
-      }
+    if (opts.style === 'relative') {
+      if (diffMin < 1) return 'Just now';
+      if (diffMin === 1) return '1 min ago';
+      if (diffMin < 60) return `${diffMin} mins ago`;
+      if (diffHour === 1) return '1 hour ago';
+      if (diffHour < 24) return `${diffHour} hours ago`;
+      if (diffDay === 1) return 'Yesterday';
+      if (diffDay < 7) return `${diffDay} days ago`;
+      if (diffWeek === 1) return 'Last week';
+      if (diffWeek < 4) return `${diffWeek} weeks ago`;
+      if (diffMonth === 1) return 'Last month';
+      if (diffMonth < 12) return `${diffMonth} months ago`;
+      if (diffYear === 1) return 'Last year';
+      return `${diffYear} years ago`;
+    }
 
-      return date.toLocaleDateString(undefined, dateOptions);
+    if (opts.style === 'tiered') {
+      if (diffHour < 24) return 'Today';
+      if (diffDay === 1) return 'Yesterday';
+      if (diffDay <= 7) return 'This Week';
+      if (diffDay <= 14) return 'Last Week';
+      if (diffDay <= 30) return 'This Month';
+      if (diffMonth === 1) return 'Last Month';
+      if (diffMonth <= 3) return 'Past 3 Months';
+      if (diffMonth <= 6) return 'Past 6 Months';
+      if (diffYear < 1) return 'This Year';
+      if (diffYear === 1) return 'Last Year';
+      return `${diffYear} Years Ago`;
+    }
+
+    const dateStr = formatLocalDatePart();
+    if (opts.style === 'datetime') {
+      const timeStr = date.toLocaleTimeString(undefined, {
+        hour: opts.clock === '24h' ? '2-digit' : 'numeric',
+        minute: '2-digit',
+        hour12: opts.clock !== '24h'
+      });
+      return `${dateStr} • ${timeStr}`;
+    }
+
+    return dateStr;
+  }
+
+  function getSampleDataForType(type, worstCase = false) {
+    const now = Date.now();
+    switch (type) {
+      case 'releaseDate': return worstCase ? '2024-12-28' : '2024-05-09';
+      case 'trueReleaseDate': return worstCase ? { date: '2019-12-28', precision: 'day' } : { date: '2019-05-09', precision: 'day' };
+      case 'playCount': return worstCase ? 999_999_999 : 1_254_320;
+      case 'scrobbles': return worstCase ? 12_345_678 : 1_254_320;
+      case 'artistMonthlyListeners': return worstCase
+        ? { value: 98_765_432, artists: [{ name: 'Artist A', ml: 98_765_432 }, { name: 'Artist B', ml: 24_100_000 }] }
+        : { value: 45_240_000, artists: [{ name: 'Artist A', ml: 45_240_000 }, { name: 'Artist B', ml: 12_800_000 }] };
+      case 'personalScrobbles': return worstCase ? 12_345 : 42;
+      case 'lastScrobbled': return worstCase ? (now - 1000 * 60 * 60 * 24 * 400) : (now - 1000 * 60 * 60 * 72);
+      case 'popularity': return worstCase ? 100 : 75;
+      case 'tempo': return worstCase ? 198 : 120;
+      case 'energy': return worstCase ? 100 : 75;
+      case 'danceability': return worstCase ? 100 : 82;
+      case 'valence': return worstCase ? 100 : 64;
+      case 'acousticness': return worstCase ? 100 : 28;
+      case 'instrumentalness': return worstCase ? 100 : 12;
+      case 'speechiness': return worstCase ? 100 : 18;
+      case 'liveness': return worstCase ? 100 : 24;
+      case 'loudness': return worstCase ? -14.8 : -5.4;
+      case 'key': return worstCase ? { key_raw: 1, mode: 0, camelot: '12A' } : { key_raw: 0, mode: 0, camelot: '5A' };
+      case 'djInfo': return worstCase
+        ? { key_raw: 1, mode: 0, camelot: '12A', tempo: 128, energy: 85, danceability: 80, valence: 60 }
+        : { key_raw: 0, mode: 0, camelot: '5A', tempo: 120, energy: 75, danceability: 80, valence: 60 };
+      case 'releaseType': return worstCase ? { albumType: 'compilation', albumName: 'Greatest Hits' } : { albumType: 'album', albumName: 'Sample Album' };
+      default: return '—';
+    }
+  }
+
+  function formatUnifiedDataDisplay(type, rawVal, rawOpts, ctx = {}) {
+    const mode = ctx.mode || 'ec';
+    const opts = normalizeFormatOptions(type, rawOpts, mode);
+    const missing = { text: '―', html: null, copyText: '', isHidden: false, isMissing: true, tooltip: '' };
+
+    if (type === 'playCount') {
+      if (rawVal === null || rawVal === undefined || rawVal === '―' || rawVal === 'N/A') return missing;
+      const num = Number(rawVal);
+      if (!Number.isFinite(num) || num < 0) return missing;
+      if (num === 0 && ctx.isPlayable === false) return missing;
+      const base = formatPlayCount(num, opts, true);
+      if (base === 'N/A') return missing;
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      const tip = num === 0 ? 'Under 1,000 plays' : `${spNumberFormatter.format(num)} plays`;
+      return { text, html: null, copyText: num === 0 ? '<1,000' : spNumberFormatter.format(num), isHidden: false, tooltip: tip };
+    }
+
+    if (type === 'scrobbles') {
+      if (rawVal === null || rawVal === undefined || rawVal === '―' || rawVal === 'N/A') return missing;
+      const num = Number(rawVal);
+      if (!Number.isFinite(num) || num < 0) return missing;
+      const base = formatScrobbles(num, opts);
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      return { text, html: null, copyText: spNumberFormatter.format(num), isHidden: false, tooltip: `${spNumberFormatter.format(num)} global scrobbles` };
+    }
+
+    if (type === 'artistMonthlyListeners') {
+      let chosenVal = null;
+      let chosenArtist = null;
+      let artistsList = [];
+      if (rawVal && typeof rawVal === 'object') {
+        artistsList = Array.isArray(rawVal.artists) ? rawVal.artists.filter(a => typeof a?.ml === 'number' && Number.isFinite(a.ml)) : [];
+        if (artistsList.length > 0) {
+          chosenArtist = opts.artistMode === 'highest'
+            ? artistsList.reduce((best, cur) => (cur.ml > best.ml ? cur : best), artistsList[0])
+            : artistsList[0];
+          chosenVal = chosenArtist.ml;
+        } else if (typeof rawVal.value === 'number' && Number.isFinite(rawVal.value)) {
+          chosenVal = rawVal.value;
+        }
+      } else if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+        chosenVal = rawVal;
+      }
+      if (chosenVal === null || chosenVal < 0) return missing;
+      const base = formatCompactNumber(chosenVal, opts.style, opts.unitCase, opts.groupSep);
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      const tip = artistsList.length > 0
+        ? artistsList.map(a => `${a.name || 'Artist'}: ${artistsList.length > 1 ? formatCompactNumber(a.ml, 'short', 'upper', 'comma') : spNumberFormatter.format(a.ml)}`).join(' · ') + (artistsList.length === 1 ? ' monthly listeners' : '')
+        : `${spNumberFormatter.format(chosenVal)} monthly listeners`;
+      return { text, html: null, copyText: spNumberFormatter.format(chosenVal), isHidden: false, tooltip: tip, chosenArtist };
+    }
+
+    if (type === 'personalScrobbles') {
+      if (rawVal === null || rawVal === undefined || rawVal === '―' || rawVal === 'N/A') return missing;
+      const num = Number(rawVal);
+      if (!Number.isFinite(num) || num < 0) return missing;
+      if (mode === 'np' && opts.hideIfZero && num === 0) return { text: '', html: null, copyText: '', isHidden: true, tooltip: '' };
+      const tip = num === 1 ? '1 personal scrobble' : `${spNumberFormatter.format(num)} personal scrobbles`;
+      if (opts.style === 'sign') {
+        if (num <= 0) return { text: '―', html: null, copyText: '0', isHidden: false, tooltip: tip };
+        if (opts.signIcon === 'emoji') {
+          const text = mode === 'np' ? applyNpAffixes('\u2705', opts) : '\u2705';
+          return { text, html: null, copyText: spNumberFormatter.format(num), isHidden: false, tooltip: tip };
+        }
+        const iconHtml = opts.signIcon === 'dot' ? spListenedDotSvg : spListenedCheckSvg;
+        const wrappedHtml = mode === 'np'
+          ? `${opts.wrap === 'paren' ? '(' : (opts.wrap === 'bracket' ? '[' : '')}${escapeHtml(opts.prefix || '', '')}${iconHtml}${escapeHtml(opts.suffix || '', '')}${opts.wrap === 'paren' ? ')' : (opts.wrap === 'bracket' ? ']' : '')}`
+          : iconHtml;
+        return { text: '\u2713', html: wrappedHtml, copyText: spNumberFormatter.format(num), isHidden: false, tooltip: tip };
+      }
+      const base = formatPersonalScrobbles(num, opts);
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      return { text, html: null, copyText: spNumberFormatter.format(num), isHidden: false, tooltip: tip };
+    }
+
+    if (type === 'lastScrobbled') {
+      if (rawVal === null || rawVal === undefined || rawVal === -1 || rawVal === '―') return missing;
+      const ts = Number(rawVal);
+      if (!Number.isFinite(ts) || ts < 0) return missing;
+      if (ts === 0) {
+        if (mode === 'np' && opts.hideIfNever) return { text: '', html: null, copyText: '', isHidden: true, tooltip: '' };
+        const base = formatLastScrobbled(0, opts);
+        return { text: base, html: null, copyText: base || 'Never', isHidden: !base && mode === 'np', tooltip: 'Never scrobbled' };
+      }
+      const base = formatLastScrobbled(ts, opts);
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      const exactDt = new Date(ts).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const relStr = formatLastScrobbled(ts, { style: 'relative' });
+      const tip = opts.style === 'relative' ? exactDt : `${exactDt} (${relStr})`;
+      return { text, html: null, copyText: exactDt, isHidden: false, tooltip: tip };
+    }
+
+    if (type === 'releaseDate' || type === 'trueReleaseDate') {
+      const parts = extractDatePartsAndPrecision(rawVal, ctx.precision || null);
+      if (!parts) return missing;
+      const isDiff = type === 'trueReleaseDate' && ctx.albumDate
+        ? datesGenuinelyDiffer(parts.dateObj, parts.precision, ctx.albumDate, ctx.albumPrecision || null)
+        : false;
+      if (mode === 'np' && type === 'trueReleaseDate' && opts.hideIfSameAsReleaseDate && ctx.albumDate && !isDiff) {
+        return { text: '', html: null, copyText: '', isHidden: true, tooltip: '' };
+      }
+      let base = formatReleaseDate(parts.dateObj, opts, parts.precision);
+      if (type === 'trueReleaseDate' && opts.markEditionDiff && isDiff) base += '*';
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      const fullClean = formatReleaseDate(parts.dateObj, { order: 'mon_d_y', yearLen: '4', zeroPad: false }, parts.precision);
+      let tip = fullClean;
+      if (type === 'trueReleaseDate' && ctx.albumDate && isDiff) {
+        const albClean = formatReleaseDate(ctx.albumDate, { order: 'mon_d_y', yearLen: '4', zeroPad: false }, ctx.albumPrecision || null);
+        tip = `Original: ${fullClean} · This edition: ${albClean}`;
+      }
+      return { text, html: null, copyText: fullClean, isHidden: false, tooltip: tip };
+    }
+
+    if (type === 'releaseType') {
+      const info = resolveReleaseType(rawVal, opts.detectEpFromTitle);
+      if (!info) return missing;
+      const base = formatReleaseType(rawVal, opts);
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      const fullName = formatReleaseType(rawVal, { style: 'full', detectEpFromTitle: opts.detectEpFromTitle });
+      const tip = info.fromTitle ? `${fullName} (detected from title)` : fullName;
+      return { text, html: null, copyText: fullName, isHidden: false, tooltip: tip };
+    }
+
+    if (type === 'popularity') {
+      if (rawVal === null || rawVal === undefined || rawVal === '―' || isNaN(rawVal)) return missing;
+      const num = Math.round(Number(rawVal));
+      const tier = formatPopularity(num, { style: 'tier' });
+      const tip = `${num}/100 · ${tier}`;
+      if (mode === 'ec' && opts.style === 'bars') {
+        return { text: String(num), html: renderPopularityBarsHtml(num, opts.barMode), copyText: String(num), isHidden: false, tooltip: tip };
+      }
+      const base = formatPopularity(num, opts);
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      return { text, html: null, copyText: String(num), isHidden: false, tooltip: tip };
+    }
+
+    if (type === 'tempo') {
+      if (rawVal === null || rawVal === undefined || rawVal === '―' || isNaN(rawVal) || Number(rawVal) <= 0) return missing;
+      const num = Math.round(Number(rawVal));
+      const base = formatTempo(num, opts);
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      const pace = formatTempo(num, { style: 'tier' });
+      return { text, html: null, copyText: `${num} BPM`, isHidden: false, tooltip: `${num} BPM · ${pace}` };
+    }
+
+    if (PERCENT_AUDIO_FEATURE_TYPES.has(type)) {
+      if (rawVal === null || rawVal === undefined || rawVal === '―' || isNaN(rawVal)) return missing;
+      const num = Number(rawVal);
+      const rounded = Math.round(num);
+      const tier = formatAudioFeature(num, { style: 'tier' });
+      const featName = EXTRA_COLUMN_TYPES[type]?.fullLabel || type;
+      const tip = `${featName}: ${rounded}% (${(num / 100).toFixed(2)}) · ${tier}`;
+      if (mode === 'ec' && opts.style === 'bar') {
+        return { text: `${rounded}%`, html: renderAudioMiniBarHtml(rounded, opts.barMode), copyText: `${rounded}%`, isHidden: false, tooltip: tip };
+      }
+      const base = formatAudioFeature(num, opts);
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      return { text, html: null, copyText: `${rounded}%`, isHidden: false, tooltip: tip };
+    }
+
+    if (type === 'loudness') {
+      if (rawVal === null || rawVal === undefined || rawVal === '' || rawVal === '―' || isNaN(rawVal)) return missing;
+      const num = Number(rawVal);
+      if (!Number.isFinite(num)) return missing;
+      const base = formatLoudness(num, opts);
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      const exactDb = formatLoudness(num, { style: 'db1' });
+      const tier = formatLoudness(num, { style: 'tier' });
+      return { text, html: null, copyText: exactDb, isHidden: false, tooltip: `${exactDb} · ${tier}` };
+    }
+
+    if (type === 'key') {
+      const kObj = (rawVal && typeof rawVal === 'object') ? rawVal : null;
+      const base = kObj ? formatKey(kObj.key_raw ?? kObj.key, kObj.mode, opts, kObj.camelot) : (rawVal && rawVal !== '―' ? String(rawVal) : '―');
+      if (!base || base === '―') return missing;
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      let tip = base;
+      if (kObj) {
+        const kr = kObj.key_raw ?? kObj.key;
+        const full = formatKey(kr, kObj.mode, { notation: 'full_name', accidental: opts.accidental }, kObj.camelot);
+        const cam = formatKey(kr, kObj.mode, { notation: 'camelot' }, kObj.camelot);
+        const ok = formatKey(kr, kObj.mode, { notation: 'openkey' }, kObj.camelot);
+        const bits = [];
+        if (full && full !== '―') bits.push(full);
+        if (cam && cam !== '―') bits.push(`Camelot ${cam}`);
+        if (ok && ok !== '―') bits.push(`Open Key ${ok}`);
+        if (bits.length) tip = bits.join(' · ');
+      }
+      return { text, html: null, copyText: base, isHidden: false, tooltip: tip };
+    }
+
+    if (type === 'djInfo') {
+      if (!rawVal || typeof rawVal !== 'object') return missing;
+      const base = formatDjInfo(rawVal, opts);
+      if (!base || base === '―') return missing;
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      const tipParts = [];
+      const kFull = formatKey(rawVal.key_raw, rawVal.mode, { notation: 'standard_camelot', accidental: opts.keyAccidental, minorStyle: opts.keyMinorStyle }, rawVal.camelot);
+      if (kFull && kFull !== '―') tipParts.push(`Key: ${kFull}`);
+      if (typeof rawVal.tempo === 'number' && rawVal.tempo > 0) tipParts.push(`BPM: ${Math.round(rawVal.tempo)}`);
+      if (typeof rawVal.energy === 'number' && Number.isFinite(rawVal.energy)) tipParts.push(`Energy: ${Math.round(rawVal.energy)}%`);
+      if (typeof rawVal.danceability === 'number' && Number.isFinite(rawVal.danceability)) tipParts.push(`Dance: ${Math.round(rawVal.danceability)}%`);
+      if (typeof rawVal.valence === 'number' && Number.isFinite(rawVal.valence)) tipParts.push(`Valence: ${Math.round(rawVal.valence)}%`);
+      return { text, html: null, copyText: base, isHidden: false, tooltip: tipParts.join(' · ') };
+    }
+
+    return { text: String(rawVal ?? '―'), html: null, copyText: String(rawVal ?? ''), isHidden: false, tooltip: '' };
+  }
+
+  function formatDataSampleDisplay(type, opts, mode = 'ec', worstCase = false) {
+    const sampleVal = getSampleDataForType(type, worstCase);
+    const extraCtx = type === 'trueReleaseDate'
+      ? { mode, albumDate: '2024-05-09', albumPrecision: 'day' }
+      : { mode, isPlayable: true };
+    return formatUnifiedDataDisplay(type, sampleVal, opts, extraCtx);
   }
 
   function formatSpotifyDateAdded(timestamp) {
@@ -5175,6 +5856,7 @@
           const val = cachedMap.get(uniqueIds[i]);
           if (typeof val === "number" && !Number.isNaN(val)) {
               results.set(uri, val);
+              setExtraColMem('artistMonthlyListeners', uniqueIds[i], val);
           } else {
               missingUris.push(uri);
           }
@@ -5211,9 +5893,11 @@
                       const { monthlyListeners, followers } = parseArtistMonthlyListenersFromExt185(bytes);
                       const ml = monthlyListeners !== null ? monthlyListeners : (followers !== null ? 0 : null);
                       if (typeof ml === "number" && !Number.isNaN(ml)) {
+                          const aid = item.entityUri.split(":")[2];
                           results.set(item.entityUri, ml);
+                          setExtraColMem('artistMonthlyListeners', aid, ml);
                           batchResolved.add(item.entityUri);
-                          entriesToSave.push({ key: item.entityUri.split(":")[2], val: ml });
+                          entriesToSave.push({ key: aid, val: ml });
                       }
                   }
               } catch (e) {
@@ -5250,8 +5934,10 @@
                                   const res = await Spicetify.GraphQL.Request(def, makeVars(uri));
                                   const ml = res?.data?.artistUnion?.stats?.monthlyListeners;
                                   if (typeof ml === "number" && !Number.isNaN(ml)) {
+                                      const aid = uri.split(":")[2];
                                       results.set(uri, ml);
-                                      entriesToSave.push({ key: uri.split(":")[2], val: ml });
+                                      setExtraColMem('artistMonthlyListeners', aid, ml);
+                                      entriesToSave.push({ key: aid, val: ml });
                                       fetched = true;
                                       break;
                                   }
@@ -5496,10 +6182,11 @@
           else if (field === 3) day = decoded;
       }
       if (year) {
-          return {
-              date: `${year}-${String(month || 1).padStart(2, '0')}-${String(day || 1).padStart(2, '0')}`,
-              precision: day ? 'day' : (month ? 'month' : 'year')
-          };
+          const precision = day ? 'day' : (month ? 'month' : 'year');
+          const date = day
+              ? `${year}-${String(month || 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+              : (month ? `${year}-${String(month).padStart(2, '0')}` : `${year}`);
+          return { date, precision };
       }
       return null;
   }
@@ -5823,13 +6510,14 @@
           const hasFull = !requireFull || (meta?.name && Array.isArray(meta?.artists) && meta.artists.length > 0 && meta?.album?.id && Array.isArray(meta?.album?.images));
           if (meta && meta.album?.album_type && hasPop && hasFull) {
               setExtraColMem('popularity', id, meta.popularity);
+              setExtraColMem('releaseTypes', id, { albumType: meta.album.album_type, albumName: meta.album.name || '' });
               results.set(uri, {
                   id,
                   uri,
                   name: meta.name || null,
                   isrc: meta.external_ids?.isrc || null,
-                  releaseDate: meta.album.release_date || null,
-                  datePrecision: meta.album.release_date_precision || null,
+                  releaseDate: normalizeReleaseDateWithPrecision(meta.album.release_date, meta.album.release_date_precision),
+                  datePrecision: meta.album.release_date_precision || inferDatePrecision(meta.album.release_date),
                   albumType: meta.album.album_type,
                   popularity: meta.popularity,
                   explicit: Boolean(meta.explicit),
@@ -5874,6 +6562,7 @@
                               const mergedMeta = mergeTrackCacheData(existingMeta, extracted, Boolean(extracted.albumType));
                               cachedMetaMap.set(id, mergedMeta);
                               if (mergedMeta.popularity !== undefined && mergedMeta.popularity !== null) setExtraColMem('popularity', id, mergedMeta.popularity);
+                              if (mergedMeta.album?.album_type) setExtraColMem('releaseTypes', id, { albumType: mergedMeta.album.album_type, albumName: mergedMeta.album.name || '' });
                               entriesToSave.push({ key: id, val: mergedMeta });
                           }
                           if (idb.setMany && entriesToSave.length > 0) {
@@ -6454,7 +7143,7 @@
                   id: body.album?.gid ? hexToBase62(body.album.gid) : null,
                   uri: body.album?.gid ? `spotify:album:${hexToBase62(body.album.gid)}` : null,
                   album_type: body.album?.type ? String(body.album.type).toLowerCase() : undefined,
-                  release_date: body.album?.date ? `${body.album.date.year}-${String(body.album.date.month || 1).padStart(2, '0')}-${String(body.album.date.day || 1).padStart(2, '0')}` : null,
+                  release_date: body.album?.date ? (body.album.date.day ? `${body.album.date.year}-${String(body.album.date.month || 1).padStart(2, '0')}-${String(body.album.date.day).padStart(2, '0')}` : (body.album.date.month ? `${body.album.date.year}-${String(body.album.date.month).padStart(2, '0')}` : `${body.album.date.year}`)) : null,
                   release_date_precision: body.album?.date ? (body.album.date.day ? 'day' : (body.album.date.month ? 'month' : 'year')) : null,
                   images: body.album?.cover_group?.image?.map(img => ({ url: `https://i.scdn.co/image/${img.file_id}` })) || []
               },
@@ -6943,9 +7632,11 @@
     return bestCount;
   }
   
-  async function setCachedReleaseDate(trackId, rawReleaseDate, trackNumber = 0, discNumber = 1) { 
-    await idb.set('releaseDates', trackId, { date: rawReleaseDate, trackNumber: trackNumber, discNumber: discNumber });
-    setExtraColMem('releaseDates', trackId, rawReleaseDate);
+  async function setCachedReleaseDate(trackId, rawReleaseDate, trackNumber = 0, discNumber = 1, precision = null) { 
+    const normDate = normalizeReleaseDateWithPrecision(rawReleaseDate, precision);
+    const effPrec = precision || inferDatePrecision(normDate);
+    await idb.set('releaseDates', trackId, { date: normDate, ...(effPrec ? { precision: effPrec } : {}), trackNumber: trackNumber, discNumber: discNumber });
+    setExtraColMem('releaseDates', trackId, normDate);
   }
 
   async function setCachedPlayCount(trackId, playCount) {
@@ -8541,8 +9232,10 @@
         if (key === STORAGE_KEY_NP_CONFIG) {
           try {
             const parsed = JSON.parse(value);
-            if (parsed && !parsed.title?.enabled && !parsed.artist?.enabled && parsed.title?.items?.length === 1 && parsed.title.items[0].type === "releaseDate" && parsed.title.items[0].format === "YYYY-MM-DD") {
-              return true;
+            const it = parsed?.title?.items?.[0];
+            if (parsed && !parsed.title?.enabled && !parsed.artist?.enabled && parsed.title?.items?.length === 1 && it?.type === "releaseDate") {
+              if (!it.opts && it.format === "YYYY-MM-DD") return true;
+              if (it.opts && JSON.stringify(normalizeFormatOptions('releaseDate', it.opts, 'np')) === JSON.stringify(getDefaultFormatOptions('releaseDate', 'np'))) return true;
             }
           } catch (e) {}
           return false;
@@ -8551,7 +9244,8 @@
         if (key === STORAGE_KEY_EXTRA_COLUMNS_CONFIG) {
           try {
             const parsed = JSON.parse(value);
-            const isDefCtx = (ctx, defCols) => parsed?.[ctx]?.enabled !== false && Array.isArray(parsed?.[ctx]?.columns) && parsed[ctx].columns.length === defCols.length && parsed[ctx].columns.every((c, i) => !c.enabled && c.id === defCols[i].id && c.type === defCols[i].type && !c.format && !c.align);
+            const isDefCol = (c, d) => !c.enabled && c.id === d.id && c.type === d.type && !c.format && !c.label && !c.clickAction && !c.clickRequiresCtrl && !c.align && (!c.opts || JSON.stringify(c.opts) === JSON.stringify(getDefaultFormatOptions(d.type, 'ec')));
+            const isDefCtx = (ctx, defCols) => parsed?.[ctx]?.enabled !== false && Array.isArray(parsed?.[ctx]?.columns) && parsed[ctx].columns.length === defCols.length && parsed[ctx].columns.every((c, i) => isDefCol(c, defCols[i]));
             if (isDefCtx('playlist', [{ id: 'playlist2', type: 'releaseDate' }, { id: 'playlist1', type: 'playCount' }]) && isDefCtx('album', [{ id: 'album1', type: 'releaseDate' }]) && isDefCtx('artist', [{ id: 'artist1', type: 'releaseDate' }])) return true;
           } catch (e) {}
           return false;
@@ -8976,58 +9670,77 @@
   }
 
   function migrateLegacyNpSettings() {
+    const normalizeNpItem = (it) => {
+      if (!it || typeof it !== 'object') return null;
+      const type = EXTRA_COLUMN_TYPES[it.type] ? it.type : 'releaseDate';
+      const opts = it.opts && typeof it.opts === 'object'
+        ? normalizeFormatOptions(type, it.opts, 'np')
+        : migrateLegacyFormatToOptions(type, typeof it.format === 'string' ? it.format : null, 'np');
+      return {
+        id: it.id || (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString()),
+        type,
+        separator: it.separator !== undefined ? it.separator : '•',
+        opts
+      };
+    };
+
     const storedConfig = localStorage.getItem(STORAGE_KEY_NP_CONFIG);
     if (storedConfig) {
-        try {
-            nowPlayingConfig = JSON.parse(storedConfig);
-            return;
-        } catch (e) {
-            console.error("[Sort-Play] Failed to parse NP Config", e);
-        }
+      try {
+        const parsed = JSON.parse(storedConfig);
+        const normSection = (sec) => ({
+          enabled: Boolean(sec?.enabled),
+          items: Array.isArray(sec?.items) ? sec.items.map(normalizeNpItem).filter(Boolean) : []
+        });
+        nowPlayingConfig = { title: normSection(parsed?.title), artist: normSection(parsed?.artist) };
+        return;
+      } catch (e) {
+        console.error("[Sort-Play] Failed to parse NP Config", e);
+      }
     }
 
     let format = 'raw';
     switch (selectedNowPlayingDataType) {
-        case 'releaseDate': format = selectedNowPlayingDateFormat; break;
-        case 'trueReleaseDate': format = selectedNowPlayingDateFormat; break;
-        case 'playCount': format = selectedNowPlayingPlayCountFormat; break;
-        case 'tempo': format = selectedNowPlayingTempoFormat; break;
-        case 'energy': format = selectedNowPlayingEnergyFormat; break;
-        case 'danceability': format = selectedNowPlayingDanceabilityFormat; break;
-        case 'valence': format = selectedNowPlayingValenceFormat; break;
-        case 'key': format = selectedNowPlayingKeyFormat; break;
-        case 'popularity': format = selectedNowPlayingPopularityFormat; break;
-        case 'scrobbles': format = selectedNowPlayingScrobblesFormat; break;
-        case 'personalScrobbles': format = selectedNowPlayingPersonalScrobblesFormat; break;
-        case 'lastScrobbled': format = selectedNowPlayingLastScrobbledFormat; break;
+      case 'releaseDate': format = selectedNowPlayingDateFormat; break;
+      case 'trueReleaseDate': format = selectedNowPlayingDateFormat; break;
+      case 'playCount': format = selectedNowPlayingPlayCountFormat; break;
+      case 'tempo': format = selectedNowPlayingTempoFormat; break;
+      case 'energy': format = selectedNowPlayingEnergyFormat; break;
+      case 'danceability': format = selectedNowPlayingDanceabilityFormat; break;
+      case 'valence': format = selectedNowPlayingValenceFormat; break;
+      case 'key': format = selectedNowPlayingKeyFormat; break;
+      case 'popularity': format = selectedNowPlayingPopularityFormat; break;
+      case 'scrobbles': format = selectedNowPlayingScrobblesFormat; break;
+      case 'personalScrobbles': format = selectedNowPlayingPersonalScrobblesFormat; break;
+      case 'lastScrobbled': format = selectedNowPlayingLastScrobbledFormat; break;
     }
 
-    const item = {
-        id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
-        type: selectedNowPlayingDataType,
-        format: format,
-        separator: selectedNowPlayingSeparator
-    };
+    const item = normalizeNpItem({
+      id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+      type: selectedNowPlayingDataType,
+      format,
+      separator: selectedNowPlayingSeparator
+    });
 
     const isLegacyEnabled = showNowPlayingData;
 
     if (selectedNowPlayingDataPosition === '.main-trackInfo-artists') {
-        nowPlayingConfig = {
-            title: { enabled: false, items: [] },
-            artist: { enabled: isLegacyEnabled, items: [item] }
-        };
+      nowPlayingConfig = {
+        title: { enabled: false, items: [] },
+        artist: { enabled: isLegacyEnabled, items: [item] }
+      };
     } else {
-        nowPlayingConfig = {
-            title: { enabled: isLegacyEnabled, items: [item] },
-            artist: { enabled: false, items: [] }
-        };
+      nowPlayingConfig = {
+        title: { enabled: isLegacyEnabled, items: [item] },
+        artist: { enabled: false, items: [] }
+      };
     }
-    
+
     if (localStorage.getItem(STORAGE_KEY_SHOW_NOW_PLAYING_DATA) === null && !storedConfig) {
-         nowPlayingConfig = {
-            title: { enabled: false, items: [{ id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(), type: 'releaseDate', format: 'YYYY-MM-DD', separator: '•' }] },
-            artist: { enabled: false, items: [] }
-        };
+      nowPlayingConfig = {
+        title: { enabled: false, items: [{ id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(), type: 'releaseDate', separator: '•', opts: getDefaultFormatOptions('releaseDate', 'np') }] },
+        artist: { enabled: false, items: [] }
+      };
     }
 
     localStorage.setItem(STORAGE_KEY_NP_CONFIG, JSON.stringify(nowPlayingConfig));
@@ -9447,7 +10160,7 @@
   const getKeyDropdownHtml = (val) => `
         <button data-mode="standard" class="${val === 'standard' ? 'selected' : ''}">Standard (Cm)</button>
         <button data-mode="camelot" class="${val === 'camelot' ? 'selected' : ''}">Camelot (5A)</button>
-        <button data-mode="openkey" class="${val === 'openkey' ? 'selected' : ''}">Open Key (4d)</button>
+        <button data-mode="openkey" class="${val === 'openkey' ? 'selected' : ''}">Open Key (10m)</button>
         <button data-mode="full_name" class="${val === 'full_name' ? 'selected' : ''}">Full Name (C Minor)</button>
         <button data-mode="standard_camelot" class="${val === 'standard_camelot' ? 'selected' : ''}">Standard + Camelot</button>
   `;
@@ -12760,8 +13473,8 @@
                 nowPlayingConfig.title.items.push({
                     id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
                     type: 'releaseDate',
-                    format: 'YYYY-MM-DD',
-                    separator: '•'
+                    separator: '•',
+                    opts: getDefaultFormatOptions('releaseDate', 'np')
                 });
             } else if (!nowPlayingConfig.title.enabled && !nowPlayingConfig.artist.enabled) {
                 if (nowPlayingConfig.title.items.length > 0) nowPlayingConfig.title.enabled = true;
@@ -13183,7 +13896,7 @@
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
         const otherModals = Array.from(document.querySelectorAll('.sort-play-modal-container')).filter(el => el !== modalContainer);
-        if (otherModals.length > 0 || document.getElementById('sp-chat-image-viewer-overlay') || document.getElementById('sort-play-extra-cols-overlay')) return;
+        if (otherModals.length > 0 || document.getElementById('sp-chat-image-viewer-overlay') || document.getElementById('sort-play-extra-cols-overlay') || document.getElementById('sort-play-customize-window')) return;
         if (notifDropdown && notifDropdown.classList.contains('visible')) {
             event.preventDefault();
             event.stopPropagation();
@@ -17196,6 +17909,914 @@
     });
   }
 
+  function closeCustomizeDataWindow(ownerFilter = null) {
+    const existing = document.getElementById('sort-play-customize-window');
+    if (!existing) return;
+    if (ownerFilter && existing._owner !== ownerFilter) return;
+    if (typeof existing._close === 'function') existing._close(false);
+    else existing.remove();
+  }
+
+  function showDataCustomizeWindow({
+    mode = 'ec',
+    type = 'releaseDate',
+    opts = null,
+    label = '',
+    clickAction = null,
+    clickRequiresCtrl = false,
+    anchorEl = null,
+    anchorRect = null,
+    preferSide = 'right',
+    owner = null,
+    triggerKey = null,
+    onPreview = null,
+    onSave = null,
+    onCancel = null
+  } = {}) {
+    const existingWin = document.getElementById('sort-play-customize-window');
+    if (existingWin && triggerKey && existingWin._triggerKey === triggerKey) return;
+    closeCustomizeDataWindow();
+    const safeType = EXTRA_COLUMN_TYPES[type] ? type : 'releaseDate';
+    let draftOpts = normalizeFormatOptions(safeType, opts, mode);
+    let draftLabel = mode === 'ec' ? String(label || '') : '';
+    let draftClickAction = mode === 'ec' ? (clickAction || getDefaultExtraColClickAction(safeType)) : 'none';
+    let draftClickRequiresCtrl = mode === 'ec' ? Boolean(clickRequiresCtrl) : false;
+
+    const isTwoCol = safeType === 'releaseDate' || safeType === 'trueReleaseDate' || safeType === 'key';
+    const targetW = isTwoCol ? 428 : (safeType === 'djInfo' ? 404 : 364);
+    const ac = new AbortController();
+    let isClosed = false;
+    let hasPreviewed = false;
+    let previewTimer = null;
+    const prevFocus = document.activeElement;
+
+    const host = document.createElement('div');
+    host.id = 'sort-play-customize-window';
+    host.className = 'sort-play-font-scope';
+    host._owner = owner;
+    host._triggerKey = triggerKey;
+    const supportsPopover = typeof host.showPopover === 'function';
+    if (supportsPopover) host.setAttribute('popover', 'manual');
+    host.style.cssText = `position:fixed;inset:auto;margin:0;padding:0;border:none;background:transparent;overflow:visible;z-index:10025;width:min(${targetW}px,calc(100vw - 20px));max-width:calc(100vw - 20px);pointer-events:auto;visibility:hidden;`;
+
+    const shadow = host.attachShadow({ mode: 'open' });
+
+    const buildResult = () => ({
+      opts: normalizeFormatOptions(safeType, draftOpts, mode),
+      label: mode === 'ec' ? draftLabel.trim() : '',
+      clickAction: mode === 'ec' ? draftClickAction : 'none',
+      clickRequiresCtrl: mode === 'ec' && draftClickAction !== 'none' ? draftClickRequiresCtrl : false
+    });
+
+    const emitPreview = (debounced = false) => {
+      if (isClosed || typeof onPreview !== 'function') return;
+      clearTimeout(previewTimer);
+      if (debounced) {
+        previewTimer = setTimeout(() => {
+          previewTimer = null;
+          if (isClosed) return;
+          hasPreviewed = true;
+          onPreview(buildResult());
+        }, 120);
+      } else {
+        hasPreviewed = true;
+        onPreview(buildResult());
+      }
+    };
+
+    const closeWin = (saved) => {
+      if (isClosed) return;
+      isClosed = true;
+      clearTimeout(previewTimer);
+      previewTimer = null;
+      ac.abort();
+      if (supportsPopover) {
+        try { host.hidePopover(); } catch (_) {}
+      }
+      if (host.parentNode) host.remove();
+      if (!saved && typeof onCancel === 'function') onCancel(hasPreviewed);
+      if (anchorEl?.isConnected && typeof anchorEl.focus === 'function') {
+        try { anchorEl.focus({ preventScroll: true }); } catch (_) {}
+      } else if (prevFocus?.isConnected && typeof prevFocus.focus === 'function') {
+        try { prevFocus.focus({ preventScroll: true }); } catch (_) {}
+      }
+    };
+    host._close = closeWin;
+
+    const positionWin = () => {
+      if (isClosed || !host.isConnected) return;
+      const rect = (anchorEl?.isConnected ? anchorEl.getBoundingClientRect() : null) || anchorRect;
+      const vW = window.innerWidth;
+      const vH = window.innerHeight;
+      const w = host.offsetWidth || targetW;
+      const h = host.offsetHeight || 360;
+      const pad = 10;
+      let left;
+      let top;
+      if (rect && (rect.width > 0 || rect.height > 0)) {
+        const spaceR = vW - rect.right - pad;
+        const spaceL = rect.left - pad;
+        if (preferSide === 'right' && spaceR >= w + 8) {
+          left = rect.right + 8;
+          top = rect.top - 6;
+        } else if (preferSide === 'left' && spaceL >= w + 8) {
+          left = rect.left - w - 8;
+          top = rect.top - 6;
+        } else if (spaceR >= w + 8) {
+          left = rect.right + 8;
+          top = rect.top - 6;
+        } else if (spaceL >= w + 8) {
+          left = rect.left - w - 8;
+          top = rect.top - 6;
+        } else {
+          left = rect.left + (rect.width / 2) - (w / 2);
+          const spaceBelow = vH - rect.bottom - pad;
+          top = spaceBelow >= h + 8 ? rect.bottom + 8 : (rect.top - h - 8);
+        }
+      } else {
+        left = (vW - w) / 2;
+        top = (vH - h) / 2;
+      }
+      left = Math.max(pad, Math.min(left, vW - w - pad));
+      top = Math.max(pad, Math.min(top, vH - h - pad));
+      host.style.left = `${Math.round(left)}px`;
+      host.style.top = `${Math.round(top)}px`;
+    };
+
+    const getNpPresets = (t) => {
+      if (t === 'playCount') return [{ l: 'Plays: ', p: 'Plays: ', s: '' }, { l: ' plays', p: '', s: ' plays' }];
+      if (t === 'scrobbles') return [{ l: 'LFM: ', p: 'LFM: ', s: '' }, { l: ' scrobbles', p: '', s: ' scrobbles' }];
+      if (t === 'artistMonthlyListeners') return [{ l: 'Listeners: ', p: 'Listeners: ', s: '' }, { l: ' listeners', p: '', s: ' listeners' }];
+      if (t === 'personalScrobbles') return [{ l: 'Me: ', p: 'Me: ', s: '' }, { l: ' scrobbles', p: '', s: ' scrobbles' }];
+      if (t === 'popularity') return [{ l: 'Pop: ', p: 'Pop: ', s: '' }];
+      if (t === 'energy') return [{ l: 'Energy: ', p: 'Energy: ', s: '' }, { l: 'E: ', p: 'E: ', s: '' }];
+      if (t === 'danceability') return [{ l: 'Dance: ', p: 'Dance: ', s: '' }, { l: 'D: ', p: 'D: ', s: '' }];
+      if (t === 'valence') return [{ l: 'Valence: ', p: 'Valence: ', s: '' }, { l: 'V: ', p: 'V: ', s: '' }];
+      if (t === 'acousticness') return [{ l: 'Acoustic: ', p: 'Acoustic: ', s: '' }];
+      if (t === 'instrumentalness') return [{ l: 'Instr: ', p: 'Instr: ', s: '' }];
+      if (t === 'speechiness') return [{ l: 'Speech: ', p: 'Speech: ', s: '' }];
+      if (t === 'liveness') return [{ l: 'Live: ', p: 'Live: ', s: '' }];
+      if (t === 'loudness') return [{ l: 'Loud: ', p: 'Loud: ', s: '' }];
+      if (t === 'key') return [{ l: 'Key: ', p: 'Key: ', s: '' }];
+      return [];
+    };
+
+    const buildMiddleHtml = () => {
+      if (safeType === 'releaseDate' || safeType === 'trueReleaseDate') {
+        const numericOrders = [
+          { v: 'ymd', l: 'Y M D' }, { v: 'dmy', l: 'D M Y' }, { v: 'mdy', l: 'M D Y' },
+          { v: 'ym', l: 'Y M' }, { v: 'my', l: 'M Y' }, { v: 'y', l: 'Year Only' }
+        ];
+        const namedOrders = [
+          { v: 'mon_d_y', l: 'Mon D, Y' }, { v: 'd_mon_y', l: 'D Mon Y' },
+          { v: 'y_mon_d', l: 'Y, Mon D' }, { v: 'mon_y', l: 'Mon Y' }
+        ];
+        const isRel = draftOpts.order === 'relative';
+        const sepActive = ['ymd', 'dmy', 'mdy', 'ym', 'my'].includes(draftOpts.order);
+        const yearActive = !isRel;
+        const padActive = !['y', 'mon_y', 'relative'].includes(draftOpts.order);
+        const orderRow = (o) => {
+          const ex = formatReleaseDate('2024-05-09', { ...draftOpts, order: o.v });
+          return `<button type="button" class="cw-opt-row ${draftOpts.order === o.v ? 'active' : ''}" data-set="order" data-val="${o.v}"><span>${o.l}</span><span class="cw-opt-ex">${escapeHtml(ex)}</span></button>`;
+        };
+        return `
+          <div class="cw-grid-2">
+            <div class="cw-col">
+              <div class="cw-subhdr">Numeric</div>
+              <div class="cw-stack">${numericOrders.map(orderRow).join('')}</div>
+              <div class="cw-subhdr" style="margin-top:8px">Named Month</div>
+              <div class="cw-stack">${namedOrders.map(orderRow).join('')}</div>
+              <div class="cw-subhdr" style="margin-top:8px">Relative</div>
+              <div class="cw-stack">${orderRow({ v: 'relative', l: 'Relative Age' })}</div>
+            </div>
+            <div class="cw-col">
+              <div class="cw-mod-box ${sepActive ? '' : 'is-dim'}">
+                <div class="cw-subhdr">Separator</div>
+                <div class="cw-seg cw-seg-4">
+                  ${[{ v: '-', l: '-' }, { v: '.', l: '.' }, { v: '/', l: '/' }, { v: ' ', l: 'Space' }].map(s => `<button type="button" class="cw-seg-btn ${draftOpts.sep === s.v ? 'active' : ''}" data-set="sep" data-val="${s.v}" ${sepActive ? '' : 'disabled'}>${s.l}</button>`).join('')}
+                </div>
+              </div>
+              <div class="cw-mod-box ${yearActive ? '' : 'is-dim'}">
+                <div class="cw-subhdr">Year Length</div>
+                <div class="cw-seg cw-seg-3">
+                  ${[{ v: '4', l: '2024' }, { v: '2', l: '24' }, { v: '2apos', l: "'24" }].map(y => `<button type="button" class="cw-seg-btn ${draftOpts.yearLen === y.v ? 'active' : ''}" data-set="yearLen" data-val="${y.v}" ${yearActive ? '' : 'disabled'}>${y.l}</button>`).join('')}
+                </div>
+              </div>
+              <div class="cw-mod-box ${padActive ? '' : 'is-dim'}">
+                <div class="cw-subhdr">Zero-Padding</div>
+                <div class="cw-seg cw-seg-2">
+                  <button type="button" class="cw-seg-btn ${draftOpts.zeroPad ? 'active' : ''}" data-set="zeroPad" data-bool="true" ${padActive ? '' : 'disabled'}>05</button>
+                  <button type="button" class="cw-seg-btn ${!draftOpts.zeroPad ? 'active' : ''}" data-set="zeroPad" data-bool="false" ${padActive ? '' : 'disabled'}>5</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          ${safeType === 'trueReleaseDate' ? `<label class="cw-check-row" style="margin-top:10px"><input type="checkbox" data-toggle="markEditionDiff" ${draftOpts.markEditionDiff ? 'checked' : ''}><span>Mark when different from album date (<code>*</code>)</span></label>` : ''}
+        `;
+      }
+
+      if (safeType === 'playCount' || safeType === 'scrobbles' || safeType === 'artistMonthlyListeners') {
+        const sampleNum = safeType === 'artistMonthlyListeners' ? 45_240_000 : 1_254_320;
+        const styles = [
+          { v: 'full', l: 'Full', ex: formatCompactNumber(sampleNum, 'full', draftOpts.unitCase, draftOpts.groupSep) },
+          { v: 'short', l: 'Short', ex: formatCompactNumber(sampleNum, 'short', draftOpts.unitCase, draftOpts.groupSep) },
+          { v: 'short2', l: 'Short Detailed', ex: formatCompactNumber(sampleNum, 'short2', draftOpts.unitCase, draftOpts.groupSep) },
+          { v: 'rounded', l: 'Rounded', ex: formatCompactNumber(sampleNum, 'rounded', draftOpts.unitCase, draftOpts.groupSep) }
+        ];
+        const isFull = draftOpts.style === 'full';
+        return `
+          <div class="cw-subhdr">Display Style</div>
+          <div class="cw-cards-2">
+            ${styles.map(s => `<button type="button" class="cw-card-btn ${draftOpts.style === s.v ? 'active' : ''}" data-set="style" data-val="${s.v}"><span class="cw-card-l">${s.l}</span><span class="cw-card-ex">${escapeHtml(s.ex)}</span></button>`).join('')}
+          </div>
+          <div class="cw-mod-box" style="margin-top:10px">
+            <div class="cw-subhdr">${isFull ? 'Grouping Separator' : 'Unit Casing'}</div>
+            ${isFull ? `
+              <div class="cw-seg cw-seg-4">
+                ${[{ v: 'comma', l: '1,234' }, { v: 'dot', l: '1.234' }, { v: 'space', l: '1 234' }, { v: 'auto', l: 'Auto' }].map(g => `<button type="button" class="cw-seg-btn ${draftOpts.groupSep === g.v ? 'active' : ''}" data-set="groupSep" data-val="${g.v}">${g.l}</button>`).join('')}
+              </div>
+            ` : `
+              <div class="cw-seg cw-seg-2">
+                <button type="button" class="cw-seg-btn ${draftOpts.unitCase === 'upper' ? 'active' : ''}" data-set="unitCase" data-val="upper">K / M / B</button>
+                <button type="button" class="cw-seg-btn ${draftOpts.unitCase === 'lower' ? 'active' : ''}" data-set="unitCase" data-val="lower">k / m / b</button>
+              </div>
+            `}
+          </div>
+          ${safeType === 'artistMonthlyListeners' ? `
+            <div class="cw-mod-box" style="margin-top:10px">
+              <div class="cw-subhdr">Collaborations</div>
+              <div class="cw-seg cw-seg-2">
+                <button type="button" class="cw-seg-btn ${draftOpts.artistMode === 'primary' ? 'active' : ''}" data-set="artistMode" data-val="primary">Primary Artist</button>
+                <button type="button" class="cw-seg-btn ${draftOpts.artistMode === 'highest' ? 'active' : ''}" data-set="artistMode" data-val="highest">Highest Artist</button>
+              </div>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      if (safeType === 'personalScrobbles') {
+        const styles = [
+          { v: 'full', l: 'Full', ex: formatGroupedNumber(1234, draftOpts.groupSep) },
+          { v: 'short', l: 'Short', ex: formatCompactNumber(1234, 'short', draftOpts.unitCase, draftOpts.groupSep) },
+          { v: 'multiplier', l: 'Multiplier', ex: `${formatGroupedNumber(42, draftOpts.groupSep)}×` },
+          { v: 'sign', l: 'Listened Icon', exHtml: draftOpts.signIcon === 'emoji' ? '✅' : (draftOpts.signIcon === 'dot' ? spListenedDotSvg : spListenedCheckSvg) }
+        ];
+        return `
+          <div class="cw-subhdr">Display Style</div>
+          <div class="cw-cards-2">
+            ${styles.map(s => `<button type="button" class="cw-card-btn ${draftOpts.style === s.v ? 'active' : ''}" data-set="style" data-val="${s.v}"><span class="cw-card-l">${s.l}</span><span class="cw-card-ex">${s.exHtml || escapeHtml(s.ex)}</span></button>`).join('')}
+          </div>
+          <div class="cw-mod-box" style="margin-top:10px">
+            ${draftOpts.style === 'sign' ? `
+              <div class="cw-subhdr">Listened Icon</div>
+              <div class="cw-seg cw-seg-3">
+                <button type="button" class="cw-seg-btn ${draftOpts.signIcon === 'check' ? 'active' : ''}" data-set="signIcon" data-val="check" title="Monochrome Checkmark">${spListenedCheckSvg}<span>Check</span></button>
+                <button type="button" class="cw-seg-btn ${draftOpts.signIcon === 'dot' ? 'active' : ''}" data-set="signIcon" data-val="dot" title="Monochrome Dot">${spListenedDotSvg}<span>Dot</span></button>
+                <button type="button" class="cw-seg-btn ${draftOpts.signIcon === 'emoji' ? 'active' : ''}" data-set="signIcon" data-val="emoji" title="Emoji Checkmark"><span>✅</span><span>Emoji</span></button>
+              </div>
+            ` : draftOpts.style === 'short' ? `
+              <div class="cw-subhdr">Unit Casing</div>
+              <div class="cw-seg cw-seg-2">
+                <button type="button" class="cw-seg-btn ${draftOpts.unitCase === 'upper' ? 'active' : ''}" data-set="unitCase" data-val="upper">K / M / B</button>
+                <button type="button" class="cw-seg-btn ${draftOpts.unitCase === 'lower' ? 'active' : ''}" data-set="unitCase" data-val="lower">k / m / b</button>
+              </div>
+            ` : `
+              <div class="cw-subhdr">Grouping Separator</div>
+              <div class="cw-seg cw-seg-4">
+                ${[{ v: 'comma', l: '1,234' }, { v: 'dot', l: '1.234' }, { v: 'space', l: '1 234' }, { v: 'auto', l: 'Auto' }].map(g => `<button type="button" class="cw-seg-btn ${draftOpts.groupSep === g.v ? 'active' : ''}" data-set="groupSep" data-val="${g.v}">${g.l}</button>`).join('')}
+              </div>
+            `}
+          </div>
+          ${mode === 'ec' && draftOpts.style !== 'sign' ? `<label class="cw-check-row" style="margin-top:10px"><input type="checkbox" data-toggle="zeroAsDash" ${draftOpts.zeroAsDash ? 'checked' : ''}><span>Show 0 scrobbles as <code>―</code></span></label>` : ''}
+        `;
+      }
+
+      if (safeType === 'lastScrobbled') {
+        const sampleTs = Date.now() - 1000 * 60 * 60 * 72;
+        const styles = [
+          { v: 'relative', l: 'Relative', ex: formatLastScrobbled(sampleTs, { ...draftOpts, style: 'relative' }) },
+          { v: 'compact', l: 'Compact', ex: formatLastScrobbled(sampleTs, { ...draftOpts, style: 'compact' }) },
+          { v: 'tiered', l: 'Tiered', ex: formatLastScrobbled(sampleTs, { ...draftOpts, style: 'tiered' }) },
+          { v: 'date', l: 'Date Only', ex: formatLastScrobbled(sampleTs, { ...draftOpts, style: 'date' }) },
+          { v: 'datetime', l: 'Date & Time', ex: formatLastScrobbled(sampleTs, { ...draftOpts, style: 'datetime' }) }
+        ];
+        const isDateMode = draftOpts.style === 'date' || draftOpts.style === 'datetime';
+        const isNumOrder = ['ymd', 'dmy', 'mdy'].includes(draftOpts.dateOrder);
+        return `
+          <div class="cw-subhdr">Display Style</div>
+          <div class="cw-cards-2">
+            ${styles.map(s => `<button type="button" class="cw-card-btn ${draftOpts.style === s.v ? 'active' : ''}" data-set="style" data-val="${s.v}"><span class="cw-card-l">${s.l}</span><span class="cw-card-ex">${escapeHtml(s.ex)}</span></button>`).join('')}
+          </div>
+          <div class="cw-mod-box ${isDateMode ? '' : 'is-dim'}" style="margin-top:10px">
+            <div class="cw-subhdr">Date Format</div>
+            <div class="cw-chips">
+              ${[{ v: 'locale', l: 'Auto' }, { v: 'ymd', l: 'Y M D' }, { v: 'dmy', l: 'D M Y' }, { v: 'mdy', l: 'M D Y' }, { v: 'mon_d_y', l: 'Mon D, Y' }, { v: 'd_mon_y', l: 'D Mon Y' }].map(o => `<button type="button" class="cw-chip ${draftOpts.dateOrder === o.v ? 'active' : ''}" data-set="dateOrder" data-val="${o.v}" ${isDateMode ? '' : 'disabled'}>${o.l}</button>`).join('')}
+            </div>
+            <div class="cw-inline-mods">
+              <div class="${isDateMode && isNumOrder ? '' : 'is-dim'}" style="flex:1">
+                <div class="cw-subhdr">Separator</div>
+                <div class="cw-seg cw-seg-3">
+                  ${['-', '.', '/'].map(s => `<button type="button" class="cw-seg-btn ${draftOpts.dateSep === s ? 'active' : ''}" data-set="dateSep" data-val="${s}" ${isDateMode && isNumOrder ? '' : 'disabled'}>${s}</button>`).join('')}
+                </div>
+              </div>
+              <div class="${draftOpts.style === 'datetime' ? '' : 'is-dim'}" style="flex:1">
+                <div class="cw-subhdr">Clock</div>
+                <div class="cw-seg cw-seg-2">
+                  <button type="button" class="cw-seg-btn ${draftOpts.clock === '12h' ? 'active' : ''}" data-set="clock" data-val="12h" ${draftOpts.style === 'datetime' ? '' : 'disabled'}>12h</button>
+                  <button type="button" class="cw-seg-btn ${draftOpts.clock === '24h' ? 'active' : ''}" data-set="clock" data-val="24h" ${draftOpts.style === 'datetime' ? '' : 'disabled'}>24h</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="cw-mod-box" style="margin-top:10px">
+            <div class="cw-subhdr">Never Scrobbled Display</div>
+            <div class="cw-seg cw-seg-3">
+              ${[{ v: 'dash', l: '―' }, { v: 'never', l: 'Never' }, { v: 'blank', l: 'Blank' }].map(n => `<button type="button" class="cw-seg-btn ${draftOpts.neverText === n.v ? 'active' : ''}" data-set="neverText" data-val="${n.v}">${n.l}</button>`).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (safeType === 'popularity') {
+        const styles = [
+          { v: 'raw', l: 'Raw', ex: '75' },
+          { v: 'percentage', l: 'Percentage', ex: '75%' },
+          { v: 'fraction', l: 'Fraction', ex: '75/100' },
+          { v: 'tier', l: 'Tier', ex: 'Major Hit' },
+          ...(mode === 'ec' ? [{ v: 'bars', l: 'Spotify Bars', exHtml: renderPopularityBarsHtml(75, 'bars') }] : [])
+        ];
+        return `
+          <div class="cw-subhdr">Display Style</div>
+          <div class="cw-cards-2">
+            ${styles.map(s => `<button type="button" class="cw-card-btn ${draftOpts.style === s.v ? 'active' : ''}" data-set="style" data-val="${s.v}"><span class="cw-card-l">${s.l}</span><span class="cw-card-ex">${s.exHtml || escapeHtml(s.ex)}</span></button>`).join('')}
+          </div>
+          ${mode === 'ec' && draftOpts.style === 'bars' ? `
+            <div class="cw-mod-box" style="margin-top:10px">
+              <div class="cw-subhdr">Bar Layout</div>
+              <div class="cw-seg cw-seg-2">
+                <button type="button" class="cw-seg-btn ${draftOpts.barMode === 'bars' ? 'active' : ''}" data-set="barMode" data-val="bars">Bars Only</button>
+                <button type="button" class="cw-seg-btn ${draftOpts.barMode === 'bars_num' ? 'active' : ''}" data-set="barMode" data-val="bars_num">Bars + Number</button>
+              </div>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      if (safeType === 'tempo') {
+        const styles = [
+          { v: 'raw', l: 'Raw', ex: '120' },
+          { v: 'with_unit', l: 'With Unit', ex: '120 BPM' },
+          { v: 'compact_unit', l: 'Compact Unit', ex: '120bpm' },
+          { v: 'note', l: 'Music Note', ex: '120♫' },
+          { v: 'tier', l: 'Pace Tier', ex: 'Upbeat' }
+        ];
+        return `
+          <div class="cw-subhdr">Display Style</div>
+          <div class="cw-cards-2">
+            ${styles.map(s => `<button type="button" class="cw-card-btn ${draftOpts.style === s.v ? 'active' : ''}" data-set="style" data-val="${s.v}"><span class="cw-card-l">${s.l}</span><span class="cw-card-ex">${escapeHtml(s.ex)}</span></button>`).join('')}
+          </div>
+        `;
+      }
+
+      if (PERCENT_AUDIO_FEATURE_TYPES.has(safeType)) {
+        const styles = [
+          { v: 'percentage', l: 'Percentage', ex: '82%' },
+          { v: 'raw', l: 'Raw', ex: '82' },
+          { v: 'decimal', l: 'Decimal', ex: '0.82' },
+          { v: 'tier', l: 'Tier', ex: 'Very High' },
+          ...(mode === 'ec' ? [{ v: 'bar', l: 'Mini Bar', exHtml: renderAudioMiniBarHtml(82, 'bar') }] : [])
+        ];
+        return `
+          <div class="cw-subhdr">Display Style</div>
+          <div class="cw-cards-2">
+            ${styles.map(s => `<button type="button" class="cw-card-btn ${draftOpts.style === s.v ? 'active' : ''}" data-set="style" data-val="${s.v}"><span class="cw-card-l">${s.l}</span><span class="cw-card-ex">${s.exHtml || escapeHtml(s.ex)}</span></button>`).join('')}
+          </div>
+          ${mode === 'ec' && draftOpts.style === 'bar' ? `
+            <div class="cw-mod-box" style="margin-top:10px">
+              <div class="cw-subhdr">Bar Layout</div>
+              <div class="cw-seg cw-seg-2">
+                <button type="button" class="cw-seg-btn ${draftOpts.barMode === 'bar' ? 'active' : ''}" data-set="barMode" data-val="bar">Bar Only</button>
+                <button type="button" class="cw-seg-btn ${draftOpts.barMode === 'bar_val' ? 'active' : ''}" data-set="barMode" data-val="bar_val">Bar + Value</button>
+              </div>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      if (safeType === 'loudness') {
+        const styles = [
+          { v: 'db1', l: 'Decibels (1 dec)', ex: '-5.4 dB' },
+          { v: 'db0', l: 'Decibels (Rounded)', ex: '-5 dB' },
+          { v: 'raw', l: 'Raw', ex: '-5.4' },
+          { v: 'tier', l: 'Tier', ex: 'Loud' }
+        ];
+        return `
+          <div class="cw-subhdr">Display Style</div>
+          <div class="cw-cards-2">
+            ${styles.map(s => `<button type="button" class="cw-card-btn ${draftOpts.style === s.v ? 'active' : ''}" data-set="style" data-val="${s.v}"><span class="cw-card-l">${s.l}</span><span class="cw-card-ex">${escapeHtml(s.ex)}</span></button>`).join('')}
+          </div>
+        `;
+      }
+
+      if (safeType === 'key') {
+        const notations = [
+          { v: 'standard', l: 'Standard', ex: formatKey(0, 0, { ...draftOpts, notation: 'standard' }, '5A') },
+          { v: 'camelot', l: 'Camelot', ex: '5A' },
+          { v: 'openkey', l: 'Open Key', ex: '10m' },
+          { v: 'full_name', l: 'Full Name', ex: 'C Minor' },
+          { v: 'standard_camelot', l: 'Std + Camelot', ex: formatKey(0, 0, { ...draftOpts, notation: 'standard_camelot' }, '5A') }
+        ];
+        const usesNotes = ['standard', 'full_name', 'standard_camelot'].includes(draftOpts.notation);
+        const usesMinor = ['standard', 'standard_camelot'].includes(draftOpts.notation);
+        return `
+          <div class="cw-grid-2">
+            <div class="cw-col">
+              <div class="cw-subhdr">Notation</div>
+              <div class="cw-stack">
+                ${notations.map(n => `<button type="button" class="cw-opt-row ${draftOpts.notation === n.v ? 'active' : ''}" data-set="notation" data-val="${n.v}"><span>${n.l}</span><span class="cw-opt-ex">${escapeHtml(n.ex)}</span></button>`).join('')}
+              </div>
+            </div>
+            <div class="cw-col">
+              <div class="cw-mod-box ${usesNotes ? '' : 'is-dim'}">
+                <div class="cw-subhdr">Accidentals</div>
+                <div class="cw-stack">
+                  ${[{ v: 'sharp', l: 'Sharps (C♯)' }, { v: 'flat', l: 'Flats (D♭)' }, { v: 'both', l: 'Both (C♯/D♭)' }].map(a => `<button type="button" class="cw-opt-row ${draftOpts.accidental === a.v ? 'active' : ''}" data-set="accidental" data-val="${a.v}" ${usesNotes ? '' : 'disabled'}><span>${a.l}</span></button>`).join('')}
+                </div>
+              </div>
+              <div class="cw-mod-box ${usesMinor ? '' : 'is-dim'}" style="margin-top:8px">
+                <div class="cw-subhdr">Minor Style</div>
+                <div class="cw-seg cw-seg-2">
+                  <button type="button" class="cw-seg-btn ${draftOpts.minorStyle === 'm' ? 'active' : ''}" data-set="minorStyle" data-val="m" ${usesMinor ? '' : 'disabled'}>Cm</button>
+                  <button type="button" class="cw-seg-btn ${draftOpts.minorStyle === 'min' ? 'active' : ''}" data-set="minorStyle" data-val="min" ${usesMinor ? '' : 'disabled'}>C min</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (safeType === 'djInfo') {
+        const fieldMeta = { key: 'Key', tempo: 'BPM', energy: 'Energy', danceability: 'Danceability', valence: 'Valence' };
+        const enabled = draftOpts.fields;
+        const disabled = SP_DJ_ALL_FIELDS.filter(f => !enabled.includes(f));
+        const hasKey = enabled.includes('key');
+        const hasTempo = enabled.includes('tempo');
+        const hasFeat = enabled.some(f => f === 'energy' || f === 'danceability' || f === 'valence');
+        const keyUsesNotes = ['standard', 'full_name', 'standard_camelot'].includes(draftOpts.keyNotation);
+        const keyUsesMinor = ['standard', 'standard_camelot'].includes(draftOpts.keyNotation);
+        return `
+          <div class="cw-subhdr">Fields &amp; Order</div>
+          <div class="cw-dj-list">
+            ${enabled.map((f, idx) => `
+              <div class="cw-dj-row is-on">
+                <label class="cw-dj-chk"><input type="checkbox" data-dj-field="${f}" checked ${enabled.length <= 1 ? 'disabled' : ''}><span>${fieldMeta[f]}</span></label>
+                <div class="cw-dj-moves">
+                  <button type="button" class="cw-mini-btn" data-dj-move="${f}" data-dir="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>▲</button>
+                  <button type="button" class="cw-mini-btn" data-dj-move="${f}" data-dir="1" title="Move Down" ${idx === enabled.length - 1 ? 'disabled' : ''}>▼</button>
+                </div>
+              </div>
+            `).join('')}
+            ${disabled.map(f => `
+              <div class="cw-dj-row">
+                <label class="cw-dj-chk"><input type="checkbox" data-dj-field="${f}"><span>${fieldMeta[f]}</span></label>
+              </div>
+            `).join('')}
+          </div>
+          <div class="cw-mod-box" style="margin-top:10px">
+            <div class="cw-subhdr">Separator</div>
+            <div class="cw-seg cw-seg-4">
+              ${[{ v: ' | ', l: '|' }, { v: ' • ', l: '•' }, { v: ' / ', l: '/' }, { v: ' ', l: 'Space' }].map(s => `<button type="button" class="cw-seg-btn ${draftOpts.sep === s.v ? 'active' : ''}" data-set="sep" data-val="${escapeHtml(s.v)}">${s.l}</button>`).join('')}
+            </div>
+          </div>
+          ${hasKey ? `
+            <div class="cw-mod-box" style="margin-top:8px">
+              <div class="cw-subhdr">Key Style</div>
+              <div class="cw-inline-mods" style="margin-top:0">
+                <select class="cw-select" data-select="keyNotation" style="flex:1.4">
+                  <option value="standard" ${draftOpts.keyNotation === 'standard' ? 'selected' : ''}>Standard (Cm)</option>
+                  <option value="camelot" ${draftOpts.keyNotation === 'camelot' ? 'selected' : ''}>Camelot (5A)</option>
+                  <option value="openkey" ${draftOpts.keyNotation === 'openkey' ? 'selected' : ''}>Open Key (10m)</option>
+                  <option value="full_name" ${draftOpts.keyNotation === 'full_name' ? 'selected' : ''}>Full (C Minor)</option>
+                  <option value="standard_camelot" ${draftOpts.keyNotation === 'standard_camelot' ? 'selected' : ''}>Std + Camelot</option>
+                </select>
+                <div class="cw-seg cw-seg-3 ${keyUsesNotes ? '' : 'is-dim'}" style="flex:1">
+                  ${[{ v: 'sharp', l: '♯' }, { v: 'flat', l: '♭' }, { v: 'both', l: '♯/♭' }].map(a => `<button type="button" class="cw-seg-btn ${draftOpts.keyAccidental === a.v ? 'active' : ''}" data-set="keyAccidental" data-val="${a.v}" ${keyUsesNotes ? '' : 'disabled'}>${a.l}</button>`).join('')}
+                </div>
+                <div class="cw-seg cw-seg-2 ${keyUsesMinor ? '' : 'is-dim'}" style="flex:.75">
+                  <button type="button" class="cw-seg-btn ${draftOpts.keyMinorStyle === 'm' ? 'active' : ''}" data-set="keyMinorStyle" data-val="m" ${keyUsesMinor ? '' : 'disabled'}>m</button>
+                  <button type="button" class="cw-seg-btn ${draftOpts.keyMinorStyle === 'min' ? 'active' : ''}" data-set="keyMinorStyle" data-val="min" ${keyUsesMinor ? '' : 'disabled'}>min</button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+          ${hasTempo ? `
+            <div class="cw-mod-box" style="margin-top:8px">
+              <div class="cw-subhdr">BPM Style</div>
+              <div class="cw-seg cw-seg-3">
+                ${[{ v: 'note', l: '120♫' }, { v: 'with_unit', l: '120 BPM' }, { v: 'raw', l: '120' }].map(t => `<button type="button" class="cw-seg-btn ${draftOpts.tempoStyle === t.v ? 'active' : ''}" data-set="tempoStyle" data-val="${t.v}">${t.l}</button>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+          ${hasFeat ? `
+            <div class="cw-mod-box" style="margin-top:8px">
+              <div class="cw-subhdr">Audio Feature Style</div>
+              <div class="cw-seg cw-seg-3">
+                ${[{ v: 'prefix', l: 'Compact (E75)' }, { v: 'percentage', l: 'Percent (75%)' }, { v: 'raw', l: 'Raw (75)' }].map(f => `<button type="button" class="cw-seg-btn ${draftOpts.featStyle === f.v ? 'active' : ''}" data-set="featStyle" data-val="${f.v}">${f.l}</button>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      if (safeType === 'releaseType') {
+        return `
+          <div class="cw-subhdr">Display Style</div>
+          <div class="cw-seg cw-seg-3">
+            ${[{ v: 'full', l: 'Full (Album)' }, { v: 'short', l: 'Short (Alb)' }, { v: 'letter', l: 'Letter (A)' }].map(s => `<button type="button" class="cw-seg-btn ${draftOpts.style === s.v ? 'active' : ''}" data-set="style" data-val="${s.v}">${s.l}</button>`).join('')}
+          </div>
+          <label class="cw-check-row" style="margin-top:10px">
+            <input type="checkbox" data-toggle="detectEpFromTitle" ${draftOpts.detectEpFromTitle ? 'checked' : ''}>
+            <span>Detect EPs from album title</span>
+          </label>
+        `;
+      }
+
+      return '';
+    };
+
+    const buildBottomHtml = () => {
+      if (mode === 'ec') {
+        const isLfmType = safeType === 'scrobbles' || safeType === 'personalScrobbles' || safeType === 'lastScrobbled';
+        const actions = [
+          { v: 'none', l: 'None (default row select)' },
+          { v: 'copy', l: 'Copy value' },
+          { v: 'openAlbum', l: 'Open album' },
+          { v: 'openArtist', l: 'Open artist' },
+          { v: 'openLastFm', l: 'Open Last.fm details' },
+          ...(isLfmType ? [{ v: 'openLastFmDirect', l: 'Open Last.fm directly' }] : []),
+          { v: 'openGenreDetails', l: 'Open Genre Details' }
+        ];
+        return `
+          <div class="cw-section cw-bottom-sec">
+            <div class="cw-inline-label">
+              <span class="cw-subhdr" style="margin:0">On Cell Click</span>
+              <select class="cw-select" id="cw-click-action" style="flex:1;max-width:210px">
+                ${actions.map(a => `<option value="${a.v}" ${draftClickAction === a.v ? 'selected' : ''}>${a.l}</option>`).join('')}
+              </select>
+            </div>
+            ${draftClickAction !== 'none' ? `<label class="cw-check-row" style="margin-top:7px"><input type="checkbox" id="cw-ctrl-click" ${draftClickRequiresCtrl ? 'checked' : ''}><span>Require Ctrl+Click</span></label>` : ''}
+          </div>
+        `;
+      }
+
+      const presets = getNpPresets(safeType);
+      const smartHide = safeType === 'trueReleaseDate'
+        ? { key: 'hideIfSameAsReleaseDate', label: 'Hide if same as Release Date' }
+        : (safeType === 'personalScrobbles'
+          ? { key: 'hideIfZero', label: 'Hide if 0 scrobbles' }
+          : (safeType === 'lastScrobbled' ? { key: 'hideIfNever', label: 'Hide if never scrobbled' } : null));
+
+      return `
+        <div class="cw-section cw-bottom-sec">
+          <div class="cw-inline-mods" style="margin-top:0;align-items:center">
+            <span class="cw-subhdr" style="margin:0;min-width:56px">Wrapper</span>
+            <div class="cw-seg cw-seg-3" style="flex:1">
+              ${[{ v: 'none', l: 'None' }, { v: 'paren', l: '(Value)' }, { v: 'bracket', l: '[Value]' }].map(w => `<button type="button" class="cw-seg-btn ${draftOpts.wrap === w.v ? 'active' : ''}" data-set="wrap" data-val="${w.v}">${w.l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="cw-inline-mods" style="margin-top:8px">
+            <input type="text" class="cw-input" id="cw-np-prefix" maxlength="24" placeholder="Prefix" value="${escapeHtml(draftOpts.prefix || '', '')}">
+            <input type="text" class="cw-input" id="cw-np-suffix" maxlength="24" placeholder="Suffix" value="${escapeHtml(draftOpts.suffix || '', '')}">
+          </div>
+          ${presets.length ? `
+            <div class="cw-chips" style="margin-top:6px">
+              <button type="button" class="cw-chip ${!draftOpts.prefix && !draftOpts.suffix ? 'active' : ''}" data-np-preset="" data-np-p="" data-np-s="">None</button>
+              ${presets.map(pr => `<button type="button" class="cw-chip ${draftOpts.prefix === pr.p && draftOpts.suffix === pr.s ? 'active' : ''}" data-np-preset="1" data-np-p="${escapeHtml(pr.p, '')}" data-np-s="${escapeHtml(pr.s, '')}">${escapeHtml(pr.l.trim() || pr.l, '')}</button>`).join('')}
+            </div>
+          ` : ''}
+          ${smartHide ? `<label class="cw-check-row" style="margin-top:9px"><input type="checkbox" data-toggle="${smartHide.key}" ${draftOpts[smartHide.key] ? 'checked' : ''}><span>${smartHide.label}</span></label>` : ''}
+        </div>
+      `;
+    };
+
+    const renderPreviewChip = () => {
+      const chip = shadow.getElementById('cw-preview-chip');
+      if (!chip) return;
+      const sample = formatDataSampleDisplay(safeType, draftOpts, mode);
+      if (sample.html) chip.innerHTML = sample.html;
+      else chip.textContent = sample.text || '―';
+      const lblInput = shadow.getElementById('cw-label-input');
+      if (lblInput) lblInput.placeholder = getExtraColumnLabel(safeType, draftOpts);
+    };
+
+    const renderAll = (preserveScroll = true) => {
+      const prevScroll = preserveScroll ? (shadow.querySelector('.cw-body')?.scrollTop || 0) : 0;
+      const defLabel = getExtraColumnLabel(safeType, draftOpts);
+      shadow.innerHTML = `
+        <style>
+          :host{font-family:'SpotifyMixUI',sans-serif!important;color:#fff;display:block}
+          *,*::before,*::after{box-sizing:border-box;font-family:'SpotifyMixUI',sans-serif!important}
+          .cw-panel{background:#1f1f1f;border:1px solid #3a3a3a;border-radius:12px;box-shadow:0 18px 46px rgba(0,0,0,.72),0 4px 14px rgba(0,0,0,.42);display:flex;flex-direction:column;max-height:min(88vh,calc(100vh - 20px));overflow:hidden}
+          .cw-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;background:#1a1a1a;border-bottom:1px solid #303030;cursor:move;user-select:none;flex-shrink:0}
+          .cw-hdr-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+          .cw-title{font-size:14px;font-weight:700;color:#fff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          .cw-preview{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#2b2b2b;border:1px solid #3f3f3f;color:#e8e8e8;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
+          .cw-close{background:transparent;border:none;color:#9c9c9c;width:24px;height:24px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .12s,color .12s}
+          .cw-close:hover{background:rgba(255,255,255,.1);color:#fff}
+          .cw-close svg{width:14px;height:14px}
+          .cw-body{padding:12px 14px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:11px;min-height:0;scrollbar-width:thin;scrollbar-color:#535353 transparent}
+          .cw-body::-webkit-scrollbar{width:4px}
+          .cw-body::-webkit-scrollbar-thumb{background:#535353;border-radius:20px}
+          .cw-section{display:flex;flex-direction:column}
+          .cw-top-sec{padding-bottom:10px;border-bottom:1px solid #2e2e2e}
+          .cw-bottom-sec{padding-top:10px;border-top:1px solid #2e2e2e}
+          .cw-subhdr{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#8c8c8c;margin-bottom:5px;user-select:none}
+          .cw-inline-label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+          .cw-input-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:0}
+          .cw-input{width:100%;min-width:0;background:#151515;border:1px solid #3a3a3a;border-radius:6px;color:#fff;font-size:12.5px;padding:6px 26px 6px 9px;outline:none;transition:border-color .14s}
+          .cw-input:focus{border-color:#1ed760}
+          .cw-input::placeholder{color:#6d6d6d}
+          .cw-input-clear{position:absolute;right:5px;background:transparent;border:none;color:#888;width:18px;height:18px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:13px;line-height:1}
+          .cw-input-clear:hover{color:#fff;background:rgba(255,255,255,.1)}
+          .cw-select{appearance:none;-webkit-appearance:none;color-scheme:dark;background:#151515 url("${selectDropdownIconSvgDataUri}") right 7px center/11px 11px no-repeat;border:1px solid #3a3a3a;border-radius:6px;color:#f0f0f0;font-size:12px;padding:6px 24px 6px 8px;outline:none;cursor:pointer;min-width:0}
+          .cw-select:focus,.cw-select:hover{border-color:#686868}
+          .cw-select option{background:#1c1c1c;color:#fff}
+          .cw-grid-2{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:start}
+          .cw-col{display:flex;flex-direction:column;min-width:0}
+          .cw-stack{display:flex;flex-direction:column;gap:2px}
+          .cw-opt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 8px;border-radius:6px;border:1px solid transparent;background:#262626;color:#d0d0d0;font-size:12px;cursor:pointer;text-align:left}
+          .cw-opt-row>*,.cw-card-btn>*,.cw-seg-btn>*,.cw-chip>*{pointer-events:none}
+          .cw-opt-row:not(.active):hover:not(:disabled){background:#323232;color:#fff}
+          .cw-opt-row.active{background:rgba(30,215,96,.16);border-color:rgba(30,215,96,.55);color:#fff;cursor:default}
+          .cw-opt-row:disabled{opacity:.35;cursor:default}
+          .cw-opt-ex{font-size:11px;color:#8e8e8e;font-variant-numeric:tabular-nums;white-space:nowrap}
+          .cw-opt-row.active .cw-opt-ex{color:#9ff0bc}
+          .cw-cards-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+          .cw-card-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 9px;border-radius:7px;border:1px solid #333;background:#262626;color:#d6d6d6;cursor:pointer;text-align:left;min-width:0}
+          .cw-card-btn:not(.active):hover{background:#2f2f2f;border-color:#4b4b4b;color:#fff}
+          .cw-card-btn.active{background:rgba(30,215,96,.15);border-color:rgba(30,215,96,.6);color:#fff;cursor:default}
+          .cw-card-l{font-size:12px;font-weight:600;line-height:1.2}
+          .cw-card-ex{font-size:11.5px;color:#939393;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;min-height:15px}
+          .cw-card-btn.active .cw-card-ex{color:#a8f2c2}
+          .cw-mod-box{display:flex;flex-direction:column}
+          .cw-mod-box+.cw-mod-box{margin-top:8px}
+          .is-dim{opacity:.42;pointer-events:none}
+          .cw-seg{display:grid;gap:2px;background:#151515;border:1px solid #353535;border-radius:7px;padding:2px}
+          .cw-seg-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+          .cw-seg-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+          .cw-seg-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+          .cw-seg-btn{background:transparent;border:none;border-radius:5px;color:#b0b0b0;font-size:11.5px;font-weight:600;padding:5px 4px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+          .cw-seg-btn:not(.active):hover:not(:disabled){background:rgba(255,255,255,.08);color:#fff}
+          .cw-seg-btn.active{background:rgba(30,215,96,.22);color:#1ed760;cursor:default}
+          .cw-seg-btn:disabled{cursor:default}
+          .cw-chips{display:flex;flex-wrap:wrap;gap:4px}
+          .cw-chip{background:#262626;border:1px solid #383838;border-radius:999px;color:#c2c2c2;font-size:11px;font-weight:600;padding:3px 8px;cursor:pointer}
+          .cw-chip:not(.active):hover:not(:disabled){background:#323232;color:#fff}
+          .cw-chip.active{background:rgba(30,215,96,.18);border-color:rgba(30,215,96,.55);color:#1ed760;cursor:default}
+          .cw-inline-mods{display:flex;gap:8px;margin-top:8px}
+          .cw-check-row{display:flex;align-items:center;gap:8px;font-size:12px;color:#d2d2d2;cursor:pointer;user-select:none}
+          .cw-check-row input{accent-color:#1ed760;width:14px;height:14px;margin:0;cursor:pointer;flex-shrink:0}
+          .cw-check-row code{background:#2d2d2d;padding:0 4px;border-radius:3px;font-size:11.5px}
+          .cw-dj-list{display:flex;flex-direction:column;gap:4px}
+          .cw-dj-row{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border-radius:6px;background:#242424;border:1px solid #303030}
+          .cw-dj-row.is-on{border-color:#3f3f3f;background:#282828}
+          .cw-dj-chk{display:flex;align-items:center;gap:8px;font-size:12px;color:#e0e0e0;cursor:pointer;flex:1}
+          .cw-dj-chk input{accent-color:#1ed760;width:14px;height:14px;margin:0;cursor:pointer}
+          .cw-dj-moves{display:inline-flex;gap:2px}
+          .cw-mini-btn{background:#1b1b1b;border:1px solid #383838;color:#b8b8b8;width:21px;height:20px;border-radius:4px;font-size:9px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+          .cw-mini-btn:hover:not(:disabled){color:#fff;border-color:#5a5a5a}
+          .cw-mini-btn:disabled{opacity:.28;cursor:default}
+          .cw-ftr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#191919;border-top:1px solid #2e2e2e;flex-shrink:0}
+          .cw-ftr-right{display:flex;align-items:center;gap:6px}
+          .cw-btn{border:none;border-radius:16px;font-size:12px;font-weight:700;padding:6px 14px;cursor:pointer;transition:background .12s,color .12s}
+          .cw-btn-reset{background:transparent;color:#9a9a9a;padding:6px 8px;font-weight:600}
+          .cw-btn-reset:hover{color:#fff;background:rgba(255,255,255,.07)}
+          .cw-btn-cancel{background:#2b2b2b;color:#dcdcdc}
+          .cw-btn-cancel:hover{background:#383838;color:#fff}
+          .cw-btn-save{background:#1ed760;color:#000}
+          .cw-btn-save:hover{background:#3be377}
+          .sp-vis-wrap{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
+          .sp-vis-num{font-variant-numeric:tabular-nums}
+          .sp-pop-bars{display:inline-flex;align-items:flex-end;gap:2px;height:10px}
+          .sp-pop-bar{display:block;width:2px;height:10px;border-radius:1px;background:currentColor;opacity:.22}
+          .sp-pop-bar.is-filled{opacity:.9}
+          .sp-audio-bar{position:relative;display:inline-block;width:44px;height:5px;border-radius:3px;overflow:hidden;vertical-align:middle}
+          .sp-audio-bar-track{position:absolute;inset:0;background:currentColor;opacity:.22;border-radius:3px}
+          .sp-audio-bar-fill{position:relative;display:block;height:100%;background:currentColor;opacity:.88;border-radius:3px}
+          .sp-listened-icon{display:inline-block;vertical-align:middle}
+          @media (max-width:440px){.cw-grid-2{grid-template-columns:1fr}}
+        </style>
+        <div class="cw-panel" role="dialog" aria-labelledby="sp-cw-title">
+          <div class="cw-hdr" id="cw-hdr" title="Drag to move">
+            <div class="cw-hdr-left">
+              <h3 class="cw-title" id="sp-cw-title">${escapeHtml(EXTRA_COLUMN_TYPES[safeType]?.fullLabel || safeType)}</h3>
+              <span class="cw-preview" id="cw-preview-chip"></span>
+            </div>
+            <button type="button" class="cw-close" id="cw-close-x" aria-label="Close" title="Close">${closeIcon16Svg}</button>
+          </div>
+          <div class="cw-body">
+            ${mode === 'ec' ? `
+              <div class="cw-section cw-top-sec">
+                <div class="cw-inline-label">
+                  <span class="cw-subhdr" style="margin:0;white-space:nowrap">Column Label</span>
+                  <div class="cw-input-wrap" style="max-width:210px">
+                    <input type="text" class="cw-input" id="cw-label-input" maxlength="32" placeholder="${escapeHtml(defLabel, '')}" value="${escapeHtml(draftLabel, '')}">
+                    <button type="button" class="cw-input-clear" id="cw-label-clear" title="Reset to default label" style="display:${draftLabel ? 'inline-flex' : 'none'}">×</button>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+            <div class="cw-section">${buildMiddleHtml()}</div>
+            ${buildBottomHtml()}
+          </div>
+          <div class="cw-ftr">
+            <button type="button" class="cw-btn cw-btn-reset" id="cw-reset-btn">Reset</button>
+            <div class="cw-ftr-right">
+              <button type="button" class="cw-btn cw-btn-cancel" id="cw-cancel-btn">Cancel</button>
+              <button type="button" class="cw-btn cw-btn-save" id="cw-save-btn">Save</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderPreviewChip();
+      const bodyEl = shadow.querySelector('.cw-body');
+      if (bodyEl && prevScroll > 0) bodyEl.scrollTop = prevScroll;
+
+      shadow.getElementById('cw-close-x')?.addEventListener('click', () => closeWin(false));
+      shadow.getElementById('cw-cancel-btn')?.addEventListener('click', () => closeWin(false));
+      shadow.getElementById('cw-save-btn')?.addEventListener('click', () => {
+        const result = buildResult();
+        closeWin(true);
+        if (typeof onSave === 'function') onSave(result);
+      });
+      shadow.getElementById('cw-reset-btn')?.addEventListener('click', () => {
+        draftOpts = getDefaultFormatOptions(safeType, mode);
+        draftLabel = '';
+        draftClickAction = mode === 'ec' ? getDefaultExtraColClickAction(safeType) : 'none';
+        draftClickRequiresCtrl = false;
+        renderAll(false);
+        emitPreview(false);
+      });
+
+      const lblInput = shadow.getElementById('cw-label-input');
+      const lblClear = shadow.getElementById('cw-label-clear');
+      lblInput?.addEventListener('input', () => {
+        draftLabel = lblInput.value;
+        if (lblClear) lblClear.style.display = draftLabel ? 'inline-flex' : 'none';
+        emitPreview(true);
+      });
+      lblClear?.addEventListener('click', () => {
+        draftLabel = '';
+        if (lblInput) { lblInput.value = ''; lblInput.focus(); }
+        lblClear.style.display = 'none';
+        emitPreview(false);
+      });
+
+      const clickSel = shadow.getElementById('cw-click-action');
+      clickSel?.addEventListener('change', () => {
+        draftClickAction = clickSel.value;
+        if (draftClickAction === 'none') draftClickRequiresCtrl = false;
+        renderAll();
+        emitPreview(false);
+      });
+      shadow.getElementById('cw-ctrl-click')?.addEventListener('change', (e) => {
+        draftClickRequiresCtrl = e.target.checked;
+        emitPreview(false);
+      });
+
+      const npPref = shadow.getElementById('cw-np-prefix');
+      const npSuff = shadow.getElementById('cw-np-suffix');
+      const syncPresetChips = () => {
+        shadow.querySelectorAll('[data-np-preset]').forEach(btn => {
+          btn.classList.toggle('active', (btn.dataset.npP || '') === (draftOpts.prefix || '') && (btn.dataset.npS || '') === (draftOpts.suffix || ''));
+        });
+      };
+      npPref?.addEventListener('input', () => {
+        draftOpts.prefix = npPref.value;
+        renderPreviewChip();
+        syncPresetChips();
+        emitPreview(true);
+      });
+      npSuff?.addEventListener('input', () => {
+        draftOpts.suffix = npSuff.value;
+        renderPreviewChip();
+        syncPresetChips();
+        emitPreview(true);
+      });
+      shadow.querySelectorAll('[data-np-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.classList.contains('active')) return;
+          draftOpts.prefix = btn.dataset.npP || '';
+          draftOpts.suffix = btn.dataset.npS || '';
+          if (npPref) npPref.value = draftOpts.prefix;
+          if (npSuff) npSuff.value = draftOpts.suffix;
+          renderPreviewChip();
+          syncPresetChips();
+          emitPreview(false);
+        });
+      });
+
+      shadow.querySelectorAll('[data-set]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.classList.contains('active')) return;
+          const key = btn.dataset.set;
+          if (btn.dataset.bool !== undefined) draftOpts[key] = btn.dataset.bool === 'true';
+          else draftOpts[key] = btn.dataset.val;
+          renderAll();
+          emitPreview(false);
+        });
+      });
+
+      shadow.querySelectorAll('[data-select]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          draftOpts[sel.dataset.select] = sel.value;
+          renderAll();
+          emitPreview(false);
+        });
+      });
+
+      shadow.querySelectorAll('[data-toggle]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          draftOpts[chk.dataset.toggle] = chk.checked;
+          renderAll();
+          emitPreview(false);
+        });
+      });
+
+      shadow.querySelectorAll('[data-dj-field]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const f = chk.dataset.djField;
+          if (chk.checked) {
+            if (!draftOpts.fields.includes(f)) draftOpts.fields = [...draftOpts.fields, f];
+          } else if (draftOpts.fields.length > 1) {
+            draftOpts.fields = draftOpts.fields.filter(x => x !== f);
+          }
+          renderAll();
+          emitPreview(false);
+        });
+      });
+
+      shadow.querySelectorAll('[data-dj-move]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const f = btn.dataset.djMove;
+          const dir = Number(btn.dataset.dir);
+          const idx = draftOpts.fields.indexOf(f);
+          const target = idx + dir;
+          if (idx === -1 || target < 0 || target >= draftOpts.fields.length) return;
+          const next = [...draftOpts.fields];
+          [next[idx], next[target]] = [next[target], next[idx]];
+          draftOpts.fields = next;
+          renderAll();
+          emitPreview(false);
+        });
+      });
+
+      const hdr = shadow.getElementById('cw-hdr');
+      hdr?.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || e.target.closest('button')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const r = host.getBoundingClientRect();
+        const startL = r.left;
+        const startT = r.top;
+        const onMove = (ev) => {
+          const w = host.offsetWidth || r.width;
+          const h = host.offsetHeight || r.height;
+          host.style.left = `${Math.round(Math.max(10, Math.min(startL + ev.clientX - startX, window.innerWidth - w - 10)))}px`;
+          host.style.top = `${Math.round(Math.max(10, Math.min(startT + ev.clientY - startY, window.innerHeight - h - 10)))}px`;
+        };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove, { signal: ac.signal });
+        window.addEventListener('mouseup', onUp, { signal: ac.signal });
+      });
+    };
+
+    document.body.appendChild(host);
+    if (supportsPopover) {
+      try { host.showPopover(); } catch (_) {}
+    }
+    renderAll(false);
+    positionWin();
+    host.style.visibility = 'visible';
+    shadow.getElementById('cw-save-btn')?.focus?.({ preventScroll: true });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closeWin(false);
+      }
+    }, { capture: true, signal: ac.signal });
+
+    window.addEventListener('resize', positionWin, { signal: ac.signal });
+  }
+
   function showNowPlayingSettingsModal(fromSettings = false) {
     const existingOverlay = document.getElementById("sort-play-np-settings-overlay");
     if (existingOverlay) {
@@ -17250,76 +18871,9 @@
     modalContainer.querySelector = (sel) => shadowRoot.querySelector(sel);
     modalContainer.querySelectorAll = (sel) => shadowRoot.querySelectorAll(sel);
 
-    const DATA_TYPES = [
-        { value: 'releaseDate', label: 'Release Date' },
-        { value: 'trueReleaseDate', label: 'True Release Date' },
-        { value: 'playCount', label: 'Play Count' },
-        { value: 'popularity', label: 'Popularity' },
-        { value: 'scrobbles', label: 'Scrobbles' },
-        { value: 'personalScrobbles', label: 'My Scrobbles' },
-        { value: 'lastScrobbled', label: 'Last Scrobbled' },
-        { value: 'tempo', label: 'Tempo (BPM)' },
-        { value: 'energy', label: 'Energy' },
-        { value: 'danceability', label: 'Danceability' },
-        { value: 'valence', label: 'Valence' },
-        { value: 'key', label: 'Key' }
-    ];
-
-    const FORMAT_OPTIONS = {
-        releaseDate: [
-            { value: 'YYYY', label: 'YYYY' },
-            { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
-            { value: 'MM-DD-YYYY', label: 'MM-DD-YYYY' },
-            { value: 'MMM D, YYYY', label: 'Month D, YYYY' }
-        ],
-        trueReleaseDate: [
-            { value: 'YYYY', label: 'YYYY' },
-            { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
-            { value: 'MM-DD-YYYY', label: 'MM-DD-YYYY' },
-            { value: 'MMM D, YYYY', label: 'Month D, YYYY' }
-        ],
-        playCount: [
-            { value: 'raw', label: 'Full (1,234,567)' },
-            { value: 'abbreviated', label: 'Short (1.2M)' },
-            { value: 'rounded_abbreviated', label: 'Simple (1M)' }
-        ],
-        popularity: [
-            { value: 'raw', label: 'Raw Number (75)' },
-            { value: 'percentage', label: 'Percentage (75%)' },
-            { value: 'with_label', label: 'Label (Pop: 75)' }
-        ],
-        scrobbles: [
-            { value: 'raw', label: 'Raw Number' },
-            { value: 'abbreviated', label: 'Abbreviated (1.2k)' },
-            { value: 'with_label', label: 'Label (LFM: 1.2k)' }
-        ],
-        personalScrobbles: [
-            { value: 'raw', label: 'Raw Number' },
-            { value: 'with_label', label: 'Label (Me: 123)' },
-            { value: 'with_suffix', label: 'Suffix (123 scrobbles)' }
-        ],
-        lastScrobbled: [
-            { value: 'relative', label: 'Time Ago (2 hr ago)' },
-            { value: 'tiered', label: 'Tiered (Today)' },
-            { value: 'standard', label: 'Date Only' },
-            { value: 'datetime', label: 'Date & Time' }
-        ],
-        tempo: [
-            { value: 'with_unit', label: '120 BPM' },
-            { value: 'raw', label: '120' }
-        ],
-        key: [
-            { value: 'standard', label: 'Standard (Cm)' },
-            { value: 'camelot', label: 'Camelot (5A)' },
-            { value: 'openkey', label: 'Open Key (4d)' },
-            { value: 'full_name', label: 'Full Name (C Minor)' },
-            { value: 'standard_camelot', label: 'Standard + Camelot (Cm (5A))' }
-        ],
-        default: [
-            { value: 'raw', label: 'Raw Value' },
-            { value: 'percentage', label: 'Percentage' }
-        ]
-    };
+    const getNpItemOpts = (item) => item?.opts && typeof item.opts === 'object'
+        ? normalizeFormatOptions(item.type, item.opts, 'np')
+        : migrateLegacyFormatToOptions(item.type, typeof item?.format === 'string' ? item.format : null, 'np');
 
     let liveUpdateTimer = null;
 
@@ -17368,6 +18922,7 @@
     };
 
     overlay._cleanup = () => {
+        closeCustomizeDataWindow('np-modal');
         clearTimeout(liveUpdateTimer);
         removeActiveCloseDropdown();
         abortController.abort();
@@ -17376,6 +18931,7 @@
     const onClose = () => {
         if (isClosing) return;
         isClosing = true;
+        closeCustomizeDataWindow('np-modal');
         removeActiveCloseDropdown();
         abortController.abort();
         clearTimeout(liveUpdateTimer);
@@ -17387,6 +18943,7 @@
 
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
+            if (document.getElementById('sort-play-customize-window')) return;
             const visibleDropdown = modalContainer.querySelector('.separator-dropdown.visible');
             if (visibleDropdown) {
                 e.preventDefault();
@@ -17402,6 +18959,7 @@
     }, { capture: true, signal: abortController.signal });
 
     const render = () => {
+        closeCustomizeDataWindow('np-modal');
         removeActiveCloseDropdown();
         const shouldAnimate = editingState.section !== lastEditingState.section || editingState.index !== lastEditingState.index;
         shadowRoot.innerHTML = `
@@ -17421,7 +18979,7 @@
               .pills-container { display: flex; flex-wrap: wrap; gap: 8px; background: #242424; padding: 12px; border-radius: 8px; border: 1px solid #333; min-height: 56px; align-items: center; }
               .config-section.disabled .pills-container { opacity: 0.5; pointer-events: none; }
               .np-pill { background: #3e3e3e; color: #eee; border-radius: 16px; padding: 6px 12px; font-size: 13px; font-weight: 500; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; border: 1px solid transparent; transition: all 0.2s ease; }
-              .np-pill:hover { background: #4e4e4e; border-color: #666; }
+              .np-pill:not(.active):hover { background: #4e4e4e; border-color: #666; }
               .np-pill.active { background: #1ED760; color: black; border-color: #1ED760; }
               .add-pill-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #555; background: transparent; color: #aaa; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
               .add-pill-btn:hover { border-color: #fff; color: #fff; background: rgba(255,255,255,0.1); }
@@ -17434,6 +18992,13 @@
               .setting-label { font-size: 11px; color: #b3b3b3; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
               .np-select, .np-input { background: #181818; border: 1px solid #444; color: white; padding: 8px; border-radius: 4px; font-size: 13px; width: 100%; }
               .np-select:focus, .np-input:focus { border-color: #888; outline: none; }
+              .np-customize-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:35px;background:#181818;border:1px solid #444;color:#f2f2f2;padding:9px 10px;border-radius:4px;font-size:13px;cursor:pointer;text-align:left;transition:border-color .15s,background-color .15s}
+              .np-customize-btn:hover{border-color:#777;background:#202020}
+              .np-customize-sample{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:4px}
+              .np-customize-gear{display:inline-flex;align-items:center;flex-shrink:0;color:#b3b3b3;fill:#b3b3b3}
+              .np-customize-btn:hover .np-customize-gear{color:#fff;fill:#fff}
+              .np-customize-gear svg{width:14px;height:14px;fill:inherit}
+              .sp-listened-icon{display:inline-block;vertical-align:middle}
               .sp-separator-container { position: relative; display: flex; gap: 6px; margin: 0; }
               .toggle-sep-menu-btn { background: #333; border: 1px solid #444; color: #ccc; border-radius: 4px; width: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
               .toggle-sep-menu-btn:hover { background: #444; color: white; }
@@ -17486,9 +19051,9 @@
         
         let pillsHtml = config.items.map((item, idx) => {
             const isActive = isEditingThisSection && editingState.index === idx;
-            const typeLabel = DATA_TYPES.find(t => t.value === item.type)?.label || item.type;
+            const typeLabel = EXTRA_COLUMN_TYPES[item.type]?.fullLabel || item.type;
             const sepPreview = item.separator ? `<span style="opacity:0.6; font-size:10px; margin-left:4px;">${escapeHtml(item.separator, "")}</span>` : '';
-            return `<div class="np-pill ${isActive ? 'active' : ''}" data-section="${sectionKey}" data-index="${idx}">${typeLabel}${sepPreview}</div>`;
+            return `<div class="np-pill ${isActive ? 'active' : ''}" data-section="${sectionKey}" data-index="${idx}">${escapeHtml(typeLabel)}${sepPreview}</div>`;
         }).join('');
 
         let settingsPanelHtml = '';
@@ -17518,14 +19083,17 @@
     };
 
     const renderSettingsPanel = (item, section, index, totalItems, shouldAnimate) => {
-        const typeOpts = DATA_TYPES.map(t => `<option value="${t.value}" ${item.type === t.value ? 'selected' : ''}>${t.label}</option>`).join('');
-        
-        const relevantFormats = FORMAT_OPTIONS[item.type] || FORMAT_OPTIONS.default;
-        let currentFormat = item.format || 'raw';
-        
-        const formatOpts = relevantFormats.map(f => 
-            `<option value="${f.value}" ${currentFormat === f.value ? 'selected' : ''}>${f.label}</option>`
-        ).join('');
+        const typeOpts = DATA_TYPE_GROUPS.map(g => {
+            const opts = g.types
+                .filter(t => EXTRA_COLUMN_TYPES[t])
+                .map(t => `<option value="${t}" ${item.type === t ? 'selected' : ''}>${escapeHtml(EXTRA_COLUMN_TYPES[t].fullLabel)}</option>`)
+                .join('');
+            return opts ? `<optgroup label="${escapeHtml(g.label)}">${opts}</optgroup>` : '';
+        }).join('');
+
+        const itemOpts = getNpItemOpts(item);
+        const sample = formatDataSampleDisplay(item.type, itemOpts, 'np');
+        const sampleHtml = sample.html || escapeHtml(sample.text || 'Customize');
 
         const separatorGrid = npSeparatorOptions.map(sep => 
             `<div class="separator-option" data-val="${sep.value}">${sep.text}</div>`
@@ -17541,9 +19109,10 @@
                 </div>
                 <div class="setting-group">
                     <span class="setting-label">Format Style</span>
-                    <select class="np-select item-format-select" data-section="${section}" data-index="${index}">
-                        ${formatOpts}
-                    </select>
+                    <button type="button" class="np-customize-btn item-customize-btn" data-section="${section}" data-index="${index}" title="Customize Display Format">
+                        <span class="np-customize-sample">${sampleHtml}</span>
+                        <span class="np-customize-gear">${settingsSvg}</span>
+                    </button>
                 </div>
                 <div class="setting-group">
                     <span class="setting-label">Separator</span>
@@ -17581,8 +19150,8 @@
                 const newItem = {
                     id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
                     type: 'playCount',
-                    format: 'raw',
-                    separator: '•'
+                    separator: '•',
+                    opts: getDefaultFormatOptions('playCount', 'np')
                 };
                 localConfig[s].items.push(newItem);
                 editingState = { section: s, index: localConfig[s].items.length - 1 };
@@ -17611,23 +19180,72 @@
         const typeSelect = modalContainer.querySelector('.item-type-select');
         if (typeSelect) {
             typeSelect.addEventListener('change', (e) => {
+                closeCustomizeDataWindow('np-modal');
                 const s = e.target.dataset.section;
                 const i = parseInt(e.target.dataset.index);
                 localConfig[s].items[i].type = e.target.value;
-                const defaults = FORMAT_OPTIONS[e.target.value] || FORMAT_OPTIONS.default;
-                localConfig[s].items[i].format = defaults[0].value;
+                localConfig[s].items[i].opts = getDefaultFormatOptions(e.target.value, 'np');
+                delete localConfig[s].items[i].format;
                 onInteraction();
                 render();
             });
         }
 
-        const formatSelect = modalContainer.querySelector('.item-format-select');
-        if (formatSelect) {
-            formatSelect.addEventListener('change', (e) => {
-                const s = e.target.dataset.section;
-                const i = parseInt(e.target.dataset.index);
-                localConfig[s].items[i].format = e.target.value;
-                onInteraction();
+        const customizeBtn = modalContainer.querySelector('.item-customize-btn');
+        if (customizeBtn) {
+            customizeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const s = customizeBtn.dataset.section;
+                const i = parseInt(customizeBtn.dataset.index);
+                const targetItem = localConfig[s]?.items?.[i];
+                if (!targetItem) return;
+                const tKey = `np-modal:${s}:${targetItem.id || i}`;
+                const existingCw = document.getElementById('sort-play-customize-window');
+                if (existingCw && existingCw._triggerKey === tKey) return;
+                const origItem = JSON.parse(JSON.stringify(targetItem));
+                const syncNpPreview = () => {
+                    const liveItem = localConfig[s]?.items?.[i];
+                    if (liveItem) {
+                        const sampleEl = customizeBtn.querySelector('.np-customize-sample');
+                        if (sampleEl) {
+                            const sample = formatDataSampleDisplay(liveItem.type, getNpItemOpts(liveItem), 'np');
+                            sampleEl.innerHTML = sample.html || escapeHtml(sample.text || 'Customize', '');
+                        }
+                    }
+                    nowPlayingConfig = JSON.parse(JSON.stringify(localConfig));
+                    clearTimeout(liveUpdateTimer);
+                    liveUpdateTimer = setTimeout(() => {
+                        cleanupNowPlayingData();
+                        displayNowPlayingData(true);
+                    }, 50);
+                };
+                showDataCustomizeWindow({
+                    mode: 'np',
+                    type: targetItem.type,
+                    opts: getNpItemOpts(targetItem),
+                    anchorEl: customizeBtn,
+                    preferSide: 'right',
+                    owner: 'np-modal',
+                    triggerKey: tKey,
+                    onPreview: ({ opts }) => {
+                        if (!localConfig[s]?.items?.[i]) return;
+                        localConfig[s].items[i].opts = opts;
+                        delete localConfig[s].items[i].format;
+                        syncNpPreview();
+                    },
+                    onSave: ({ opts }) => {
+                        if (!localConfig[s]?.items?.[i]) return;
+                        localConfig[s].items[i].opts = opts;
+                        delete localConfig[s].items[i].format;
+                        onInteraction();
+                        render();
+                    },
+                    onCancel: (wasPreviewed) => {
+                        if (!wasPreviewed || !localConfig[s]?.items?.[i]) return;
+                        localConfig[s].items[i] = JSON.parse(JSON.stringify(origItem));
+                        syncNpPreview();
+                    }
+                });
             });
         }
 
@@ -17760,6 +19378,7 @@
     });
     
     overlay.addEventListener('click', (e) => {
+        if (document.getElementById('sort-play-customize-window')) return;
         if (e.target === overlay) onClose();
     });
   }
@@ -17795,12 +19414,7 @@
         { id: 'artist', label: 'Artists', emptyLabel: 'Artists', sub: 'Artist Popular tracks & Discography list view' }
     ];
 
-    const TYPE_GROUPS = [
-        { label: 'Spotify Stats', types: ['playCount', 'popularity'] },
-        { label: 'Release Info', types: ['releaseDate', 'trueReleaseDate'] },
-        { label: 'Last.fm', types: ['scrobbles', 'personalScrobbles', 'lastScrobbled'] },
-        { label: 'Audio / DJ', types: ['djInfo', 'key', 'tempo', 'energy', 'danceability', 'valence'] }
-    ];
+    const TYPE_GROUPS = DATA_TYPE_GROUPS;
 
     const runInternal = (fn) => {
         isInternalUpdate = true;
@@ -17902,6 +19516,7 @@
     };
 
     hostEl._cleanup = () => {
+        closeCustomizeDataWindow('ec-manager');
         stopDragAutoScroll();
         clearExitTimers();
         scrollResizeObserver?.disconnect();
@@ -17931,7 +19546,7 @@
 
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
-        if (document.getElementById('sort-play-simple-input-overlay') || document.getElementById('sort-play-column-selector')) return;
+        if (document.getElementById('sort-play-customize-window') || document.getElementById('sort-play-simple-input-overlay') || document.getElementById('sort-play-column-selector')) return;
         if (isFloating && document.querySelector('.sort-play-modal-container')) return;
         e.preventDefault();
         e.stopPropagation();
@@ -17955,11 +19570,10 @@
         }).join('');
     };
 
-    const renderFormatOptionsHtml = (col) => {
-        const opts = EXTRA_COLUMN_FORMAT_OPTIONS[col.type];
-        if (!opts) return '';
-        const eff = getExtraColumnEffectiveFormat(col.type, col.format || null);
-        return opts.map(o => `<option value="${escapeHtml(o.value)}" ${eff === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+    const renderCustomizeSampleHtml = (col) => {
+        const effOpts = getExtraColumnEffectiveOptions(col);
+        const sample = formatDataSampleDisplay(col.type, effOpts, 'ec');
+        return sample.html || escapeHtml(sample.text || 'Customize');
     };
 
     shadowRoot.innerHTML = `
@@ -18005,8 +19619,8 @@
             .ec-align-all-wrap{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#929292;font-weight:600;margin-right:calc(var(--ec-align-offset) + var(--ec-sb-w))}
             .ec-align-seg{display:inline-flex;align-items:center;background:#161616;border:1px solid #343434;border-radius:6px;padding:2px;gap:1px;flex-shrink:0}
             .ec-seg-btn{background:transparent;border:none;color:#8a8a8a;width:22px;height:21px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;transition:background .12s,color .12s}
-            .ec-seg-btn:hover:not(:disabled){color:#fff;background:rgba(255,255,255,.08)}
-            .ec-seg-btn.active{background:rgba(30,215,96,.22);color:#1ed760}
+            .ec-seg-btn:not(.active):hover:not(:disabled){color:#fff;background:rgba(255,255,255,.08)}
+            .ec-seg-btn.active{background:rgba(30,215,96,.22);color:#1ed760;cursor:default}
             .ec-seg-btn:disabled{opacity:.28;cursor:default}
             .ec-list-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:8px 14px 0 18px;display:flex;flex-direction:column;scrollbar-gutter:stable;scrollbar-width:auto!important;scrollbar-color:auto!important}
             .ec-list-scroll::-webkit-scrollbar{width:4px!important;height:4px!important;background-color:transparent!important;display:block!important}
@@ -18037,6 +19651,21 @@
             .ec-select{appearance:none;-webkit-appearance:none;color-scheme:dark;background:#171717 url("${selectDropdownIconSvgDataUri}") right 7px center/12px 12px no-repeat;border:1px solid #3a3a3a;color:#f2f2f2;padding:5px 24px 5px 8px;border-radius:6px;font-size:12px;width:100%;min-width:0;cursor:pointer;outline:none;text-overflow:ellipsis;transition:border-color .15s,background-color .15s}
             .ec-select:hover,.ec-select:focus{border-color:#686868;background-color:#1c1c1c}
             .ec-select option,.ec-select optgroup{background:#1c1c1c;color:#fff}
+            .ec-cust-btn{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:0;background:#171717;border:1px solid #3a3a3a;color:#e6e6e6;padding:4px 8px;height:28px;border-radius:6px;font-size:12px;cursor:pointer;outline:none;transition:border-color .15s,background-color .15s,color .15s}
+            .ec-cust-btn:hover,.ec-cust-btn:focus-visible{border-color:#686868;background-color:#1e1e1e;color:#fff}
+            .ec-cust-sample{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:4px}
+            .ec-cust-gear{display:inline-flex;align-items:center;flex-shrink:0;color:#9a9a9a;fill:#9a9a9a}
+            .ec-cust-btn:hover .ec-cust-gear{color:#fff;fill:#fff}
+            .ec-cust-gear svg{width:12px;height:12px;fill:inherit}
+            .sp-vis-wrap{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}
+            .sp-vis-num{font-variant-numeric:tabular-nums}
+            .sp-pop-bars{display:inline-flex;align-items:flex-end;gap:2px;height:9px}
+            .sp-pop-bar{display:block;width:2px;height:9px;border-radius:1px;background:currentColor;opacity:.22}
+            .sp-pop-bar.is-filled{opacity:.9}
+            .sp-audio-bar{position:relative;display:inline-block;width:36px;height:4px;border-radius:3px;overflow:hidden;vertical-align:middle}
+            .sp-audio-bar-track{position:absolute;inset:0;background:currentColor;opacity:.22;border-radius:3px}
+            .sp-audio-bar-fill{position:relative;display:block;height:100%;background:currentColor;opacity:.88;border-radius:3px}
+            .sp-listened-icon{display:inline-block;vertical-align:middle}
             .ec-del-btn{background:transparent;border:none;color:#7e7e7e;width:24px;height:24px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:color .15s,background .15s}
             .ec-del-btn svg{width:14px;height:14px}
             .ec-del-btn:hover{color:#ff6b6b;background:rgba(255,107,107,.14)}
@@ -18381,30 +20010,70 @@
         if (typeSel && typeSel.value !== col.type) typeSel.value = col.type;
 
         const controlsEl = cardEl.querySelector('.ec-card-controls');
-        let fmtSel = controlsEl.querySelector('.ec-fmt-select');
-        const hasFmt = !!EXTRA_COLUMN_FORMAT_OPTIONS[col.type];
-        if (hasFmt) {
-            if (!fmtSel) {
-                fmtSel = document.createElement('select');
-                fmtSel.className = 'ec-select ec-fmt-select';
-                fmtSel.title = 'Display Format';
-                fmtSel.addEventListener('change', () => {
-                    clearUndoIfCtx(activeTab);
-                    runInternal(() => setExtraColumnFormat(activeTab, cardEl.dataset.colId, fmtSel.value, true));
-                    scheduleRefresh(activeTab);
-                    syncAll();
+        let custBtn = controlsEl.querySelector('.ec-cust-btn');
+        if (!custBtn) {
+            custBtn = document.createElement('button');
+            custBtn.type = 'button';
+            custBtn.className = 'ec-cust-btn';
+            custBtn.title = 'Customize Display Format, Label & Click Action';
+            custBtn.innerHTML = `<span class="ec-cust-sample"></span><span class="ec-cust-gear">${settingsSvg}</span>`;
+            custBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const colObj = getExtraColumnById(activeTab, cardEl.dataset.colId);
+                if (!colObj) return;
+                const tKey = `ec-mgr:${activeTab}:${colObj.id}`;
+                const existingCw = document.getElementById('sort-play-customize-window');
+                if (existingCw && existingCw._triggerKey === tKey) return;
+                const ctxTab = activeTab;
+                const colId = colObj.id;
+                const origSnap = {
+                    type: colObj.type,
+                    opts: colObj.opts ? JSON.parse(JSON.stringify(colObj.opts)) : undefined,
+                    format: colObj.format,
+                    label: colObj.label,
+                    clickAction: colObj.clickAction,
+                    clickRequiresCtrl: colObj.clickRequiresCtrl
+                };
+                showDataCustomizeWindow({
+                    mode: 'ec',
+                    type: colObj.type,
+                    opts: getExtraColumnEffectiveOptions(colObj),
+                    label: colObj.label || '',
+                    clickAction: colObj.clickAction || getDefaultExtraColClickAction(colObj.type),
+                    clickRequiresCtrl: Boolean(colObj.clickRequiresCtrl),
+                    anchorEl: custBtn,
+                    preferSide: 'right',
+                    owner: 'ec-manager',
+                    triggerKey: tKey,
+                    onPreview: (saved) => {
+                        const liveCol = getExtraColumnById(ctxTab, colId);
+                        if (!liveCol) return;
+                        runInternal(() => applyExtraColumnPreview(ctxTab, colId, liveCol.type, saved, true));
+                        const sEl = custBtn.querySelector('.ec-cust-sample');
+                        if (sEl) sEl.innerHTML = renderCustomizeSampleHtml(liveCol);
+                        scheduleRefresh(ctxTab);
+                    },
+                    onSave: (saved) => {
+                        clearUndoIfCtx(ctxTab);
+                        runInternal(() => updateExtraColumnConfig(ctxTab, colId, saved, true));
+                        scheduleRefresh(ctxTab);
+                        syncAll();
+                    },
+                    onCancel: (wasPreviewed) => {
+                        if (!wasPreviewed) return;
+                        const liveCol = getExtraColumnById(ctxTab, colId);
+                        if (!liveCol) return;
+                        runInternal(() => restoreExtraColumnSnapshot(ctxTab, colId, origSnap, true));
+                        const sEl = custBtn.querySelector('.ec-cust-sample');
+                        if (sEl) sEl.innerHTML = renderCustomizeSampleHtml(liveCol);
+                        scheduleRefresh(ctxTab);
+                    }
                 });
-                controlsEl.appendChild(fmtSel);
-            }
-            if (fmtSel.dataset.fmtType !== col.type) {
-                fmtSel.dataset.fmtType = col.type;
-                fmtSel.innerHTML = renderFormatOptionsHtml(col);
-            }
-            const effFmt = getExtraColumnEffectiveFormat(col.type, col.format || null);
-            if (fmtSel.value !== effFmt) fmtSel.value = effFmt;
-        } else if (fmtSel) {
-            fmtSel.remove();
+            });
+            controlsEl.appendChild(custBtn);
         }
+        const sampleEl = custBtn.querySelector('.ec-cust-sample');
+        if (sampleEl) sampleEl.innerHTML = renderCustomizeSampleHtml(col);
 
         cardEl.querySelectorAll('.ec-seg-btn').forEach(b => {
             b.classList.toggle('active', b.dataset.align === align);
@@ -18467,6 +20136,7 @@
         });
 
         cardEl.querySelector('.ec-type-select').addEventListener('change', (e) => {
+            closeCustomizeDataWindow('ec-manager');
             clearUndoIfCtx(activeTab);
             runInternal(() => setExtraColumnType(activeTab, cardEl.dataset.colId, e.target.value, null, true));
             scheduleRefresh(activeTab);
@@ -18492,11 +20162,12 @@
         });
 
         cardEl.querySelector('.ec-del-btn').addEventListener('click', () => {
+            closeCustomizeDataWindow('ec-manager');
             const colId = cardEl.dataset.colId;
             const colObj = getExtraColumnById(activeTab, colId);
             const countBefore = (extraColumnsConfig[activeTab]?.columns || []).length;
             const prevAddRect = countBefore === 1 ? addRowBtn.getBoundingClientRect() : null;
-            pushUndo(activeTab, `Remove "${colObj ? getExtraColumnLabel(colObj.type, colObj.format) : 'Column'}"`);
+            pushUndo(activeTab, `Remove "${colObj ? getExtraColumnLabel(colObj.type, colObj.opts || colObj.format, colObj.label) : 'Column'}"`);
             runInternal(() => removeExtraColumn(activeTab, colId, true));
             scheduleRefresh(activeTab);
 
@@ -18811,6 +20482,7 @@
             syncScrollbarOffset();
         });
         overlay.addEventListener('click', (e) => {
+            if (document.getElementById('sort-play-customize-window')) return;
             if (e.target === overlay) onClose();
         });
     }
@@ -25174,8 +26846,16 @@
                   ...(artistNeeded ? nowPlayingConfig.artist.items : [])
               ];
               const typesNeeded = new Set(allItems.map(item => item.type));
+              const getItemOpts = (it) => it?.opts && typeof it.opts === 'object'
+                  ? normalizeFormatOptions(it.type, it.opts, 'np')
+                  : migrateLegacyFormatToOptions(it.type, typeof it?.format === 'string' ? it.format : null, 'np');
 
-              if (typesNeeded.has('releaseDate')) {
+              const needReleaseDate = typesNeeded.has('releaseDate') || allItems.some(it => {
+                  if (it.type !== 'trueReleaseDate') return false;
+                  const o = getItemOpts(it);
+                  return o.markEditionDiff || o.hideIfSameAsReleaseDate;
+              });
+              if (needReleaseDate) {
                   getTrackDetailsWithReleaseDate(mockTrackObj).catch(() => {});
               }
               if (typesNeeded.has('trueReleaseDate')) {
@@ -25184,8 +26864,12 @@
               if (typesNeeded.has('playCount') && albumId) {
                   getTrackDetailsWithPlayCount(mockTrackObj).catch(() => {});
               }
-              if (typesNeeded.has('popularity')) {
+              if (typesNeeded.has('popularity') || typesNeeded.has('releaseType')) {
                   fetchInternalTrackMetadata(trackId).catch(() => {});
+              }
+              if (typesNeeded.has('artistMonthlyListeners')) {
+                  const aUris = extractTrackArtistUris(mockTrackObj).filter(u => u && u !== VARIOUS_ARTISTS_URI);
+                  if (aUris.length > 0) fetchArtistMonthlyListenersBatch(aUris).catch(() => {});
               }
               if (typesNeeded.has('scrobbles')) {
                   getTrackDetailsWithScrobbles(mockTrackObj, true, false, false, LFM_PRIORITY.LOW).catch(() => {});
@@ -25196,10 +26880,14 @@
               if (typesNeeded.has('lastScrobbled')) {
                   getTrackDetailsWithLastScrobbled(mockTrackObj, true, LFM_PRIORITY.LOW).catch(() => {});
               }
-              
-              const audioFeatureTypes = ['tempo', 'energy', 'danceability', 'valence', 'key'];
-              if ([...typesNeeded].some(t => audioFeatureTypes.includes(t))) {
+
+              const needFullAudio = [...typesNeeded].some(t => FULL_AUDIO_FEATURE_TYPES.has(t))
+                  || allItems.some(it => it.type === 'djInfo' && djInfoNeedsFullAudio(getItemOpts(it)));
+              const needTempoKeyOnly = !needFullAudio && (typesNeeded.has('key') || typesNeeded.has('tempo') || typesNeeded.has('djInfo'));
+              if (needFullAudio) {
                   getBatchTrackStats([trackId]).catch(() => {});
+              } else if (needTempoKeyOnly) {
+                  fetchTempoKeyBatch([trackId]).catch(() => {});
               }
           }
       } catch (e) {
@@ -25980,44 +27668,43 @@
       }
   }
 
-  function formatItemValue(dataObj, type, format) {
+  function formatItemValue(dataObj, type, formatOrOpts, extraCtx = {}) {
       if (!dataObj) return null;
-      
-      let val = null;
+      if (type === 'addedAt') return dataObj.addedAt ? formatSpotifyDateAdded(dataObj.addedAt) : null;
+
+      let rawVal = null;
+      let precision = null;
       switch (type) {
-          case 'releaseDate': val = dataObj.releaseDate; break;
-          case 'trueReleaseDate': val = dataObj.trueReleaseDate; break;
-          case 'playCount': val = dataObj.playCount; break;
-          case 'popularity': val = dataObj.popularity; break;
-          case 'scrobbles': val = dataObj.scrobbles; break;
-          case 'personalScrobbles': val = dataObj.personalScrobbles; break;
-          case 'lastScrobbled': val = dataObj.lastScrobbled; break;
-          case 'tempo': val = dataObj.tempo; break;
-          case 'energy': val = dataObj.energy; break;
-          case 'danceability': val = dataObj.danceability; break;
-          case 'valence': val = dataObj.valence; break;
-          case 'key': val = { key: dataObj.key_raw, mode: dataObj.mode, camelot: dataObj.camelot }; break;
-          default: val = dataObj[type];
+          case 'releaseDate':
+              rawVal = dataObj.releaseDate;
+              precision = dataObj.releaseDatePrecision || dataObj.precision || null;
+              break;
+          case 'trueReleaseDate':
+              rawVal = dataObj.trueReleaseDate;
+              precision = dataObj.trueReleaseDatePrecision || dataObj.precision || null;
+              break;
+          case 'artistMonthlyListeners':
+              rawVal = dataObj.artistMonthlyListeners !== undefined ? dataObj.artistMonthlyListeners : dataObj;
+              break;
+          case 'releaseType':
+              rawVal = dataObj.releaseType !== undefined ? dataObj.releaseType : dataObj;
+              break;
+          case 'key':
+              rawVal = { key_raw: dataObj.key_raw, mode: dataObj.mode, camelot: dataObj.camelot };
+              break;
+          case 'djInfo':
+              rawVal = dataObj;
+              break;
+          default:
+              rawVal = dataObj[type];
       }
 
-      if (val === undefined || val === null || val === "N/A" || val === -1) return null;
+      if (rawVal === undefined || rawVal === null || rawVal === "N/A") return null;
+      if (rawVal === -1 && type !== 'loudness') return null;
 
-      switch (type) {
-          case 'playCount': return formatPlayCount(val, format, true);
-          case 'releaseDate': return formatReleaseDate(val, format);
-          case 'trueReleaseDate': return formatReleaseDate(val, format);
-          case 'popularity': return formatPopularity(val, format);
-          case 'scrobbles': return formatScrobbles(val, format);
-          case 'personalScrobbles': return formatPersonalScrobbles(val, format);
-          case 'lastScrobbled': return formatLastScrobbled(val, format);
-          case 'addedAt': return formatSpotifyDateAdded(val);
-          case 'tempo': return formatTempo(val, format);
-          case 'key': return formatKey(val.key, val.mode, format, val.camelot);
-          case 'energy': return formatAudioFeature(val, format, 'Energy');
-          case 'danceability': return formatAudioFeature(val, format, 'Dance');
-          case 'valence': return formatAudioFeature(val, format, 'Valence');
-          default: return String(val);
-      }
+      const res = formatUnifiedDataDisplay(type, rawVal, formatOrOpts, { mode: 'np', precision, ...extraCtx });
+      if (!res || res.isMissing || res.isHidden || (!res.html && !res.text)) return null;
+      return extraCtx.returnFull ? res : res.text;
   }
   
   async function displayNowPlayingData(force = false) {
@@ -26128,10 +27815,19 @@
             ];
 
             const typesNeeded = new Set(allItems.map(item => item.type));
+            const getNpItemOpts = (it) => it?.opts && typeof it.opts === 'object'
+                ? normalizeFormatOptions(it.type, it.opts, 'np')
+                : migrateLegacyFormatToOptions(it.type, typeof it?.format === 'string' ? it.format : null, 'np');
             const dataContext = {};
             const promises = [];
 
-            if (typesNeeded.has('releaseDate')) {
+            const needReleaseDate = typesNeeded.has('releaseDate') || allItems.some(it => {
+                if (it.type !== 'trueReleaseDate') return false;
+                const o = getNpItemOpts(it);
+                return o.markEditionDiff || o.hideIfSameAsReleaseDate;
+            });
+
+            if (needReleaseDate) {
                 promises.push(getTrackDetailsWithReleaseDate({
                     uri: track.uri,
                     albumUri,
@@ -26156,23 +27852,70 @@
                 }).then(d => dataContext.playCount = d));
             }
 
-            if (typesNeeded.has('popularity')) {
-                const fetchPop = async () => {
-                    let val = null;
-                    const cachedMeta = await idb.get('trackMetadata', trackId, CACHE_EXPIRE_METADATA);
-                    if (cachedMeta && cachedMeta.popularity !== undefined && cachedMeta.popularity !== null) {
-                        val = cachedMeta.popularity;
-                    } else {
+            const trackMetaPromise = (typesNeeded.has('popularity') || typesNeeded.has('releaseType'))
+                ? (async () => {
+                    let cachedMeta = await idb.get('trackMetadata', trackId, CACHE_EXPIRE_METADATA);
+                    const needPopFetch = typesNeeded.has('popularity') && (cachedMeta?.popularity === undefined || cachedMeta?.popularity === null);
+                    const needRtFetch = typesNeeded.has('releaseType') && !cachedMeta?.albumType;
+                    if (needPopFetch || needRtFetch) {
                         const meta = await fetchInternalTrackMetadata(trackId);
                         if (meta) {
-                            val = meta.popularity;
                             const formattedMeta = mergeTrackCacheData(cachedMeta, meta, Boolean(meta.albumType || meta.album?.album_type));
                             await idb.set('trackMetadata', trackId, formattedMeta);
+                            cachedMeta = formattedMeta;
                         }
                     }
-                    dataContext.popularity = { popularity: val };
-                };
-                promises.push(fetchPop());
+                    if (typesNeeded.has('popularity')) {
+                        dataContext.popularity = { popularity: cachedMeta?.popularity ?? null };
+                    }
+                    if (typesNeeded.has('releaseType')) {
+                        const albType = cachedMeta?.albumType || null;
+                        const albName = cachedMeta?.albumName || track.album?.name || track.metadata?.album_title || '';
+                        dataContext.releaseType = albType ? { albumType: albType, albumName: albName, albumUri, albumId } : null;
+                    }
+                    return cachedMeta;
+                })()
+                : null;
+            if (trackMetaPromise) promises.push(trackMetaPromise);
+
+            if (typesNeeded.has('artistMonthlyListeners')) {
+                promises.push((async () => {
+                    const seenUris = new Set();
+                    const artistEntries = [];
+                    const pushArtist = (uri, name) => {
+                        if (!uri || !uri.startsWith('spotify:artist:') || uri === VARIOUS_ARTISTS_URI || seenUris.has(uri)) return;
+                        seenUris.add(uri);
+                        artistEntries.push({ uri, name: name || '' });
+                    };
+                    if (Array.isArray(track.artists)) {
+                        for (const a of track.artists) {
+                            if (a?.uri) pushArtist(a.uri, a.name || '');
+                        }
+                    }
+                    if (artistEntries.length === 0 && track.metadata) {
+                        if (track.metadata.artist_uri) pushArtist(track.metadata.artist_uri, track.metadata.artist_name || '');
+                        for (let ai = 1; ai <= 10; ai++) {
+                            const u = track.metadata[`artist_uri:${ai}`];
+                            if (!u) break;
+                            pushArtist(u, track.metadata[`artist_name:${ai}`] || '');
+                        }
+                    }
+                    if (artistEntries.length === 0) {
+                        const meta = trackMetaPromise ? await trackMetaPromise : await fetchInternalTrackMetadata(trackId);
+                        const metaArtists = meta?.artists || [];
+                        for (const a of metaArtists) {
+                            const u = a?.uri || (a?.id ? `spotify:artist:${a.id}` : null);
+                            if (u) pushArtist(u, a.name || '');
+                        }
+                    }
+                    if (artistEntries.length > 0) {
+                        const mlMap = await fetchArtistMonthlyListenersBatch(artistEntries.map(a => a.uri));
+                        const resolved = artistEntries
+                            .map(a => ({ uri: a.uri, name: a.name, ml: mlMap.get(a.uri) }))
+                            .filter(a => typeof a.ml === 'number' && Number.isFinite(a.ml));
+                        if (resolved.length > 0) dataContext.artistMonthlyListeners = { artists: resolved };
+                    }
+                })());
             }
 
             if (typesNeeded.has('scrobbles') || typesNeeded.has('personalScrobbles') || typesNeeded.has('lastScrobbled')) {
@@ -26193,16 +27936,18 @@
                 }
             }
 
-            const audioTypes = ['tempo', 'energy', 'danceability', 'valence', 'key'];
-            if ([...typesNeeded].some(t => audioTypes.includes(t))) {
-                promises.push(getBatchTrackStats([trackId]).then(stats => {
-                    const s = stats[trackId];
+            const needFullAudio = [...typesNeeded].some(t => FULL_AUDIO_FEATURE_TYPES.has(t))
+                || allItems.some(it => it.type === 'djInfo' && djInfoNeedsFullAudio(getNpItemOpts(it)));
+            const needTempoKey = !needFullAudio && (typesNeeded.has('key') || typesNeeded.has('tempo') || typesNeeded.has('djInfo'));
+            if (needFullAudio || needTempoKey) {
+                const audioPromise = needFullAudio ? getBatchTrackStats([trackId]) : fetchTempoKeyBatch([trackId]);
+                promises.push(audioPromise.then(stats => {
+                    const s = stats?.[trackId];
                     if (s) {
                         dataContext.tempo = s;
-                        dataContext.energy = s;
-                        dataContext.danceability = s;
-                        dataContext.valence = s;
                         dataContext.key = s;
+                        dataContext.djInfo = s;
+                        for (const ft of FULL_AUDIO_FEATURE_TYPES) dataContext[ft] = s;
                     }
                 }));
             }
@@ -26318,11 +28063,19 @@
                 const nativeText = textWrapper?.querySelector('[data-encore-id="text"]') || container.querySelector('[data-encore-id="text"]');
                 const nativeStyle = nativeText ? window.getComputedStyle(nativeText) : null;
 
+                const albumDateRaw = dataContext.releaseDate?.releaseDate || null;
+                const albumPrecision = dataContext.releaseDate?.releaseDatePrecision || dataContext.releaseDate?.precision || null;
+
                 items.forEach(item => {
                     const rawData = dataContext[item.type];
-                    const formatted = formatItemValue(rawData, item.type, item.format);
+                    const itemOpts = getNpItemOpts(item);
+                    const formattedRes = formatItemValue(rawData, item.type, itemOpts, {
+                        returnFull: true,
+                        albumDate: albumDateRaw,
+                        albumPrecision
+                    });
 
-                    if (formatted) {
+                    if (formattedRes && (formattedRes.html || formattedRes.text)) {
                         const itemContainer = document.createElement("span");
                         itemContainer.style.display = "flex";
                         itemContainer.style.alignItems = "center";
@@ -26345,7 +28098,8 @@
 
                         const valSpan = document.createElement("span");
                         valSpan.className = "sort-play-np-value";
-                        valSpan.textContent = formatted;
+                        if (formattedRes.html) valSpan.innerHTML = formattedRes.html;
+                        else valSpan.textContent = formattedRes.text;
                         valSpan.style.marginLeft = "5px";
 
                         if (nativeStyle) {
@@ -26356,8 +28110,9 @@
                             itemContainer.style.textTransform = nativeStyle.textTransform;
                         }
 
-                        if (item.type === 'releaseDate') {
-                            itemContainer.title = "Right-click to view album";
+                        let rightClickHint = '';
+                        if (item.type === 'releaseDate' || item.type === 'releaseType') {
+                            rightClickHint = "Right-click to view album";
                             itemContainer.addEventListener('contextmenu', (e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
@@ -26370,7 +28125,7 @@
                                 }
                             });
                         } else if (item.type === 'trueReleaseDate') {
-                            itemContainer.title = "Right-click to view album";
+                            rightClickHint = "Right-click to view album";
                             itemContainer.addEventListener('contextmenu', async (e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
@@ -26398,8 +28153,21 @@
                                     showNotification("Album not found.", true);
                                 }
                             });
+                        } else if (item.type === 'artistMonthlyListeners') {
+                            rightClickHint = "Right-click to view artist";
+                            itemContainer.addEventListener('contextmenu', (e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                const targetUri = formattedRes.chosenArtist?.uri || track.artists?.[0]?.uri || track.metadata?.artist_uri;
+                                const artId = targetUri ? targetUri.split(':').pop() : null;
+                                if (artId) {
+                                    Spicetify.Platform.History.push(`/artist/${artId}`);
+                                } else {
+                                    showNotification("Artist not found.", true);
+                                }
+                            });
                         } else if (['scrobbles', 'personalScrobbles', 'lastScrobbled'].includes(item.type)) {
-                            itemContainer.title = "Right-click for Last.fm details";
+                            rightClickHint = "Right-click for Last.fm details";
                             itemContainer.addEventListener('contextmenu', (e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
@@ -26412,6 +28180,9 @@
                                 });
                             });
                         }
+
+                        const tipParts = [formattedRes.tooltip, rightClickHint, 'Click to configure'].filter(Boolean);
+                        if (tipParts.length > 0) itemContainer.title = tipParts.join('\n');
 
                         itemContainer.appendChild(valSpan);
                         wrapper.appendChild(itemContainer);
@@ -47533,6 +49304,16 @@ shadowRoot.innerHTML = `
     .sp-extra-col-val{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:400;color:inherit;text-align:center}
     .sp-extra-col-val.sp-col-clickable{cursor:pointer}
     .sp-extra-col-val.sp-col-clickable:hover{text-decoration:underline;color:var(--spice-text,#fff)}
+    .sp-extra-col-val.sp-col-clickable:has(.sp-vis-wrap,.sp-listened-icon):hover{text-decoration:none}
+    .sp-vis-wrap{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
+    .sp-vis-num{font-variant-numeric:tabular-nums}
+    .sp-pop-bars{display:inline-flex;align-items:flex-end;gap:2px;height:10px}
+    .sp-pop-bar{display:block;width:2px;height:10px;border-radius:1px;background:currentColor;opacity:.22}
+    .sp-pop-bar.is-filled{opacity:.9}
+    .sp-audio-bar{position:relative;display:inline-block;width:44px;height:5px;border-radius:3px;overflow:hidden;vertical-align:middle}
+    .sp-audio-bar-track{position:absolute;inset:0;background:currentColor;opacity:.22;border-radius:3px}
+    .sp-audio-bar-fill{position:relative;display:block;height:100%;background:currentColor;opacity:.88;border-radius:3px}
+    .sp-listened-icon{display:inline-block;vertical-align:middle}
     div[data-sp-grid] [data-sp-before-extra="true"]{position:relative}
     div[data-sp-grid] [data-sp-before-extra="true"]>.main-trackList-column{overflow:hidden;min-width:0}
     div[data-sp-grid] [data-sp-before-extra="true"]>.main-trackList-rowSeperator{flex-shrink:0;z-index:3;user-select:none;touch-action:none}
@@ -49191,13 +50972,15 @@ shadowRoot.innerHTML = `
             const u = res.data.albumUnion;
             
             let releaseDate = null;
+            let releaseDatePrecision = null;
             if (u.date) {
+              const rawPrec = u.date.precision ? String(u.date.precision).toLowerCase() : null;
               if (u.date.isoString) {
-                const ts = new Date(u.date.isoString).getTime();
-                if (Number.isFinite(ts)) releaseDate = ts;
+                releaseDatePrecision = rawPrec || inferDatePrecision(u.date.isoString);
+                releaseDate = normalizeReleaseDateWithPrecision(u.date.isoString, releaseDatePrecision);
               } else if (u.date.year) {
-                const ts = new Date(u.date.year.toString()).getTime();
-                if (Number.isFinite(ts)) releaseDate = ts;
+                releaseDatePrecision = 'year';
+                releaseDate = String(u.date.year);
               }
             }
             albumReleaseDateCache[albumId] = releaseDate;
@@ -49215,7 +50998,7 @@ shadowRoot.innerHTML = `
               const tId = track.uri.split(":")[2];
               
               if (releaseDate !== null) {
-                entriesToSave.push({ key: tId, val: { date: releaseDate, trackNumber: tNum, discNumber: dNum } });
+                entriesToSave.push({ key: tId, val: { date: releaseDate, ...(releaseDatePrecision ? { precision: releaseDatePrecision } : {}), trackNumber: tNum, discNumber: dNum } });
                 setExtraColMem('releaseDates', tId, releaseDate);
               }
 
@@ -49663,8 +51446,9 @@ shadowRoot.innerHTML = `
         if (cached && typeof cached === 'object' && cached.trackNumber !== undefined) {
             const finalTrackNum = (track.trackNumber > 0) ? track.trackNumber : cached.trackNumber;
             const finalDiscNum = track.discNumber || cached.discNumber || 1;
-            if (trackId && cached.date !== undefined && cached.date !== null) setExtraColMem('releaseDates', trackId, cached.date);
-            results[index] = { ...track, releaseDate: cached.date, trackNumber: finalTrackNum, discNumber: finalDiscNum };
+            const normDate = normalizeReleaseDateWithPrecision(cached.date, cached.precision);
+            if (trackId && normDate !== undefined && normDate !== null) setExtraColMem('releaseDates', trackId, normDate);
+            results[index] = { ...track, releaseDate: normDate, trackNumber: finalTrackNum, discNumber: finalDiscNum };
         } else {
             missingUris.push({ track, index, trackId });
         }
@@ -49692,10 +51476,12 @@ shadowRoot.innerHTML = `
                     if (meta && meta.releaseDate) {
                         const finalTrackNum = (track.trackNumber > 0) ? track.trackNumber : (meta.trackNumber || 0);
                         const finalDiscNum = track.discNumber || meta.discNumber || 1;
-                        results[index] = { ...track, releaseDate: meta.releaseDate, trackNumber: finalTrackNum, discNumber: finalDiscNum };
+                        const normDate = normalizeReleaseDateWithPrecision(meta.releaseDate, meta.datePrecision);
+                        const prec = meta.datePrecision || inferDatePrecision(normDate);
+                        results[index] = { ...track, releaseDate: normDate, trackNumber: finalTrackNum, discNumber: finalDiscNum };
                         if (trackId) {
-                            entriesToSave.push({ key: trackId, val: { date: meta.releaseDate, trackNumber: finalTrackNum, discNumber: finalDiscNum } });
-                            setExtraColMem('releaseDates', trackId, meta.releaseDate);
+                            entriesToSave.push({ key: trackId, val: { date: normDate, ...(prec ? { precision: prec } : {}), trackNumber: finalTrackNum, discNumber: finalDiscNum } });
+                            setExtraColMem('releaseDates', trackId, normDate);
                         }
                     } else {
                         results[index] = await fetchFunction(track);
@@ -49916,7 +51702,8 @@ shadowRoot.innerHTML = `
     if (cached && typeof cached === 'object' && cached.trackNumber !== undefined) {
         const finalTrackNum = (track.trackNumber > 0) ? track.trackNumber : cached.trackNumber;
         const finalDiscNum = track.discNumber || cached.discNumber || 1;
-        return { ...track, releaseDate: cached.date, trackNumber: finalTrackNum, discNumber: finalDiscNum };
+        const normDate = normalizeReleaseDateWithPrecision(cached.date, cached.precision);
+        return { ...track, releaseDate: normDate, releaseDatePrecision: cached.precision || inferDatePrecision(normDate), trackNumber: finalTrackNum, discNumber: finalDiscNum };
     }
 
     try {
@@ -49925,8 +51712,9 @@ shadowRoot.innerHTML = `
         if (meta && meta.releaseDate) {
             const finalTrackNum = (track.trackNumber > 0) ? track.trackNumber : (meta.trackNumber || 0);
             const finalDiscNum = track.discNumber || meta.discNumber || 1;
-            await setCachedReleaseDate(trackId, meta.releaseDate, finalTrackNum, finalDiscNum);
-            return { ...track, releaseDate: meta.releaseDate, trackNumber: finalTrackNum, discNumber: finalDiscNum };
+            const normDate = normalizeReleaseDateWithPrecision(meta.releaseDate, meta.datePrecision);
+            await setCachedReleaseDate(trackId, normDate, finalTrackNum, finalDiscNum, meta.datePrecision);
+            return { ...track, releaseDate: normDate, releaseDatePrecision: meta.datePrecision || inferDatePrecision(normDate), trackNumber: finalTrackNum, discNumber: finalDiscNum };
         }
     } catch (e) {
         console.warn("[Sort-Play] Fast single release date fetch failed, falling back", e);
@@ -51737,6 +53525,7 @@ shadowRoot.innerHTML = `
       window.mainMenuAbortController = null;
     }
 
+    closeCustomizeDataWindow('column-selector');
     const columnSelector = document.getElementById('sort-play-column-selector');
     if (columnSelector) {
         columnSelector.remove();
@@ -68069,9 +69858,12 @@ shadowRoot.innerHTML = `
               const mergedMeta = mergeTrackCacheData(existingMetaMap?.get(tid), extracted, Boolean(extracted.albumType));
               metaEntries.push({ key: tid, val: mergedMeta });
               if (extracted.popularity !== undefined && extracted.popularity !== null) setExtraColMem('popularity', tid, extracted.popularity);
+              if (mergedMeta.album?.album_type) setExtraColMem('releaseTypes', tid, { albumType: mergedMeta.album.album_type, albumName: mergedMeta.album.name || '' });
               if (extracted.releaseDate) {
-                  setExtraColMem('releaseDates', tid, extracted.releaseDate);
-                  rdEntries.push({ key: tid, val: { date: extracted.releaseDate, trackNumber: extracted.trackNumber || 0, discNumber: extracted.discNumber || 1 } });
+                  const normRd = normalizeReleaseDateWithPrecision(extracted.releaseDate, extracted.datePrecision);
+                  const rdPrec = extracted.datePrecision || inferDatePrecision(normRd);
+                  setExtraColMem('releaseDates', tid, normRd);
+                  rdEntries.push({ key: tid, val: { date: normRd, ...(rdPrec ? { precision: rdPrec } : {}), trackNumber: extracted.trackNumber || 0, discNumber: extracted.discNumber || 1 } });
               }
           }
       }
@@ -69323,7 +71115,11 @@ shadowRoot.innerHTML = `
               if (isMatch) {
                   targetCols.forEach(col => {
                       const cell = row.querySelector(`[data-sp-col-val="${col.id}"]`);
-                      if (cell) updateDisplay(cell, scrobbleCount, 'scrobbles', col.format);
+                      if (cell) {
+                          const prevTipLines = (cell.title || '').split('\n');
+                          const hintLine = prevTipLines.find(l => /Click|Ctrl\+Click|⌘\+Click/i.test(l)) || '';
+                          updateDisplay(cell, scrobbleCount, 'scrobbles', col.opts, { clickHint: hintLine });
+                      }
                   });
               }
           });
@@ -70621,7 +72417,7 @@ shadowRoot.innerHTML = `
 
   function getViewSortKeyNumericValue(stats, keyMode = null) {
       if (!stats || typeof stats !== 'object') return null;
-      const mode = keyMode || keyDisplayMode;
+      const mode = (keyMode && typeof keyMode === 'object') ? (keyMode.notation || keyMode.keyNotation || 'standard') : (keyMode || keyDisplayMode);
       if (mode === 'openkey') {
           const ok = formatKey(stats.key_raw, stats.mode, 'openkey', stats.camelot);
           if (!ok || ok === '―') return null;
@@ -70714,7 +72510,7 @@ shadowRoot.innerHTML = `
       return items;
   }
 
-  async function enrichItemsForColumnSort(rawItems, colType, isCancelled = () => false, seedMap = null) {
+  async function enrichItemsForColumnSort(rawItems, colType, isCancelled = () => false, seedMap = null, colOpts = null) {
       const valuesMap = seedMap ? new Map(seedMap) : new Map();
       const seenUris = new Set();
       const uniqueItems = [];
@@ -70898,7 +72694,65 @@ shadowRoot.innerHTML = `
                   if (ts > 0 && !valuesMap.has(entry.track.uri)) valuesMap.set(entry.track.uri, ts);
               }
           }
-      } else if (colType === 'tempo' || colType === 'key') {
+      } else if (colType === 'artistMonthlyListeners') {
+          const allArtistUris = [];
+          const seenArtistUris = new Set();
+          const itemArtistsMap = new Map();
+          for (const item of eligibleItems) {
+              const aUris = extractTrackArtistUris(item).filter(u => u && u !== VARIOUS_ARTISTS_URI);
+              itemArtistsMap.set(item.uri, aUris);
+              for (const u of aUris) {
+                  if (!seenArtistUris.has(u)) {
+                      seenArtistUris.add(u);
+                      allArtistUris.push(u);
+                  }
+              }
+          }
+          const mlMap = allArtistUris.length > 0 ? await fetchArtistMonthlyListenersBatch(allArtistUris) : new Map();
+          if (isCancelled()) return null;
+          for (const item of eligibleItems) {
+              const aUris = itemArtistsMap.get(item.uri) || [];
+              let primary = null;
+              let highest = null;
+              for (let i = 0; i < aUris.length; i++) {
+                  const ml = mlMap.get(aUris[i]);
+                  if (typeof ml === 'number' && Number.isFinite(ml)) {
+                      if (i === 0) primary = ml;
+                      else if (primary === null) primary = ml;
+                      if (highest === null || ml > highest) highest = ml;
+                  }
+              }
+              if (primary !== null || highest !== null) valuesMap.set(item.uri, { primary, highest });
+          }
+      } else if (colType === 'releaseType') {
+          const ids = eligibleItems.map(i => i.uri.split(':')[2]).filter(Boolean);
+          const cachedMap = await idb.getMany('trackMetadata', ids, CACHE_EXPIRE_METADATA);
+          if (isCancelled()) return null;
+          const missingUris = [];
+          for (const item of eligibleItems) {
+              const tid = item.uri.split(':')[2];
+              const meta = tid ? cachedMap.get(tid) : null;
+              if (meta?.albumType) {
+                  const rtObj = { albumType: meta.albumType, albumName: meta.albumName || meta.album?.name || item.album?.name || '' };
+                  if (tid) setExtraColMem('releaseTypes', tid, rtObj);
+                  valuesMap.set(item.uri, rtObj);
+              } else {
+                  missingUris.push(item.uri);
+              }
+          }
+          if (missingUris.length > 0 && !isCancelled()) {
+              const fetchedMap = await fetchCoreMetadataBatch(missingUris);
+              if (isCancelled()) return null;
+              for (const item of eligibleItems) {
+                  if (valuesMap.has(item.uri)) continue;
+                  const meta = fetchedMap.get(item.uri);
+                  if (meta?.albumType) {
+                      const rtObj = { albumType: meta.albumType, albumName: meta.albumName || item.album?.name || '' };
+                      valuesMap.set(item.uri, rtObj);
+                  }
+              }
+          }
+      } else if (colType === 'tempo' || colType === 'key' || (colType === 'djInfo' && !djInfoNeedsFullAudio(colOpts))) {
           const ids = eligibleItems.map(i => i.uri.split(':')[2]).filter(Boolean);
           const statsObj = await fetchTempoKeyBatch(ids, isCancelled);
           if (isCancelled()) return null;
@@ -70919,10 +72773,13 @@ shadowRoot.innerHTML = `
       return isCancelled() ? null : valuesMap;
   }
 
-  function sortPlaylistItemsByColumn(items, colType, valuesMap, dir, keyMode = null) {
+  function sortPlaylistItemsByColumn(items, colType, valuesMap, dir, keyModeOrOpts = null) {
       const isAsc = dir === 'ASC';
+      const colOpts = (keyModeOrOpts && typeof keyModeOrOpts === 'object') ? keyModeOrOpts : null;
+      const keyMode = colOpts ? (colOpts.notation || colOpts.keyNotation || null) : keyModeOrOpts;
       const isDateCol = colType === 'releaseDate' || colType === 'trueReleaseDate';
-      const isAudioNumCol = colType === 'tempo' || colType === 'energy' || colType === 'danceability' || colType === 'valence';
+      const isAudioNumCol = colType === 'tempo' || FULL_AUDIO_FEATURE_TYPES.has(colType);
+      const rtRanks = { album: 4, ep: 3, single: 2, compilation: 1 };
 
       return [...items].sort((a, b) => {
           const valA = valuesMap.get(a?.uri);
@@ -70941,6 +72798,28 @@ shadowRoot.innerHTML = `
               return (valA.trackNumber || 0) - (valB.trackNumber || 0);
           }
 
+          if (colType === 'artistMonthlyListeners') {
+              const mode = colOpts?.artistMode === 'highest' ? 'highest' : 'primary';
+              const nA = (valA && typeof valA === 'object') ? valA[mode] : valA;
+              const nB = (valB && typeof valB === 'object') ? valB[mode] : valB;
+              const hasA = typeof nA === 'number' && Number.isFinite(nA);
+              const hasB = typeof nB === 'number' && Number.isFinite(nB);
+              if (!hasA && !hasB) return 0;
+              if (!hasA) return 1;
+              if (!hasB) return -1;
+              return isAsc ? nA - nB : nB - nA;
+          }
+
+          if (colType === 'releaseType') {
+              const detectEp = Boolean(colOpts?.detectEpFromTitle);
+              const rA = rtRanks[resolveReleaseType(valA, detectEp)?.resolved] ?? null;
+              const rB = rtRanks[resolveReleaseType(valB, detectEp)?.resolved] ?? null;
+              if (rA == null && rB == null) return 0;
+              if (rA == null) return 1;
+              if (rB == null) return -1;
+              return isAsc ? rA - rB : rB - rA;
+          }
+
           if (colType === 'key') {
               const kA = getViewSortKeyNumericValue(valA, keyMode);
               const kB = getViewSortKeyNumericValue(valB, keyMode);
@@ -70951,31 +72830,26 @@ shadowRoot.innerHTML = `
           }
 
           if (colType === 'djInfo') {
-              const kA = getViewSortKeyNumericValue(valA, keyMode);
-              const kB = getViewSortKeyNumericValue(valB, keyMode);
-              const tA = (typeof valA?.tempo === 'number' && Number.isFinite(valA.tempo) && valA.tempo > 0) ? valA.tempo : null;
-              const tB = (typeof valB?.tempo === 'number' && Number.isFinite(valB.tempo) && valB.tempo > 0) ? valB.tempo : null;
-              const eA = (typeof valA?.energy === 'number' && Number.isFinite(valA.energy)) ? valA.energy : null;
-              const eB = (typeof valB?.energy === 'number' && Number.isFinite(valB.energy)) ? valB.energy : null;
-              const hasA = kA != null || tA != null || eA != null;
-              const hasB = kB != null || tB != null || eB != null;
+              const fields = Array.isArray(colOpts?.fields) && colOpts.fields.length ? colOpts.fields : ['key', 'tempo', 'energy'];
+              const getFieldVal = (v, f) => {
+                  if (!v || typeof v !== 'object') return null;
+                  if (f === 'key') return getViewSortKeyNumericValue(v, keyMode);
+                  if (f === 'tempo') return (typeof v.tempo === 'number' && Number.isFinite(v.tempo) && v.tempo > 0) ? v.tempo : null;
+                  return (typeof v[f] === 'number' && Number.isFinite(v[f])) ? v[f] : null;
+              };
+              const valsA = fields.map(f => getFieldVal(valA, f));
+              const valsB = fields.map(f => getFieldVal(valB, f));
+              const hasA = valsA.some(x => x != null);
+              const hasB = valsB.some(x => x != null);
               if (!hasA && !hasB) return 0;
               if (!hasA) return 1;
               if (!hasB) return -1;
-              if (kA !== kB) {
-                  if (kA == null) return 1;
-                  if (kB == null) return -1;
-                  return isAsc ? kA - kB : kB - kA;
-              }
-              if (tA !== tB) {
-                  if (tA == null) return 1;
-                  if (tB == null) return -1;
-                  return isAsc ? tA - tB : tB - tA;
-              }
-              if (eA !== eB) {
-                  if (eA == null) return 1;
-                  if (eB == null) return -1;
-                  return isAsc ? eA - eB : eB - eA;
+              for (let i = 0; i < fields.length; i++) {
+                  if (valsA[i] !== valsB[i]) {
+                      if (valsA[i] == null) return 1;
+                      if (valsB[i] == null) return -1;
+                      return isAsc ? valsA[i] - valsB[i] : valsB[i] - valsA[i];
+                  }
               }
               return 0;
           }
@@ -71002,7 +72876,7 @@ shadowRoot.innerHTML = `
               items = state.filteredCache.get(filterKey);
           } else {
               const filteredRaw = await fetchAllRawPlaylistItems(uri, options);
-              items = filteredRaw ? sortPlaylistItemsByColumn(filteredRaw, state.colType, state.valuesMap, state.dir, state.keyMode) : [];
+              items = filteredRaw ? sortPlaylistItemsByColumn(filteredRaw, state.colType, state.valuesMap, state.dir, state.colOpts || state.keyMode) : [];
               if (playlistViewSortState.get(uri) === state) state.filteredCache.set(filterKey, items);
           }
       }
@@ -71128,7 +73002,8 @@ shadowRoot.innerHTML = `
       playCounts: new Map(),
       core: new Map(),
       tempoKey: new Map(),
-      aiStats: new Map()
+      aiStats: new Map(),
+      artistMonthlyListeners: new Map()
   };
 
   function registerExtraColInFlight(bucket, ids, promise) {
@@ -71174,13 +73049,16 @@ shadowRoot.innerHTML = `
       }
   }
 
-  async function runPlaylistExtraColWarmup(uri, colTypes, hasLfmUser, isStale) {
+  async function runPlaylistExtraColWarmup(uri, activeCols, hasLfmUser, isStale) {
+      const colTypes = new Set(activeCols.map(c => c.type));
       const needPC = colTypes.has('playCount');
       const needPop = colTypes.has('popularity');
-      const needRD = colTypes.has('releaseDate');
+      const needRT = colTypes.has('releaseType');
+      const needArtistML = colTypes.has('artistMonthlyListeners');
+      const needRD = colTypes.has('releaseDate') || activeCols.some(c => c.type === 'trueReleaseDate' && c.opts?.markEditionDiff);
       const needTRD = colTypes.has('trueReleaseDate');
-      const needTK = colTypes.has('tempo') || colTypes.has('key');
-      const needFullAudio = colTypes.has('energy') || colTypes.has('danceability') || colTypes.has('valence') || colTypes.has('djInfo');
+      const needFullAudio = activeCols.some(c => FULL_AUDIO_FEATURE_TYPES.has(c.type) || (c.type === 'djInfo' && djInfoNeedsFullAudio(c.opts)));
+      const needTK = activeCols.some(c => c.type === 'tempo' || c.type === 'key' || (c.type === 'djInfo' && !djInfoNeedsFullAudio(c.opts)));
       const needScrobbles = colTypes.has('scrobbles');
       const needPersonal = hasLfmUser && colTypes.has('personalScrobbles');
       const needLastScrobbled = hasLfmUser && colTypes.has('lastScrobbled');
@@ -71188,13 +73066,15 @@ shadowRoot.innerHTML = `
 
       let rawItems = getCachedRawPlaylistItems(uri);
       if (!rawItems) {
-          const res = await getRawPlaylistContentsMinimal(uri, needAnyLfm ? 'tracks' : 'uid');
+          const res = await getRawPlaylistContentsMinimal(uri, (needAnyLfm || needArtistML || needRT) ? 'tracks' : 'uid');
           rawItems = Array.isArray(res?.items) ? res.items : [];
       }
       if (isStale() || !rawItems.length) return null;
 
       const trackIds = [];
       const seenIds = new Set();
+      const artistUris = [];
+      const seenArtistUris = new Set();
       const lfmEntries = [];
       const seenLfmKeys = new Set();
 
@@ -71206,6 +73086,14 @@ shadowRoot.innerHTML = `
               if (id && !seenIds.has(id)) {
                   seenIds.add(id);
                   trackIds.push(id);
+              }
+              if (needArtistML) {
+                  for (const aUri of extractTrackArtistUris(item)) {
+                      if (aUri && aUri !== VARIOUS_ARTISTS_URI && !seenArtistUris.has(aUri)) {
+                          seenArtistUris.add(aUri);
+                          artistUris.push(aUri);
+                      }
+                  }
               }
           }
           if (needAnyLfm && (u.startsWith('spotify:track:') || URI.isLocal(u))) {
@@ -71221,7 +73109,15 @@ shadowRoot.innerHTML = `
 
       const missMemPC = needPC ? trackIds.filter(id => { const v = getExtraColMem('playCounts', id, CACHE_EXPIRE_PLAYCOUNTS); return v === undefined || v === null; }) : [];
       const missMemRD = needRD ? trackIds.filter(id => getExtraColMem('releaseDates', id, CACHE_EXPIRE_RELEASE_DATE) === undefined) : [];
-      const missMemPop = needPop ? trackIds.filter(id => getExtraColMem('popularity', id, CACHE_EXPIRE_METADATA) === undefined) : [];
+      const missMemMetaSet = new Set();
+      if (needPop) {
+          for (const id of trackIds) if (getExtraColMem('popularity', id, CACHE_EXPIRE_METADATA) === undefined) missMemMetaSet.add(id);
+      }
+      if (needRT) {
+          for (const id of trackIds) if (getExtraColMem('releaseTypes', id, CACHE_EXPIRE_METADATA) === undefined) missMemMetaSet.add(id);
+      }
+      const missMemMeta = Array.from(missMemMetaSet);
+      const missMemArtistML = needArtistML ? artistUris.map(u => u.split(':')[2]).filter(aid => aid && getExtraColMem('artistMonthlyListeners', aid, CACHE_EXPIRE_ARTIST_LISTENERS) === undefined) : [];
       const missMemTRD = needTRD ? trackIds.filter(id => getExtraColMem('trueReleaseDates', id, CACHE_EXPIRE_RELEASE_DATE) === undefined) : [];
       const missMemFullAudio = needFullAudio ? trackIds.filter(id => getExtraColMem('aiStats', id, CACHE_EXPIRE_AI_DATA) === undefined) : [];
       const missMemTK = needTK ? trackIds.filter(id => {
@@ -71248,18 +73144,30 @@ shadowRoot.innerHTML = `
           idbTasks.push(idb.getMany('releaseDates', missMemRD, CACHE_EXPIRE_RELEASE_DATE).then(map => {
               if (isStale()) return;
               for (const [id, rd] of map.entries()) {
-                  const d = (rd && typeof rd === 'object' && rd.date !== undefined) ? rd.date : rd;
+                  const d = (rd && typeof rd === 'object' && rd.date !== undefined)
+                      ? normalizeReleaseDateWithPrecision(rd.date, rd.precision)
+                      : rd;
                   if (d !== undefined && d !== null) { setExtraColMem('releaseDates', id, d); warmedCount++; }
               }
           }));
       }
       let existingMetaMap = null;
-      if (missMemPop.length) {
-          idbTasks.push(idb.getMany('trackMetadata', missMemPop, CACHE_EXPIRE_METADATA).then(map => {
+      if (missMemMeta.length) {
+          idbTasks.push(idb.getMany('trackMetadata', missMemMeta, CACHE_EXPIRE_METADATA).then(map => {
               if (isStale()) return;
               existingMetaMap = map;
               for (const [id, meta] of map.entries()) {
-                  if (meta && meta.popularity !== undefined && meta.popularity !== null) { setExtraColMem('popularity', id, meta.popularity); warmedCount++; }
+                  if (!meta) continue;
+                  if (meta.popularity !== undefined && meta.popularity !== null) { setExtraColMem('popularity', id, meta.popularity); warmedCount++; }
+                  if (meta.albumType) { setExtraColMem('releaseTypes', id, { albumType: meta.albumType, albumName: meta.albumName || meta.album?.name || '' }); warmedCount++; }
+              }
+          }));
+      }
+      if (missMemArtistML.length) {
+          idbTasks.push(idb.getMany('artistMonthlyListeners', missMemArtistML, CACHE_EXPIRE_ARTIST_LISTENERS).then(map => {
+              if (isStale()) return;
+              for (const [aid, val] of map.entries()) {
+                  if (typeof val === 'number' && Number.isFinite(val)) { setExtraColMem('artistMonthlyListeners', aid, val); warmedCount++; }
               }
           }));
       }
@@ -71331,19 +73239,22 @@ shadowRoot.innerHTML = `
       if (isStale()) return null;
       if (warmedCount > 0) repaintUnprocessedPlaylistRows();
 
-      return { totalTracks: rawItems.length, trackIds, lfmEntries, existingMetaMap };
+      return { totalTracks: rawItems.length, trackIds, artistUris, lfmEntries, existingMetaMap };
   }
 
-  async function runPlaylistExtraColPrefetch(uri, colSig, colTypes, hasLfmUser, warmupData, isStale) {
+  async function runPlaylistExtraColPrefetch(uri, colSig, activeCols, hasLfmUser, warmupData, isStale) {
       const FAST_MAX = 10000;
       const SLOW_MAX = 200;
-      const { totalTracks, trackIds, lfmEntries, existingMetaMap } = warmupData;
+      const { totalTracks, trackIds, artistUris = [], lfmEntries, existingMetaMap } = warmupData;
+      const colTypes = new Set(activeCols.map(c => c.type));
 
       const needPC = colTypes.has('playCount');
       const needPop = colTypes.has('popularity');
-      const needRD = colTypes.has('releaseDate');
-      const needTK = colTypes.has('tempo') || colTypes.has('key');
-      const needFullAudio = colTypes.has('energy') || colTypes.has('danceability') || colTypes.has('valence') || colTypes.has('djInfo');
+      const needRT = colTypes.has('releaseType');
+      const needArtistML = colTypes.has('artistMonthlyListeners');
+      const needRD = colTypes.has('releaseDate') || activeCols.some(c => c.type === 'trueReleaseDate' && c.opts?.markEditionDiff);
+      const needFullAudio = activeCols.some(c => FULL_AUDIO_FEATURE_TYPES.has(c.type) || (c.type === 'djInfo' && djInfoNeedsFullAudio(c.opts)));
+      const needTK = activeCols.some(c => c.type === 'tempo' || c.type === 'key' || (c.type === 'djInfo' && !djInfoNeedsFullAudio(c.opts)));
       const needScrobbles = colTypes.has('scrobbles');
       const needPersonal = hasLfmUser && colTypes.has('personalScrobbles');
       const needLastScrobbled = hasLfmUser && colTypes.has('lastScrobbled');
@@ -71366,7 +73277,13 @@ shadowRoot.innerHTML = `
       if (fastAllowed && needPop) {
           for (const id of trackIds) if (getExtraColMem('popularity', id, CACHE_EXPIRE_METADATA) === undefined) missCoreSet.add(id);
       }
+      if (fastAllowed && needRT) {
+          for (const id of trackIds) if (getExtraColMem('releaseTypes', id, CACHE_EXPIRE_METADATA) === undefined) missCoreSet.add(id);
+      }
       const missCore = Array.from(missCoreSet);
+      const missArtistML = (fastAllowed && needArtistML)
+          ? artistUris.filter(aUri => { const aid = aUri.split(':')[2]; return aid && getExtraColMem('artistMonthlyListeners', aid, CACHE_EXPIRE_ARTIST_LISTENERS) === undefined; })
+          : [];
       const missTK = (fastAllowed && needTK) ? trackIds.filter(id => {
           const full = getExtraColMem('aiStats', id, CACHE_EXPIRE_AI_DATA);
           if (full && !full._missing) return false;
@@ -71384,7 +73301,7 @@ shadowRoot.innerHTML = `
       }
       const missLfmLast = (lfmSlowAllowed && needLastScrobbled) ? lfmEntries.filter(e => !e.isLocal && getExtraColMem('lastScrobbled', e.key, CACHE_EXPIRE_PERSONAL_SCROBBLES) === undefined) : [];
 
-      const hasNetworkWork = missPC.length || missCore.length || missTK.length || missFullAudio.length || missLfmTrackInfo.length || missLfmLast.length;
+      const hasNetworkWork = missPC.length || missCore.length || missArtistML.length || missTK.length || missFullAudio.length || missLfmTrackInfo.length || missLfmLast.length;
       if (!hasNetworkWork) {
           if (playlistExtraColPrefetchState.completed.size >= 100) playlistExtraColPrefetchState.completed.clear();
           playlistExtraColPrefetchState.completed.set(uri, { colSig, ts: Date.now() });
@@ -71421,7 +73338,8 @@ shadowRoot.innerHTML = `
                       const pcIds = chunk.pc.filter(id => !extraColInFlight.playCounts.has(id) && getExtraColMem('playCounts', id, CACHE_EXPIRE_PLAYCOUNTS) === undefined);
                       const coreIds = chunk.core.filter(id => !extraColInFlight.core.has(id) && (
                           (needRD && getExtraColMem('releaseDates', id, CACHE_EXPIRE_RELEASE_DATE) === undefined) ||
-                          (needPop && getExtraColMem('popularity', id, CACHE_EXPIRE_METADATA) === undefined)
+                          (needPop && getExtraColMem('popularity', id, CACHE_EXPIRE_METADATA) === undefined) ||
+                          (needRT && getExtraColMem('releaseTypes', id, CACHE_EXPIRE_METADATA) === undefined)
                       ));
                       const tkIds = chunk.tk.filter(id => !extraColInFlight.tempoKey.has(id) && getExtraColMem('tempoKey', id, CACHE_EXPIRE_AI_DATA) === undefined);
                       if (!pcIds.length && !coreIds.length && !tkIds.length) continue;
@@ -71437,6 +73355,25 @@ shadowRoot.innerHTML = `
                   }
               };
               await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, () => worker()));
+          })());
+      }
+
+      if (missArtistML.length) {
+          tasks.push((async () => {
+              const CHUNK = 200;
+              for (let i = 0; i < missArtistML.length && !isStale(); i += CHUNK) {
+                  const batch = missArtistML.slice(i, i + CHUNK).filter(u => {
+                      const aid = u.split(':')[2];
+                      return aid && !extraColInFlight.artistMonthlyListeners.has(aid) && getExtraColMem('artistMonthlyListeners', aid, CACHE_EXPIRE_ARTIST_LISTENERS) === undefined;
+                  });
+                  if (!batch.length) continue;
+                  const batchIds = batch.map(u => u.split(':')[2]);
+                  const p = fetchArtistMonthlyListenersBatch(batch);
+                  registerExtraColInFlight('artistMonthlyListeners', batchIds, p);
+                  await p;
+                  if (isStale()) break;
+                  repaintUnprocessedPlaylistRows();
+              }
           })());
       }
 
@@ -71537,7 +73474,9 @@ shadowRoot.innerHTML = `
       }
       const lfmUser = loadLastFmUsername() || '';
       const colTypes = new Set(activeCols.map(c => c.type));
-      const colSig = [...colTypes].sort().join(',') + (lfmUser ? `|u:${lfmUser}` : '');
+      const needFullAudioFlag = activeCols.some(c => FULL_AUDIO_FEATURE_TYPES.has(c.type) || (c.type === 'djInfo' && djInfoNeedsFullAudio(c.opts))) ? '1' : '0';
+      const needDiffRdFlag = activeCols.some(c => c.type === 'trueReleaseDate' && c.opts?.markEditionDiff) ? '1' : '0';
+      const colSig = [...colTypes].sort().join(',') + `|fa:${needFullAudioFlag}|rd:${needDiffRdFlag}` + (lfmUser ? `|u:${lfmUser}` : '');
       if (playlistExtraColPrefetchState.activeUri === uri && playlistExtraColPrefetchState.activeColSig === colSig) return;
 
       cancelPlaylistExtraColPrefetch();
@@ -71552,7 +73491,7 @@ shadowRoot.innerHTML = `
       playlistExtraColPrefetchState.warmupTimer = setTimeout(() => {
           playlistExtraColPrefetchState.warmupTimer = null;
           if (isStale()) return;
-          phase1Promise = runPlaylistExtraColWarmup(uri, colTypes, !!lfmUser, isStale)
+          phase1Promise = runPlaylistExtraColWarmup(uri, activeCols, !!lfmUser, isStale)
               .then(data => { phase1Data = data; return data; })
               .catch(() => null);
       }, 250);
@@ -71562,9 +73501,9 @@ shadowRoot.innerHTML = `
           if (isStale()) return;
           const prevDone = playlistExtraColPrefetchState.completed.get(uri);
           if (prevDone && prevDone.colSig === colSig && (Date.now() - prevDone.ts) < 5 * 60 * 1000) return;
-          const data = phase1Data || (phase1Promise ? await phase1Promise : await runPlaylistExtraColWarmup(uri, colTypes, !!lfmUser, isStale));
+          const data = phase1Data || (phase1Promise ? await phase1Promise : await runPlaylistExtraColWarmup(uri, activeCols, !!lfmUser, isStale));
           if (isStale() || !data) return;
-          await runPlaylistExtraColPrefetch(uri, colSig, colTypes, !!lfmUser, data, isStale);
+          await runPlaylistExtraColPrefetch(uri, colSig, activeCols, !!lfmUser, data, isStale);
       }, 3200);
   }
 
@@ -71633,6 +73572,9 @@ shadowRoot.innerHTML = `
       if (raw) {
           try {
               const parsed = JSON.parse(raw);
+              let migrated = false;
+              const validClickActions = new Set(['none', 'copy', 'openAlbum', 'openArtist', 'openLastFm', 'openLastFmDirect', 'openGenreDetails']);
+              const legacyRawAudio = new Set(['energy', 'danceability', 'valence']);
               const normalizeCtx = (ctxName) => {
                   const src = parsed?.[ctxName];
                   const fallback = def[ctxName];
@@ -71646,7 +73588,20 @@ shadowRoot.innerHTML = `
                       seen.add(id);
                       const type = (EXTRA_COLUMN_TYPES[c.type] && (ctxName === 'playlist' || c.type !== 'playCount')) ? c.type : (ctxName === 'playlist' ? 'playCount' : 'releaseDate');
                       const entry = { id, type, enabled: !!c.enabled };
-                      if (typeof c.format === 'string' && c.format.trim()) entry.format = c.format.trim();
+                      if (c.opts && typeof c.opts === 'object') {
+                          entry.opts = normalizeFormatOptions(type, c.opts, 'ec');
+                      } else if (typeof c.format === 'string' && c.format.trim()) {
+                          entry.opts = migrateLegacyFormatToOptions(type, c.format.trim(), 'ec');
+                          migrated = true;
+                      } else if (legacyRawAudio.has(type)) {
+                          entry.opts = { ...getDefaultFormatOptions(type, 'ec'), style: 'raw' };
+                          migrated = true;
+                      }
+                      if (typeof c.label === 'string' && c.label.trim()) entry.label = c.label.trim().slice(0, 32);
+                      if (typeof c.clickAction === 'string' && validClickActions.has(c.clickAction) && c.clickAction !== getDefaultExtraColClickAction(type)) {
+                          entry.clickAction = c.clickAction;
+                      }
+                      if (c.clickRequiresCtrl === true) entry.clickRequiresCtrl = true;
                       if (c.align === 'left' || c.align === 'right') entry.align = c.align;
                       cols.push(entry);
                   }
@@ -71657,6 +73612,7 @@ shadowRoot.innerHTML = `
                   album: normalizeCtx('album'),
                   artist: normalizeCtx('artist')
               };
+              if (migrated) localStorage.setItem(STORAGE_KEY_EXTRA_COLUMNS_CONFIG, JSON.stringify(extraColumnsConfig));
               syncLegacyFromExtraColumns();
           } catch (_) {
               extraColumnsConfig = def;
@@ -71697,30 +73653,45 @@ shadowRoot.innerHTML = `
       return '';
   }
 
-  function getExtraColumnSizing(type, formatOverride = null) {
-      const meta = EXTRA_COLUMN_TYPES[type];
-      const base = { minW: meta?.minW || 72, weight: meta?.weight || 1.3, fmtBucket: '' };
-      const fmt = getExtraColumnEffectiveFormat(type, formatOverride);
-      if (type === 'playCount' && (fmt === 'abbreviated' || fmt === 'rounded_abbreviated')) return { minW: 70, weight: 1.0, fmtBucket: 'short' };
-      if (type === 'scrobbles' && (fmt === 'abbreviated' || fmt === 'rounded_abbreviated')) return { minW: 76, weight: 1.0, fmtBucket: 'short' };
-      if (type === 'personalScrobbles') {
-          if (fmt === 'sign') return { minW: 66, weight: 0.9, fmtBucket: 'sign' };
-          if (fmt === 'abbreviated') return { minW: 94, weight: 1.2, fmtBucket: 'short' };
+  function getExtraColumnEffectiveOptions(colOrType, formatOverride = null) {
+      if (colOrType && typeof colOrType === 'object') {
+          const type = colOrType.type;
+          if (colOrType.opts && typeof colOrType.opts === 'object') return normalizeFormatOptions(type, colOrType.opts, 'ec');
+          const legacyFmt = getExtraColumnEffectiveFormat(type, colOrType.format || null);
+          return migrateLegacyFormatToOptions(type, legacyFmt || null, 'ec');
       }
-      if (type === 'releaseDate' || type === 'trueReleaseDate') {
-          if (fmt === 'YYYY') return { minW: 72, weight: 0.95, fmtBucket: 'short' };
-          if (fmt === 'MMM D, YYYY' || fmt === 'D MMM, YYYY' || fmt === 'YYYY, MMM D') return { minW: 112, weight: 1.75, fmtBucket: 'long' };
+      const type = colOrType;
+      if (formatOverride && typeof formatOverride === 'object') return normalizeFormatOptions(type, formatOverride, 'ec');
+      const legacyFmt = getExtraColumnEffectiveFormat(type, typeof formatOverride === 'string' ? formatOverride : null);
+      return migrateLegacyFormatToOptions(type, legacyFmt || null, 'ec');
+  }
+
+  function getExtraColumnOptSig(col) {
+      if (!col) return '';
+      const effOpts = getExtraColumnEffectiveOptions(col);
+      const ca = col.clickAction || getDefaultExtraColClickAction(col.type);
+      return `${JSON.stringify(effOpts)}|${col.label || ''}|${ca}|${col.clickRequiresCtrl ? 1 : 0}`;
+  }
+
+  function getExtraColumnSizing(type, formatOrOpts = null, customLabel = '') {
+      const effOpts = getExtraColumnEffectiveOptions(type, formatOrOpts);
+      const label = getExtraColumnLabel(type, effOpts, customLabel);
+      let contentPx;
+      if (type === 'popularity' && effOpts.style === 'bars') {
+          contentPx = effOpts.barMode === 'bars_num' ? 76 : 48;
+      } else if (PERCENT_AUDIO_FEATURE_TYPES.has(type) && effOpts.style === 'bar') {
+          contentPx = effOpts.barMode === 'bar_val' ? 88 : 58;
+      } else if (type === 'personalScrobbles' && effOpts.style === 'sign') {
+          contentPx = 30;
+      } else {
+          const sample = formatDataSampleDisplay(type, effOpts, 'ec', true);
+          contentPx = Math.ceil((sample.text || '').length * 7.4) + 18;
       }
-      if (type === 'lastScrobbled' && fmt === 'datetime') return { minW: 156, weight: 2.2, fmtBucket: 'long' };
-      if (type === 'djInfo') {
-          if (fmt === 'camelot' || fmt === 'openkey') return { minW: 114, weight: 1.85, fmtBucket: 'short' };
-          if (fmt === 'full_name' || fmt === 'standard_camelot') return { minW: 156, weight: 2.3, fmtBucket: 'long' };
-      }
-      if (type === 'key') {
-          if (fmt === 'camelot' || fmt === 'openkey') return { minW: 58, weight: 0.85, fmtBucket: 'short' };
-          if (fmt === 'full_name' || fmt === 'standard_camelot') return { minW: 108, weight: 1.6, fmtBucket: 'long' };
-      }
-      return base;
+      const headerPx = Math.ceil(label.length * 7.2) + 26;
+      const rawMinW = Math.max(54, Math.min(230, Math.max(contentPx, headerPx)));
+      const minW = Math.round(rawMinW / 2) * 2;
+      const weight = Number(Math.max(0.75, Math.min(3.0, minW / 62)).toFixed(2));
+      return { minW, weight, fmtBucket: `w${Math.round(minW / 8)}` };
   }
 
   function formatExtraColumnNumber(value, format = 'raw', allowZero = false) {
@@ -71743,8 +73714,8 @@ shadowRoot.innerHTML = `
 
   function pickNextExtraColumnType(context) {
       const order = context === 'playlist'
-          ? ['playCount', 'scrobbles', 'releaseDate', 'tempo', 'key', 'popularity', 'personalScrobbles', 'lastScrobbled', 'trueReleaseDate', 'djInfo', 'energy', 'danceability', 'valence']
-          : ['scrobbles', 'releaseDate', 'popularity', 'tempo', 'key', 'personalScrobbles', 'lastScrobbled', 'trueReleaseDate', 'djInfo', 'energy', 'danceability', 'valence'];
+          ? ['playCount', 'scrobbles', 'releaseDate', 'artistMonthlyListeners', 'releaseType', 'tempo', 'key', 'popularity', 'personalScrobbles', 'lastScrobbled', 'trueReleaseDate', 'djInfo', 'energy', 'danceability', 'valence', 'loudness', 'acousticness', 'instrumentalness', 'speechiness', 'liveness']
+          : ['scrobbles', 'releaseDate', 'artistMonthlyListeners', 'releaseType', 'popularity', 'tempo', 'key', 'personalScrobbles', 'lastScrobbled', 'trueReleaseDate', 'djInfo', 'energy', 'danceability', 'valence', 'loudness', 'acousticness', 'instrumentalness', 'speechiness', 'liveness'];
       const used = new Set((extraColumnsConfig?.[context]?.columns || []).map(c => c.type));
       return order.find(t => !used.has(t)) || order[0];
   }
@@ -71756,8 +73727,12 @@ shadowRoot.innerHTML = `
       if (typeof ecHost?._syncFromExternal === 'function') ecHost._syncFromExternal();
   }
 
-  function getExtraColumnLabel(type, formatOverride = null) {
-      if (type === 'personalScrobbles') return (formatOverride || myScrobblesDisplayMode) === 'sign' ? 'Listened' : 'My Scrobbles';
+  function getExtraColumnLabel(type, formatOrOpts = null, customLabel = '') {
+      if (typeof customLabel === 'string' && customLabel.trim()) return customLabel.trim();
+      if (type === 'personalScrobbles') {
+          const effOpts = getExtraColumnEffectiveOptions(type, formatOrOpts);
+          return effOpts.style === 'sign' ? 'Listened' : 'My Scrobbles';
+      }
       return EXTRA_COLUMN_TYPES[type]?.label || 'Plays';
   }
 
@@ -71778,13 +73753,22 @@ shadowRoot.innerHTML = `
           if (!col?.enabled) continue;
           const meta = EXTRA_COLUMN_TYPES[col.type];
           if (!meta || (context !== 'playlist' && col.type === 'playCount')) continue;
-          const sizing = getExtraColumnSizing(col.type, col.format || null);
+          const effOpts = getExtraColumnEffectiveOptions(col);
+          const customLabel = typeof col.label === 'string' ? col.label.trim() : '';
+          const sizing = getExtraColumnSizing(col.type, effOpts, customLabel);
+          const clickAction = col.clickAction || getDefaultExtraColClickAction(col.type);
+          const clickRequiresCtrl = Boolean(col.clickRequiresCtrl);
           active.push({
               id: col.id,
               type: col.type,
               format: col.format || null,
+              opts: effOpts,
+              customLabel,
               align: (col.align === 'left' || col.align === 'right') ? col.align : 'center',
-              label: getExtraColumnLabel(col.type, col.format),
+              label: getExtraColumnLabel(col.type, effOpts, customLabel),
+              clickAction,
+              clickRequiresCtrl,
+              optSig: getExtraColumnOptSig(col),
               weight: sizing.weight,
               minW: sizing.minW,
               fmtBucket: sizing.fmtBucket
@@ -71835,7 +73819,16 @@ shadowRoot.innerHTML = `
       const picked = type || pickNextExtraColumnType(context);
       const safeType = (EXTRA_COLUMN_TYPES[picked] && !((context === 'album' || context === 'artist') && picked === 'playCount')) ? picked : (context === 'playlist' ? 'playCount' : 'scrobbles');
       const col = { id: `col_${context[0]}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`, type: safeType, enabled: true };
-      if (typeof format === 'string' && format.trim()) col.format = format.trim();
+      if (format && typeof format === 'object') {
+          col.opts = normalizeFormatOptions(safeType, format.opts || format, 'ec');
+          if (typeof format.label === 'string' && format.label.trim()) col.label = format.label.trim().slice(0, 32);
+          if (typeof format.clickAction === 'string' && format.clickAction !== getDefaultExtraColClickAction(safeType)) col.clickAction = format.clickAction;
+          if (format.clickRequiresCtrl) col.clickRequiresCtrl = true;
+      } else if (typeof format === 'string' && format.trim()) {
+          col.opts = migrateLegacyFormatToOptions(safeType, format.trim(), 'ec');
+      } else {
+          col.opts = getDefaultFormatOptions(safeType, 'ec');
+      }
       if (align === 'left' || align === 'right') col.align = align;
       if (insertIndex >= 0 && insertIndex <= ctx.columns.length) ctx.columns.splice(insertIndex, 0, col);
       else ctx.columns.push(col);
@@ -71862,15 +73855,28 @@ shadowRoot.innerHTML = `
       return true;
   }
 
-  function setExtraColumnType(context, colId, newType, format = null, skipRefresh = false) {
+  function setExtraColumnType(context, colId, newType, formatOrSaved = null, skipRefresh = false) {
       const col = getExtraColumnById(context, colId);
       if (!col || !EXTRA_COLUMN_TYPES[newType]) return false;
       if ((context === 'album' || context === 'artist') && newType === 'playCount') return false;
       col.type = newType;
-      if (typeof format === 'string' && format.trim()) col.format = format.trim();
-      else delete col.format;
+      delete col.format;
+      delete col.label;
+      delete col.clickAction;
+      delete col.clickRequiresCtrl;
+      if (formatOrSaved && typeof formatOrSaved === 'object') {
+          col.opts = normalizeFormatOptions(newType, formatOrSaved.opts || formatOrSaved, 'ec');
+          if (typeof formatOrSaved.label === 'string' && formatOrSaved.label.trim()) col.label = formatOrSaved.label.trim().slice(0, 32);
+          if (typeof formatOrSaved.clickAction === 'string' && formatOrSaved.clickAction !== getDefaultExtraColClickAction(newType)) col.clickAction = formatOrSaved.clickAction;
+          if (formatOrSaved.clickRequiresCtrl) col.clickRequiresCtrl = true;
+      } else if (typeof formatOrSaved === 'string' && formatOrSaved.trim()) {
+          col.opts = migrateLegacyFormatToOptions(newType, formatOrSaved.trim(), 'ec');
+      } else {
+          col.opts = getDefaultFormatOptions(newType, 'ec');
+      }
       syncLegacyFromExtraColumns();
       saveSettings();
+      document.querySelectorAll(`[data-sp-col-val="${colId}"]`).forEach(resetExtraColumnCell);
       const isVisible = extraColumnsConfig[context].enabled !== false && !!col.enabled;
       if (context === 'playlist') handleExtraColumnConfigChanged(colId, isVisible, newType);
       syncOpenExtraColumnsUi();
@@ -71892,14 +73898,88 @@ shadowRoot.innerHTML = `
       return true;
   }
 
+  function applyExtraColumnPreview(context, colId, targetType, saved, skipRefresh = false) {
+      const col = getExtraColumnById(context, colId);
+      if (!col || !EXTRA_COLUMN_TYPES[targetType] || !saved || typeof saved !== 'object') return false;
+      if ((context === 'album' || context === 'artist') && targetType === 'playCount') return false;
+      col.type = targetType;
+      delete col.format;
+      if (saved.opts && typeof saved.opts === 'object') col.opts = normalizeFormatOptions(targetType, saved.opts, 'ec');
+      const cleanLabel = typeof saved.label === 'string' ? saved.label.trim().slice(0, 32) : '';
+      if (cleanLabel) col.label = cleanLabel;
+      else delete col.label;
+      const validClickActions = new Set(['none', 'copy', 'openAlbum', 'openArtist', 'openLastFm', 'openLastFmDirect', 'openGenreDetails']);
+      if (typeof saved.clickAction === 'string' && validClickActions.has(saved.clickAction) && saved.clickAction !== getDefaultExtraColClickAction(targetType)) {
+          col.clickAction = saved.clickAction;
+      } else {
+          delete col.clickAction;
+      }
+      if (saved.clickRequiresCtrl) col.clickRequiresCtrl = true;
+      else delete col.clickRequiresCtrl;
+      document.querySelectorAll(`[data-sp-col-val="${colId}"]`).forEach(resetExtraColumnCell);
+      if (!skipRefresh) refreshExtraColumnsForContext(context);
+      return true;
+  }
+
+  function restoreExtraColumnSnapshot(context, colId, snap, skipRefresh = false) {
+      const col = getExtraColumnById(context, colId);
+      if (!col || !snap) return false;
+      col.type = snap.type;
+      if (snap.opts !== undefined) col.opts = JSON.parse(JSON.stringify(snap.opts));
+      else delete col.opts;
+      if (snap.format !== undefined) col.format = snap.format;
+      else delete col.format;
+      if (snap.label !== undefined) col.label = snap.label;
+      else delete col.label;
+      if (snap.clickAction !== undefined) col.clickAction = snap.clickAction;
+      else delete col.clickAction;
+      if (snap.clickRequiresCtrl !== undefined) col.clickRequiresCtrl = snap.clickRequiresCtrl;
+      else delete col.clickRequiresCtrl;
+      document.querySelectorAll(`[data-sp-col-val="${colId}"]`).forEach(resetExtraColumnCell);
+      if (!skipRefresh) refreshExtraColumnsForContext(context);
+      return true;
+  }
+
+  function updateExtraColumnConfig(context, colId, saved, skipRefresh = false) {
+      const col = getExtraColumnById(context, colId);
+      if (!col || !saved || typeof saved !== 'object') return false;
+      delete col.format;
+      if (saved.opts && typeof saved.opts === 'object') {
+          col.opts = normalizeFormatOptions(col.type, saved.opts, 'ec');
+      }
+      const cleanLabel = typeof saved.label === 'string' ? saved.label.trim().slice(0, 32) : '';
+      if (cleanLabel) col.label = cleanLabel;
+      else delete col.label;
+      const validClickActions = new Set(['none', 'copy', 'openAlbum', 'openArtist', 'openLastFm', 'openLastFmDirect', 'openGenreDetails']);
+      if (typeof saved.clickAction === 'string' && validClickActions.has(saved.clickAction) && saved.clickAction !== getDefaultExtraColClickAction(col.type)) {
+          col.clickAction = saved.clickAction;
+      } else {
+          delete col.clickAction;
+      }
+      if (saved.clickRequiresCtrl) col.clickRequiresCtrl = true;
+      else delete col.clickRequiresCtrl;
+      saveSettings();
+      document.querySelectorAll(`[data-sp-col-val="${colId}"]`).forEach(resetExtraColumnCell);
+      if (context === 'playlist' && (col.type === 'key' || col.type === 'djInfo' || col.type === 'artistMonthlyListeners' || col.type === 'releaseType')) {
+          handleExtraColumnFormatChanged(col.type, colId);
+      }
+      syncOpenExtraColumnsUi();
+      if (!skipRefresh) refreshExtraColumnsForContext(context);
+      return true;
+  }
+
   function setExtraColumnFormat(context, colId, format, skipRefresh = false) {
       const col = getExtraColumnById(context, colId);
       if (!col) return false;
-      if (typeof format === 'string' && format.trim()) col.format = format.trim();
-      else delete col.format;
+      delete col.format;
+      if (format && typeof format === 'object') col.opts = normalizeFormatOptions(col.type, format, 'ec');
+      else if (typeof format === 'string' && format.trim()) col.opts = migrateLegacyFormatToOptions(col.type, format.trim(), 'ec');
+      else delete col.opts;
       saveSettings();
       document.querySelectorAll(`[data-sp-col-val="${colId}"]`).forEach(resetExtraColumnCell);
-      if (context === 'playlist' && (col.type === 'key' || col.type === 'djInfo')) handleExtraColumnFormatChanged(col.type, colId);
+      if (context === 'playlist' && (col.type === 'key' || col.type === 'djInfo' || col.type === 'artistMonthlyListeners' || col.type === 'releaseType')) {
+          handleExtraColumnFormatChanged(col.type, colId);
+      }
       syncOpenExtraColumnsUi();
       if (!skipRefresh) refreshExtraColumnsForContext(context);
       return true;
@@ -72045,7 +74125,8 @@ shadowRoot.innerHTML = `
       if (!uri || !URI.isPlaylistV1OrV2(uri)) return;
       const colObj = getExtraColumnById('playlist', slot);
       const colType = colObj?.type || (slot === 'playlist1' ? selectedColumnType : selectedSecondColumnType);
-      const keyMode = (colType === 'key' || colType === 'djInfo') ? (colObj?.format || keyDisplayMode) : null;
+      const colOpts = colObj ? getExtraColumnEffectiveOptions(colObj) : getDefaultFormatOptions(colType, 'ec');
+      const keyMode = (colType === 'key' || colType === 'djInfo') ? (colOpts.notation || colOpts.keyNotation || keyDisplayMode) : null;
       const existingJob = playlistViewSortLoading.get(uri);
       if (existingJob) {
           if (existingJob.slot === slot && existingJob.colType === colType) return;
@@ -72064,7 +74145,8 @@ shadowRoot.innerHTML = `
           }
           currentSort.dir = nextDir;
           currentSort.keyMode = keyMode;
-          currentSort.sortedItems = sortPlaylistItemsByColumn(currentSort.rawItems, colType, currentSort.valuesMap, nextDir, keyMode);
+          currentSort.colOpts = colOpts;
+          currentSort.sortedItems = sortPlaylistItemsByColumn(currentSort.rawItems, colType, currentSort.valuesMap, nextDir, colOpts);
           currentSort.filteredCache.clear();
           refreshPlaylistViewSort(uri);
           syncPlaylistViewSortHeaders();
@@ -72092,9 +74174,9 @@ shadowRoot.innerHTML = `
       try {
           const rawItems = await fetchAllRawPlaylistItems(uri, null, isCancelled, { keepReleaseExt: colType === 'releaseDate' });
           if (!rawItems || isCancelled() || rawItems.length === 0) return;
-          const valuesMap = await enrichItemsForColumnSort(rawItems, colType, isCancelled);
+          const valuesMap = await enrichItemsForColumnSort(rawItems, colType, isCancelled, null, colOpts);
           if (!valuesMap || isCancelled()) return;
-          const sortedItems = sortPlaylistItemsByColumn(rawItems, colType, valuesMap, targetDir, keyMode);
+          const sortedItems = sortPlaylistItemsByColumn(rawItems, colType, valuesMap, targetDir, colOpts);
           if (job.spinnerTimer) {
               clearTimeout(job.spinnerTimer);
               job.spinnerTimer = null;
@@ -72103,6 +74185,7 @@ shadowRoot.innerHTML = `
           setPlaylistViewSortState(uri, {
               slot,
               colType,
+              colOpts,
               keyMode,
               dir: targetDir,
               rawItems,
@@ -72145,8 +74228,17 @@ shadowRoot.innerHTML = `
           if (colId && state.slot !== colId) continue;
           if (state.colType === colType || (colType === 'key' && state.colType === 'djInfo')) {
               const colObj = getExtraColumnById('playlist', state.slot);
-              state.keyMode = colObj?.format || keyDisplayMode;
-              state.sortedItems = sortPlaylistItemsByColumn(state.rawItems, state.colType, state.valuesMap, state.dir, state.keyMode);
+              const prevNeedsFull = state.colType === 'djInfo' && djInfoNeedsFullAudio(state.colOpts);
+              const nextOpts = colObj ? getExtraColumnEffectiveOptions(colObj) : getDefaultFormatOptions(state.colType, 'ec');
+              const nextNeedsFull = state.colType === 'djInfo' && djInfoNeedsFullAudio(nextOpts);
+              state.colOpts = nextOpts;
+              state.keyMode = nextOpts.notation || nextOpts.keyNotation || keyDisplayMode;
+              if (nextNeedsFull && !prevNeedsFull) {
+                  state.valuesMap = new Map();
+                  scheduleViewSortResync(uri);
+                  continue;
+              }
+              state.sortedItems = sortPlaylistItemsByColumn(state.rawItems, state.colType, state.valuesMap, state.dir, nextOpts);
               state.filteredCache.clear();
               if (getCurrentUri() === uri) refreshPlaylistViewSort(uri);
           }
@@ -72166,11 +74258,11 @@ shadowRoot.innerHTML = `
                   forceRefresh: true
               });
               if (!rawItems || playlistViewSortState.get(uri) !== state) return;
-              const updatedMap = await enrichItemsForColumnSort(rawItems, state.colType, () => playlistViewSortState.get(uri) !== state, state.valuesMap);
+              const updatedMap = await enrichItemsForColumnSort(rawItems, state.colType, () => playlistViewSortState.get(uri) !== state, state.valuesMap, state.colOpts);
               if (!updatedMap || playlistViewSortState.get(uri) !== state) return;
               state.rawItems = rawItems;
               state.valuesMap = updatedMap;
-              state.sortedItems = sortPlaylistItemsByColumn(rawItems, state.colType, updatedMap, state.dir, state.keyMode);
+              state.sortedItems = sortPlaylistItemsByColumn(rawItems, state.colType, updatedMap, state.dir, state.colOpts || state.keyMode);
               state.filteredCache.clear();
               refreshPlaylistViewSort(uri);
           } catch (_) {}
@@ -72330,12 +74422,7 @@ shadowRoot.innerHTML = `
     window.columnSelectorAbortController = new AbortController();
     const signal = window.columnSelectorAbortController.signal;
 
-    const TYPE_GROUPS = [
-        { label: 'Spotify Stats', types: ['playCount', 'popularity'] },
-        { label: 'Release Info', types: ['releaseDate', 'trueReleaseDate'] },
-        { label: 'Last.fm', types: ['scrobbles', 'personalScrobbles', 'lastScrobbled'] },
-        { label: 'Audio / DJ', types: ['djInfo', 'key', 'tempo', 'energy', 'danceability', 'valence'] }
-    ];
+    const TYPE_GROUPS = DATA_TYPE_GROUPS;
     const allowPlayCount = ctx === 'playlist';
 
     const menu = document.createElement('div');
@@ -72353,8 +74440,8 @@ shadowRoot.innerHTML = `
         .sp-cs-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 4px 5px;border-bottom:1px solid #383838;margin-bottom:3px}
         .sp-cs-grp{display:inline-flex;align-items:center;gap:2px;background:#1e1e1e;border:1px solid #383838;border-radius:5px;padding:2px}
         .sp-cs-icon-btn{background:transparent;border:none;color:#a0a0a0;width:23px;height:21px;border-radius:3px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;transition:all .12s}
-        .sp-cs-icon-btn:hover:not(:disabled){color:#fff;background:rgba(255,255,255,.1)}
-        .sp-cs-icon-btn.active{color:#1ed760;background:rgba(30,215,96,.2)}
+        .sp-cs-icon-btn:not(.active):hover:not(:disabled){color:#fff;background:rgba(255,255,255,.1)}
+        .sp-cs-icon-btn.active{color:#1ed760;background:rgba(30,215,96,.2);cursor:default}
         .sp-cs-icon-btn:disabled{opacity:.28;cursor:default}
         .sp-cs-list{position:relative;display:flex;flex-direction:column;max-height:300px;overflow-y:auto;padding-right:2px;scrollbar-gutter:stable;scrollbar-width:auto!important;scrollbar-color:auto!important}
         .sp-cs-list::-webkit-scrollbar{width:3px!important;height:3px!important;background-color:transparent!important;display:block!important}
@@ -72371,8 +74458,8 @@ shadowRoot.innerHTML = `
         .sp-col-row:hover .sp-col-item-btn,.sp-col-row.selected .sp-col-item-btn{color:#fff}
         .sp-col-row.selected .sp-col-item-btn{color:#1ed760}
         .sp-col-settings-btn{background:transparent;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;width:25px;height:25px;padding:5px;flex-shrink:0;opacity:.7;border-radius:3px;transition:opacity .15s,background .15s,fill .15s;fill:#b3b3b3}
-        .sp-col-settings-btn:hover,.sp-col-settings-btn.open{opacity:1;background:rgba(255,255,255,.12);fill:#fff}
-        .sp-col-settings-btn.open{fill:#1ed760}
+        .sp-col-settings-btn:not(.open):hover{opacity:1;background:rgba(255,255,255,.12);fill:#fff}
+        .sp-col-settings-btn.open{opacity:1;background:rgba(255,255,255,.12);fill:#1ed760;cursor:default}
         .sp-col-row:hover .sp-col-settings-btn,.sp-col-row.selected .sp-col-settings-btn{fill:#fff}
         .sp-col-row.selected .sp-col-settings-btn.open{fill:#1ed760}
         .sp-col-settings-btn svg{width:14px;height:14px;fill:inherit}
@@ -72390,23 +74477,20 @@ shadowRoot.innerHTML = `
     `;
     shadowRoot.appendChild(menuStyle);
 
-    const allDropdowns = [];
     const allSettingsBtns = [];
+    const allRowsByType = new Map();
 
-    const closeSubDropdowns = () => {
-        allDropdowns.forEach(d => {
-            d.style.display = 'none';
-            if (d.parentNode) d.parentNode.removeChild(d);
-        });
+    const clearGearOpenStates = () => {
         allSettingsBtns.forEach(b => b.classList.remove('open'));
     };
 
     const closeSelectorMenu = () => {
+        closeCustomizeDataWindow('column-selector');
         if (ownerHeaderCol) {
             ownerHeaderCol.classList.remove('sp-col-menu-open');
             syncExtraColHeaderHoverLock(ownerHeaderCol, false);
         }
-        closeSubDropdowns();
+        clearGearOpenStates();
         if (menu.parentNode) menu.remove();
         if (window.columnSelectorAbortController) {
             window.columnSelectorAbortController.abort();
@@ -72415,11 +74499,12 @@ shadowRoot.innerHTML = `
     };
 
     signal.addEventListener('abort', () => {
+        closeCustomizeDataWindow('column-selector');
         if (ownerHeaderCol) {
             ownerHeaderCol.classList.remove('sp-col-menu-open');
             syncExtraColHeaderHoverLock(ownerHeaderCol, false);
         }
-        closeSubDropdowns();
+        clearGearOpenStates();
     });
 
     const positionMenu = () => {
@@ -72437,11 +74522,21 @@ shadowRoot.innerHTML = `
         const menuHeight = menu.offsetHeight;
         const viewportWidth = window.innerWidth;
         const viewportHeight = window.innerHeight;
-        let top = rect.bottom + 7;
+        const spaceAbove = rect.top - 10;
+        const spaceBelow = viewportHeight - rect.bottom - 10;
+        let top;
+        if (menuHeight <= spaceAbove - 6) {
+            top = rect.top - menuHeight - 6;
+        } else if (menuHeight <= spaceBelow - 7) {
+            top = rect.bottom + 7;
+        } else if (spaceAbove >= spaceBelow) {
+            top = Math.max(10, rect.top - menuHeight - 6);
+        } else {
+            top = Math.min(viewportHeight - menuHeight - 10, rect.bottom + 7);
+        }
         let left = rect.left + (rect.width / 2) - (menuWidth / 2);
         if (left + menuWidth > viewportWidth - 10) left = viewportWidth - menuWidth - 10;
         if (left < 10) left = 10;
-        if (top + menuHeight > viewportHeight - 10) top = Math.max(10, rect.top - menuHeight - 6);
         menu.style.top = `${top}px`;
         menu.style.left = `${left}px`;
     };
@@ -72497,7 +74592,7 @@ shadowRoot.innerHTML = `
     };
 
     const moveColumnBy = (dir) => {
-        closeSubDropdowns();
+        closeCustomizeDataWindow('column-selector');
         const allCols = extraColumnsConfig?.[ctx]?.columns || [];
         const enabledCols = allCols.filter(c => c.enabled);
         const visIdx = enabledCols.findIndex(c => c.id === targetCol.id);
@@ -72523,7 +74618,6 @@ shadowRoot.innerHTML = `
 
     const listEl = document.createElement('div');
     listEl.className = 'sp-cs-list';
-    listEl.addEventListener('scroll', closeSubDropdowns, { passive: true });
 
     TYPE_GROUPS.forEach(group => {
         const types = group.types.filter(t => EXTRA_COLUMN_TYPES[t] && (allowPlayCount || t !== 'playCount'));
@@ -72536,9 +74630,9 @@ shadowRoot.innerHTML = `
 
         types.forEach(typeKey => {
             const meta = EXTRA_COLUMN_TYPES[typeKey];
-            const fmtOpts = EXTRA_COLUMN_FORMAT_OPTIONS[typeKey];
             const itemRow = document.createElement('div');
             itemRow.className = 'sp-col-row';
+            allRowsByType.set(typeKey, itemRow);
 
             const item = document.createElement('button');
             item.type = 'button';
@@ -72559,100 +74653,71 @@ shadowRoot.innerHTML = `
 
             itemRow.appendChild(item);
 
-            if (fmtOpts) {
-                const settingsBtn = document.createElement('button');
-                settingsBtn.type = 'button';
-                settingsBtn.className = 'sp-col-settings-btn';
-                settingsBtn.title = `${meta.fullLabel} Format`;
-                settingsBtn.innerHTML = settingsSvg;
-                allSettingsBtns.push(settingsBtn);
+            const settingsBtn = document.createElement('button');
+            settingsBtn.type = 'button';
+            settingsBtn.className = 'sp-col-settings-btn';
+            settingsBtn.title = `Customize ${meta.fullLabel}`;
+            settingsBtn.innerHTML = settingsSvg;
+            allSettingsBtns.push(settingsBtn);
 
-                const dropdown = document.createElement('div');
-                dropdown.className = 'sort-play-font-scope';
-                dropdown.style.cssText = 'display:none;position:fixed;background-color:#282828;min-width:155px;box-shadow:0 10px 20px rgba(0,0,0,.45);z-index:10001;border-radius:6px;padding:4px;border:1px solid #3e3e3e;overflow:hidden;flex-direction:column;';
+            settingsBtn.onclick = (e) => {
+                e.stopPropagation();
+                const tKey = `cs:${targetCol.id}:${typeKey}`;
+                const existingCw = document.getElementById('sort-play-customize-window');
+                if (existingCw && existingCw._triggerKey === tKey) return;
+                closeCustomizeDataWindow('column-selector');
+                clearGearOpenStates();
 
-                const dropShadow = dropdown.attachShadow({ mode: 'open' });
-                allDropdowns.push(dropdown);
-
-                const renderDropdownContent = () => {
-                    const effFmt = getExtraColumnEffectiveFormat(typeKey, targetCol.type === typeKey ? (targetCol.format || null) : null);
-                    dropShadow.innerHTML = `
-                        <style>
-                            :host{font-family:'SpotifyMixUI',sans-serif!important;color:#fff;display:flex;flex-direction:column;min-height:0;flex:1}
-                            *,*::before,*::after{box-sizing:border-box;font-family:'SpotifyMixUI',sans-serif!important}
-                            .sp-cs-sublist{display:flex;flex-direction:column;overflow-y:auto;min-height:0;max-height:100%;scrollbar-width:auto!important;scrollbar-color:auto!important}
-                            .sp-cs-sublist::-webkit-scrollbar{width:3px!important;height:3px!important;background-color:transparent!important;display:block!important}
-                            .sp-cs-sublist::-webkit-scrollbar-button{display:none!important;height:0!important;width:0!important;background-color:transparent!important}
-                            .sp-cs-sublist::-webkit-scrollbar-thumb{background-color:#535353!important;border-radius:20px!important;border:none!important}
-                            .sp-cs-sublist::-webkit-scrollbar-track{background:transparent!important;border:none!important;box-shadow:none!important;margin:4px 0!important}
-                            .sp-cs-sublist::-webkit-scrollbar-corner{background:transparent!important}
-                            button{color:#b3b3b3;padding:6px 10px;display:block;width:100%;text-align:left;background:none;border:none;cursor:pointer;font-size:12.5px;margin:0;border-radius:3px;height:auto!important;min-height:unset!important;outline:none}
-                            button:hover{background-color:rgba(255,255,255,.1);color:#fff}
-                            button:focus-visible{box-shadow:inset 0 0 0 1.5px rgba(30,215,96,.7)}
-                            button.selected{color:#1ed760;background-color:rgba(30,215,96,.12)}
-                        </style>
-                        <div class="sp-cs-sublist">${fmtOpts.map(o => `<button type="button" data-fmt="${escapeHtml(o.value)}" class="${effFmt === o.value ? 'selected' : ''}">${escapeHtml(o.label)}</button>`).join('')}</div>
-                    `;
-                    dropShadow.querySelectorAll('button').forEach(btn => {
-                        btn.onclick = (e) => {
-                            e.stopPropagation();
-                            const val = btn.dataset.fmt;
-                            if (targetCol.type === typeKey) {
-                                setExtraColumnFormat(ctx, targetCol.id, val);
-                                renderDropdownContent();
-                                closeSubDropdowns();
-                            } else {
-                                setExtraColumnType(ctx, targetCol.id, typeKey, val);
-                                closeSelectorMenu();
-                            }
-                        };
-                    });
+                const isCurrent = targetCol.type === typeKey;
+                const origSnap = {
+                    type: targetCol.type,
+                    opts: targetCol.opts ? JSON.parse(JSON.stringify(targetCol.opts)) : undefined,
+                    format: targetCol.format,
+                    label: targetCol.label,
+                    clickAction: targetCol.clickAction,
+                    clickRequiresCtrl: targetCol.clickRequiresCtrl
                 };
-                renderDropdownContent();
-
-                settingsBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    const isVisible = dropdown.style.display === 'flex';
-                    closeSubDropdowns();
-
-                    if (!isVisible) {
-                        renderDropdownContent();
-                        settingsBtn.classList.add('open');
-                        document.body.appendChild(dropdown);
-                        dropdown.style.maxHeight = '';
-                        dropdown.style.display = 'flex';
-
-                        const btnRect = settingsBtn.getBoundingClientRect();
-                        const dRect = dropdown.getBoundingClientRect();
-                        const vW = window.innerWidth;
-                        const vH = window.innerHeight;
-
-                        let dLeft = btnRect.right + 6;
-                        if (dLeft + dRect.width > vW - 10) dLeft = btnRect.left - dRect.width - 6;
-
-                        const margin = 10;
-                        const spaceBelow = vH - btnRect.top - margin;
-                        const spaceAbove = btnRect.bottom - margin;
-
-                        let dTop;
-                        if (dRect.height <= spaceBelow) dTop = btnRect.top;
-                        else if (dRect.height <= spaceAbove) dTop = btnRect.bottom - dRect.height;
-                        else if (spaceBelow > spaceAbove) {
-                            dropdown.style.maxHeight = `${spaceBelow}px`;
-                            dTop = btnRect.top;
+                settingsBtn.classList.add('open');
+                showDataCustomizeWindow({
+                    mode: 'ec',
+                    type: typeKey,
+                    opts: isCurrent ? getExtraColumnEffectiveOptions(targetCol) : getDefaultFormatOptions(typeKey, 'ec'),
+                    label: isCurrent ? (targetCol.label || '') : '',
+                    clickAction: isCurrent ? (targetCol.clickAction || getDefaultExtraColClickAction(typeKey)) : getDefaultExtraColClickAction(typeKey),
+                    clickRequiresCtrl: isCurrent ? Boolean(targetCol.clickRequiresCtrl) : false,
+                    anchorEl: menu,
+                    preferSide: 'right',
+                    owner: 'column-selector',
+                    triggerKey: tKey,
+                    onPreview: (saved) => {
+                        applyExtraColumnPreview(ctx, targetCol.id, typeKey, saved);
+                        allRowsByType.forEach((r, tk) => r.classList.toggle('selected', tk === targetCol.type && targetCol.enabled));
+                        syncTopBarState();
+                        requestAnimationFrame(positionMenu);
+                    },
+                    onSave: (saved) => {
+                        clearGearOpenStates();
+                        if (origSnap.type === typeKey) {
+                            updateExtraColumnConfig(ctx, targetCol.id, saved);
                         } else {
-                            dropdown.style.maxHeight = `${spaceAbove}px`;
-                            dTop = btnRect.bottom - dropdown.offsetHeight;
+                            setExtraColumnType(ctx, targetCol.id, typeKey, saved);
                         }
-
-                        dropdown.style.left = `${dLeft}px`;
-                        dropdown.style.top = `${dTop}px`;
+                        allRowsByType.forEach((r, tk) => r.classList.toggle('selected', tk === targetCol.type && targetCol.enabled));
+                        syncTopBarState();
+                        requestAnimationFrame(positionMenu);
+                    },
+                    onCancel: (wasPreviewed) => {
+                        clearGearOpenStates();
+                        if (!wasPreviewed) return;
+                        restoreExtraColumnSnapshot(ctx, targetCol.id, origSnap);
+                        allRowsByType.forEach((r, tk) => r.classList.toggle('selected', tk === targetCol.type && targetCol.enabled));
+                        syncTopBarState();
+                        requestAnimationFrame(positionMenu);
                     }
-                };
+                });
+            };
 
-                itemRow.appendChild(settingsBtn);
-            }
-
+            itemRow.appendChild(settingsBtn);
             listEl.appendChild(itemRow);
         });
     });
@@ -72732,10 +74797,10 @@ shadowRoot.innerHTML = `
     }
 
     const clickOutsideHandler = (e) => {
+        if (document.getElementById('sort-play-customize-window')) return;
         if (e) {
             const path = e.composedPath();
             if (path.includes(menu)) return;
-            if (allDropdowns.some(d => path.includes(d))) return;
             if (e.type === 'click' && path.includes(anchorBtn)) return;
         }
         closeSelectorMenu();
@@ -72744,9 +74809,16 @@ shadowRoot.innerHTML = `
     setTimeout(() => {
         document.addEventListener('click', clickOutsideHandler, { capture: true, signal });
         document.addEventListener('contextmenu', clickOutsideHandler, { capture: true, signal });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSelectorMenu(); }, { capture: true, signal });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (document.getElementById('sort-play-customize-window')) return;
+            closeSelectorMenu();
+        }, { capture: true, signal });
         window.addEventListener('wheel', clickOutsideHandler, { capture: true, signal });
-        window.addEventListener('resize', closeSelectorMenu, { signal });
+        window.addEventListener('resize', () => {
+            if (document.getElementById('sort-play-customize-window')) positionMenu();
+            else closeSelectorMenu();
+        }, { signal });
     }, 0);
   }
 
@@ -72757,10 +74829,18 @@ shadowRoot.innerHTML = `
 
     const currentUri = getCurrentUri();
     const isAlbumPage = URI.isAlbum(currentUri);
-    const tempoKeyTypes = new Set(['key', 'tempo']);
-    const fullAudioTypes = new Set(['energy', 'danceability', 'valence', 'djInfo']);
-    const columnConfigs = activeCols.map(c => ({ id: c.id, type: c.type, format: c.format || null, dataSelector: `[data-sp-col-val="${c.id}"]` }));
+    const columnConfigs = activeCols.map(c => ({
+        id: c.id,
+        type: c.type,
+        opts: c.opts,
+        clickAction: c.clickAction,
+        clickRequiresCtrl: c.clickRequiresCtrl,
+        optSig: c.optSig,
+        dataSelector: `[data-sp-col-val="${c.id}"]`
+    }));
     const hasType = (t) => columnConfigs.some(c => c.type === t);
+    const isColFullAudio = (c) => FULL_AUDIO_FEATURE_TYPES.has(c.type) || (c.type === 'djInfo' && djInfoNeedsFullAudio(c.opts));
+    const isColTempoKey = (c) => c.type === 'key' || c.type === 'tempo' || (c.type === 'djInfo' && !djInfoNeedsFullAudio(c.opts));
 
     const isRecGrid = !!tracklist_.closest?.('[data-testid="recommended-track"]');
     const rawRows = tracklist_.querySelectorAll('.main-trackList-trackListRow');
@@ -72774,79 +74854,272 @@ shadowRoot.innerHTML = `
     const needsLfmLast = hasLfmUser && hasType('lastScrobbled');
     const hasAnyLfm = hasType('scrobbles') || needsLfmPersonal || needsLfmLast;
     const hasAnyLfmCol = hasType('scrobbles') || hasType('personalScrobbles') || hasType('lastScrobbled');
-    const hasTempoKeyCol = columnConfigs.some(c => tempoKeyTypes.has(c.type));
-    const hasFullAudioCol = columnConfigs.some(c => fullAudioTypes.has(c.type));
-    const needsPropsEagerly = hasAnyLfmCol || hasType('trueReleaseDate');
-    const expectedCols = columnConfigs.map(c => `${c.id}:${c.type}:${c.format || ''}`).join('|')
+    const hasTempoKeyCol = columnConfigs.some(isColTempoKey);
+    const hasFullAudioCol = columnConfigs.some(isColFullAudio);
+    const hasReleaseType = hasType('releaseType');
+    const hasArtistML = hasType('artistMonthlyListeners');
+    const needRdForDiff = columnConfigs.some(c => c.type === 'trueReleaseDate' && c.opts?.markEditionDiff);
+    const hasReleaseDateNeed = hasType('releaseDate') || needRdForDiff;
+    const needsPropsEagerly = hasAnyLfmCol || hasType('trueReleaseDate') || hasArtistML || hasReleaseType;
+    const expectedCols = columnConfigs.map(c => `${c.id}:${c.type}:${c.optSig || ''}`).join('|')
         + (columnConfigs.some(c => c.type === 'personalScrobbles' || c.type === 'lastScrobbled') ? `|u:${lfmUser}` : '');
 
     const isRowValid = (el, uri) => !!(el && el.dataset.spTrackUri === uri && el.dataset.spColTypes === expectedCols);
+    const isMacPlatform = /Mac|iPhone|iPad/i.test(navigator.platform || '');
 
-    const bindLfmClick = (el, info) => {
-        el.classList.add('sp-col-clickable');
-        el.title = "Click for Last.fm details";
-        el.onclick = (e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            showLastFmDetailsModal({
-                name: info.name,
-                artistName: info.artistName ?? info.artists?.[0]?.name,
-                artists: info.artists,
-                albumName: info.albumName,
-                uri: info.uri
-            });
-        };
+    const existingMetaMap = new Map();
+    const trdIdbMap = new Map();
+
+    const extractArtistsFromSource = (artists) => {
+        if (!Array.isArray(artists) || artists.length === 0) return null;
+        const out = [];
+        const seen = new Set();
+        let sawAnyUri = false;
+        for (const a of artists) {
+            const uri = a?.uri || (a?.id ? `spotify:artist:${a.id}` : null);
+            if (!uri || !uri.startsWith('spotify:artist:')) continue;
+            sawAnyUri = true;
+            if (uri === VARIOUS_ARTISTS_URI || seen.has(uri)) continue;
+            seen.add(uri);
+            out.push({ uri, name: a?.name || '' });
+        }
+        return sawAnyUri ? out : null;
     };
 
-    const bindReleaseDateClick = (el, id, props, trackInfo, trackElement) => {
-        el.classList.add('sp-col-clickable');
-        el.title = "Click to view album";
-        el.onclick = async (e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            let albId = props?.album?.id || props?.album?.uri?.split(':')[2] || trackInfo?.album?.id || trackInfo?.album?.uri?.split(':')[2];
-            if (!albId && trackElement) {
-                const lazyProps = getTrackDataObject(trackElement);
-                albId = lazyProps?.album?.id || lazyProps?.album?.uri?.split(':')[2];
-            }
-            if (!albId) {
-                const meta = await idb.get('trackMetadata', id);
-                albId = meta?.album?.id || meta?.album?.uri?.split(':')[2];
-            }
-            if (!albId) {
-                const meta = await fetchInternalTrackMetadata(id);
-                albId = meta?.album?.id || meta?.album?.uri?.split(':')[2];
-            }
-            const cleanAlbId = albId ? albId.split(':').pop() : null;
-            if (cleanAlbId) Spicetify.Platform.History.push(`/album/${cleanAlbId}`);
-            else showNotification("Album not found.", true);
-        };
+    const getRowArtists = (row) => {
+        if (row.artistEntries) return row.artistEntries;
+        const fromInfo = extractArtistsFromSource(row.trackInfo?.artists);
+        if (fromInfo) { row.artistEntries = fromInfo; return fromInfo; }
+        const fromProps = extractArtistsFromSource(row.props?.artists);
+        if (fromProps) { row.artistEntries = fromProps; return fromProps; }
+        const fromMeta = extractArtistsFromSource(existingMetaMap.get(row.id)?.artists);
+        if (fromMeta) { row.artistEntries = fromMeta; return fromMeta; }
+        return null;
     };
 
-    const bindTrueReleaseDateClick = (el, id, trackInfo, cachedObj, getFallbackPlayCount) => {
-        el.classList.add('sp-col-clickable');
-        el.title = "Click to view album";
-        el.onclick = async (e) => {
+    const bindExtraColClickAction = (el, config, row, displayRes, extra = {}) => {
+        const action = config.clickAction || getDefaultExtraColClickAction(config.type);
+        if (action === 'none') return '';
+        const isLocal = Spicetify.URI.isLocal(row.uri);
+        const modPrefix = config.clickRequiresCtrl ? (isMacPlatform ? '⌘+Click' : 'Ctrl+Click') : 'Click';
+        const guardEvent = (e) => {
+            if (config.clickRequiresCtrl && !(e.ctrlKey || e.metaKey)) return false;
             e.stopPropagation();
             e.preventDefault();
-            if (cachedObj?.albumId) {
-                Spicetify.Platform.History.push(`/album/${cachedObj.albumId.split(':').pop()}`);
-                return;
+            return true;
+        };
+
+        if (action === 'copy') {
+            const copyVal = displayRes?.copyText || (!displayRes?.isMissing ? displayRes?.text : '');
+            if (!copyVal || copyVal === '―') return '';
+            el.classList.add('sp-col-clickable');
+            el.onclick = async (e) => {
+                if (!guardEvent(e)) return;
+                try {
+                    if (Spicetify.Platform?.ClipboardAPI?.copy) await Spicetify.Platform.ClipboardAPI.copy(copyVal);
+                    else if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(copyVal);
+                    showNotification(`Copied: ${copyVal}`, false, 1800);
+                } catch (_) {
+                    showNotification("Failed to copy to clipboard.", true);
+                }
+            };
+            return `${modPrefix} to copy`;
+        }
+
+        const resolveTrackMetaInfoSync = () => {
+            let info = extra.trackInfo || row.trackInfo;
+            if (!info && row.element) {
+                const lazy = getTrackDataObject(row.element);
+                if (lazy) info = { name: lazy.name, artistName: lazy.artists?.[0]?.name, artists: lazy.artists, albumName: lazy.album?.name, album: lazy.album, uri: lazy.uri || row.uri };
             }
-            try {
-                const trackObjForFetch = { id, trackId: id, name: trackInfo.name, uri: trackInfo.uri, artists: trackInfo.artists, track: trackInfo, playCount: getFallbackPlayCount?.() || "N/A", album: trackInfo.album, albumId: trackInfo.album?.id || trackInfo.albumId };
-                const freshR = await getTrackDetailsWithTrueReleaseDate(trackObjForFetch, true);
-                const rawClickAlbId = freshR.trueAlbumId || trackObjForFetch.albumId;
-                const clickAlbId = rawClickAlbId ? rawClickAlbId.split(':').pop() : null;
-                if (clickAlbId) Spicetify.Platform.History.push(`/album/${clickAlbId}`);
+            if (!info && row.id) {
+                const meta = existingMetaMap.get(row.id);
+                if (meta) info = { name: meta.name, artistName: meta.artists?.[0]?.name, artists: meta.artists, albumName: meta.album?.name || meta.albumName, album: meta.album, uri: meta.uri || row.uri };
+            }
+            return info || null;
+        };
+
+        const resolveTrackMetaInfo = async () => {
+            let info = resolveTrackMetaInfoSync();
+            if (!info && row.id) {
+                const meta = await idb.get('trackMetadata', row.id) || await fetchInternalTrackMetadata(row.id);
+                if (meta) info = { name: meta.name, artistName: meta.artists?.[0]?.name, artists: meta.artists, albumName: meta.album?.name || meta.albumName, album: meta.album, uri: meta.uri || row.uri };
+            }
+            return info || null;
+        };
+
+        if (action === 'openLastFm') {
+            el.classList.add('sp-col-clickable');
+            el.onclick = async (e) => {
+                if (!guardEvent(e)) return;
+                const info = await resolveTrackMetaInfo();
+                if (info) {
+                    showLastFmDetailsModal({
+                        name: info.name,
+                        artistName: info.artistName ?? info.artists?.[0]?.name,
+                        artists: info.artists,
+                        albumName: info.albumName,
+                        uri: info.uri || row.uri
+                    });
+                } else {
+                    showNotification("Track metadata not found.", true);
+                }
+            };
+            return `${modPrefix} for Last.fm details`;
+        }
+
+        if (action === 'openLastFmDirect') {
+            el.classList.add('sp-col-clickable');
+            el.onclick = (e) => {
+                if (!guardEvent(e)) return;
+                const toLfm = (info) => info ? getLfmInfo({
+                    name: info.name,
+                    artistName: info.artistName ?? info.artists?.[0]?.name,
+                    artists: info.artists,
+                    uri: info.uri || row.uri
+                }) : null;
+                const openLfm = (lfm) => {
+                    if (lfm?.artistName && lfm?.trackName) {
+                        window.open(buildLastFmWebUrl(lfm.artistName, lfm.trackName, Boolean(lfm.noRedirect)), '_blank', 'noopener,noreferrer');
+                    } else {
+                        showNotification("Last.fm track URL not found.", true);
+                    }
+                };
+                const syncLfm = toLfm(resolveTrackMetaInfoSync());
+                if (syncLfm?.artistName && syncLfm?.trackName) {
+                    openLfm(syncLfm);
+                    return;
+                }
+                (async () => {
+                    let lfm = toLfm(await resolveTrackMetaInfo());
+                    if ((!lfm?.artistName || !lfm?.trackName) && row.id) {
+                        const meta = await idb.get('trackMetadata', row.id) || await fetchInternalTrackMetadata(row.id);
+                        if (meta) lfm = toLfm({ name: meta.name, artistName: meta.artists?.[0]?.name, artists: meta.artists, uri: meta.uri || row.uri });
+                    }
+                    openLfm(lfm);
+                })();
+            };
+            return `${modPrefix} to open on Last.fm`;
+        }
+
+        if (action === 'openGenreDetails') {
+            el.classList.add('sp-col-clickable');
+            el.onclick = async (e) => {
+                if (!guardEvent(e)) return;
+                let track = null;
+                if (isLocal) {
+                    const info = await resolveTrackMetaInfo();
+                    if (info) {
+                        track = {
+                            name: info.name,
+                            artists: info.artists?.length ? info.artists : [{ name: info.artistName || "Unknown Artist" }],
+                            album: info.album || { name: info.albumName || "" },
+                            uri: info.uri || row.uri
+                        };
+                    }
+                } else if (row.id) {
+                    track = existingMetaMap.get(row.id) || await idb.get('trackMetadata', row.id) || await fetchInternalTrackMetadata(row.id);
+                    if (!track) {
+                        const info = await resolveTrackMetaInfo();
+                        if (info) track = { name: info.name, artists: info.artists || [], album: info.album || { name: info.albumName || "" }, uri: info.uri || row.uri };
+                    }
+                }
+                if (track) {
+                    if (!track.uri && row.uri) track = { ...track, uri: row.uri };
+                    const artistName = track.artists?.[0]?.name || "Unknown Artist";
+                    const coverUrl = track.album?.images?.length > 1
+                        ? (track.album.images[1]?.url || track.album.images[0]?.url)
+                        : (track.album?.images?.[0]?.url || row.element?.querySelector('img')?.src || "");
+                    showGenreDetailsModal(fetchDisplayGenres(track), track.name, artistName, coverUrl, track.uri || row.uri, track);
+                } else {
+                    showNotification("Could not fetch track details.", true);
+                }
+            };
+            return `${modPrefix} for Genre Details`;
+        }
+
+        if (action === 'openAlbum') {
+            if (isLocal) return '';
+            if (config.type === 'trueReleaseDate') {
+                if (!displayRes || displayRes.isMissing) return '';
+                el.classList.add('sp-col-clickable');
+                el.onclick = async (e) => {
+                    if (!guardEvent(e)) return;
+                    const trdObj = extra.trdObj;
+                    if (trdObj?.albumId) {
+                        Spicetify.Platform.History.push(`/album/${trdObj.albumId.split(':').pop()}`);
+                        return;
+                    }
+                    try {
+                        const tInfo = extra.trackInfo || row.trackInfo || getTrackDataObject(row.element);
+                        if (!tInfo) { showNotification("Album not found.", true); return; }
+                        const trackObjForFetch = { id: row.id, trackId: row.id, name: tInfo.name, uri: tInfo.uri || row.uri, artists: tInfo.artists, track: tInfo, playCount: getExtraColMem('playCounts', row.id, CACHE_EXPIRE_PLAYCOUNTS) || "N/A", album: tInfo.album, albumId: tInfo.album?.id || tInfo.albumId };
+                        const freshR = await getTrackDetailsWithTrueReleaseDate(trackObjForFetch, true);
+                        const rawClickAlbId = freshR.trueAlbumId || trackObjForFetch.albumId;
+                        const clickAlbId = rawClickAlbId ? rawClickAlbId.split(':').pop() : null;
+                        if (clickAlbId) Spicetify.Platform.History.push(`/album/${clickAlbId}`);
+                        else showNotification("Album not found.", true);
+                    } catch (_) {
+                        showNotification("Failed to find album.", true);
+                    }
+                };
+                return `${modPrefix} to open album`;
+            }
+            if (isAlbumPage) return '';
+            el.classList.add('sp-col-clickable');
+            el.onclick = async (e) => {
+                if (!guardEvent(e)) return;
+                const tInfo = extra.trackInfo || row.trackInfo;
+                let albId = row.props?.album?.id || row.props?.album?.uri?.split(':')[2] || tInfo?.album?.id || tInfo?.album?.uri?.split(':')[2];
+                if (!albId && row.element) {
+                    const lazyProps = getTrackDataObject(row.element);
+                    albId = lazyProps?.album?.id || lazyProps?.album?.uri?.split(':')[2];
+                }
+                if (!albId && row.id) {
+                    const meta = existingMetaMap.get(row.id) || await idb.get('trackMetadata', row.id);
+                    albId = meta?.album?.id || meta?.album?.uri?.split(':')[2] || meta?.albumId;
+                }
+                if (!albId && row.id) {
+                    const meta = await fetchInternalTrackMetadata(row.id);
+                    albId = meta?.album?.id || meta?.album?.uri?.split(':')[2];
+                }
+                const cleanAlbId = albId ? albId.split(':').pop() : null;
+                if (cleanAlbId) Spicetify.Platform.History.push(`/album/${cleanAlbId}`);
                 else showNotification("Album not found.", true);
-            } catch (_) {
-                showNotification("Failed to find album.", true);
-            }
-        };
+            };
+            return `${modPrefix} to open album`;
+        }
+
+        if (action === 'openArtist') {
+            if (isLocal) return '';
+            el.classList.add('sp-col-clickable');
+            el.onclick = async (e) => {
+                if (!guardEvent(e)) return;
+                let artistUri = (config.type === 'artistMonthlyListeners' && displayRes?.chosenArtist?.uri)
+                    ? displayRes.chosenArtist.uri
+                    : (getRowArtists(row)?.[0]?.uri || null);
+                if (!artistUri && row.element) {
+                    const lazyProps = getTrackDataObject(row.element);
+                    artistUri = extractArtistsFromSource(lazyProps?.artists)?.[0]?.uri || null;
+                }
+                if (!artistUri && row.id) {
+                    const meta = existingMetaMap.get(row.id) || await idb.get('trackMetadata', row.id) || await fetchInternalTrackMetadata(row.id);
+                    artistUri = extractArtistsFromSource(meta?.artists)?.[0]?.uri || null;
+                }
+                const artId = artistUri ? artistUri.split(':').pop() : null;
+                if (artId) Spicetify.Platform.History.push(`/artist/${artId}`);
+                else showNotification("Artist not found.", true);
+            };
+            return `${modPrefix} to open artist`;
+        }
+
+        return '';
     };
 
-    const getMemColValue = (type, id, lfmKey) => {
+    const getMemColValue = (config, row, allowIncompleteDiff = false) => {
+        const type = config.type;
+        const id = row.id;
+        const lfmKey = row.lfmKey;
         if (type === 'playCount') {
             let v = getExtraColMem('playCounts', id, CACHE_EXPIRE_PLAYCOUNTS);
             if (v === "N/A") v = getExtraColMem('playCounts', id, 5 * 60 * 1000);
@@ -72857,33 +75130,64 @@ shadowRoot.innerHTML = `
             const cached = getExtraColMem('trueReleaseDates', id, CACHE_EXPIRE_RELEASE_DATE);
             if (cached !== undefined) {
                 const trdObj = (cached && typeof cached === 'object') ? cached : { date: cached };
-                return { val: trdObj.date, trdObj };
+                const albDate = config.opts?.markEditionDiff ? getExtraColMem('releaseDates', id, CACHE_EXPIRE_RELEASE_DATE) : null;
+                if (config.opts?.markEditionDiff && albDate === undefined && !allowIncompleteDiff) {
+                    return { val: undefined };
+                }
+                return { val: trdObj.date, trdObj, precision: trdObj.precision || null, albumDate: albDate && albDate !== '―' ? albDate : null };
             }
             return { val: undefined };
+        }
+        if (type === 'releaseType') {
+            let rt = getExtraColMem('releaseTypes', id, CACHE_EXPIRE_METADATA);
+            if (rt?._missing) rt = getExtraColMem('releaseTypes', id, 5 * 60 * 1000);
+            if (rt === undefined) return { val: undefined };
+            if (rt?._missing) return { val: "―" };
+            return { val: rt };
+        }
+        if (type === 'artistMonthlyListeners') {
+            const artists = getRowArtists(row);
+            if (artists === null) return { val: undefined };
+            if (artists.length === 0) return { val: "―" };
+            const resolved = [];
+            for (const a of artists) {
+                const aid = a.uri.split(':')[2];
+                let ml = aid ? getExtraColMem('artistMonthlyListeners', aid, CACHE_EXPIRE_ARTIST_LISTENERS) : -1;
+                if (ml === -1 && aid) ml = getExtraColMem('artistMonthlyListeners', aid, 5 * 60 * 1000);
+                if (ml === undefined) return { val: undefined };
+                if (typeof ml === 'number' && Number.isFinite(ml) && ml >= 0) {
+                    resolved.push({ uri: a.uri, name: a.name, ml });
+                }
+            }
+            return { val: resolved.length > 0 ? { artists: resolved } : "―" };
         }
         if (type === 'scrobbles') return { val: lfmKey ? getExtraColMem('scrobbles', lfmKey, CACHE_EXPIRE_GLOBAL_SCROBBLES) : undefined };
         if (type === 'personalScrobbles') return { val: lfmKey ? getExtraColMem('personalScrobbles', lfmKey, CACHE_EXPIRE_PERSONAL_SCROBBLES) : undefined };
         if (type === 'lastScrobbled') return { val: lfmKey ? getExtraColMem('lastScrobbled', lfmKey, CACHE_EXPIRE_PERSONAL_SCROBBLES) : undefined };
         if (type === 'popularity') return { val: getExtraColMem('popularity', id, CACHE_EXPIRE_METADATA) };
-        if (tempoKeyTypes.has(type)) {
+        if (isColTempoKey(config)) {
             const full = getExtraColMem('aiStats', id, CACHE_EXPIRE_AI_DATA);
             if (full && !full._missing) {
-                return { val: type === 'key' ? full : ((full.tempo != null && full.tempo > 0) ? full.tempo : "―") };
+                if (type === 'key' || type === 'djInfo') return { val: full };
+                return { val: (full.tempo != null && full.tempo > 0) ? full.tempo : "―" };
             }
             let tk = getExtraColMem('tempoKey', id, CACHE_EXPIRE_AI_DATA);
             if (tk?._missing) tk = getExtraColMem('tempoKey', id, 5 * 60 * 1000);
             if (tk) {
                 if (tk._missing) return { val: "―" };
-                return { val: type === 'key' ? tk : ((tk.tempo != null && tk.tempo > 0) ? tk.tempo : "―") };
+                if (type === 'key' || type === 'djInfo') return { val: tk };
+                return { val: (tk.tempo != null && tk.tempo > 0) ? tk.tempo : "―" };
             }
             return { val: undefined };
         }
-        if (fullAudioTypes.has(type)) {
+        if (isColFullAudio(config)) {
             let stats = getExtraColMem('aiStats', id, CACHE_EXPIRE_AI_DATA);
             if (stats?._missing) stats = getExtraColMem('aiStats', id, 5 * 60 * 1000);
             if (stats) {
                 if (stats._missing) return { val: "―" };
-                return { val: type === 'djInfo' ? stats : (stats[type] ?? "―") };
+                if (type === 'djInfo') return { val: stats };
+                const v = stats[type];
+                return { val: (typeof v === 'number' && Number.isFinite(v)) ? v : "―" };
             }
             return { val: undefined };
         }
@@ -72892,23 +75196,21 @@ shadowRoot.innerHTML = `
 
     const paintCell = (row, config, dEl, val, extra = {}) => {
         if (!dEl || dEl.dataset.spProcessed || !isRowValid(row.element, row.uri)) return;
-        const tInfo = extra.trackInfo || row.trackInfo;
-        if ((config.type === 'scrobbles' || config.type === 'personalScrobbles' || config.type === 'lastScrobbled') && tInfo) {
-            bindLfmClick(dEl, tInfo);
+        const isLfmErr = (config.type === 'scrobbles' || config.type === 'personalScrobbles' || config.type === 'lastScrobbled') && val === -1;
+        const displayVal = isLfmErr ? { error: "Track not found on Last.fm", errorLabel: "N/A" } : val;
+        const dispOpts = {};
+        if (config.type === 'playCount') {
+            dispOpts.isPlayable = (Number(val) === 0) ? getTrackRowPlayable(row.element, row.props) : true;
         }
-        if (config.type === 'releaseDate' && val && val !== '―' && !isAlbumPage) {
-            bindReleaseDateClick(dEl, row.id, row.props, tInfo, row.element);
+        if (config.type === 'trueReleaseDate') {
+            if (extra.precision) dispOpts.precision = extra.precision;
+            if (extra.albumDate) dispOpts.albumDate = extra.albumDate;
         }
-        if (config.type === 'trueReleaseDate' && val && val !== '―' && tInfo) {
-            bindTrueReleaseDateClick(dEl, row.id, tInfo, extra.trdObj, () => getExtraColMem('playCounts', row.id, CACHE_EXPIRE_PLAYCOUNTS));
-        }
-        if ((config.type === 'scrobbles' || config.type === 'personalScrobbles' || config.type === 'lastScrobbled') && val === -1) {
-            updateDisplay(dEl, { error: "Track not found on Last.fm", errorLabel: "N/A" }, config.type, config.format);
-        } else if (config.type === 'playCount') {
-            const isPlayable = (Number(val) === 0) ? getTrackRowPlayable(row.element, row.props) : true;
-            updateDisplay(dEl, val, config.type, config.format, { isPlayable });
-        } else {
-            updateDisplay(dEl, val, config.type, config.format);
+        const displayRes = updateDisplay(dEl, displayVal, config.type, config.opts, dispOpts);
+        const clickHint = bindExtraColClickAction(dEl, config, row, displayRes, extra);
+        if (clickHint && !(displayVal && typeof displayVal === 'object' && displayVal.error)) {
+            const tipParts = [displayRes?.tooltip, clickHint].filter(Boolean);
+            if (tipParts.length > 0) dEl.title = tipParts.join('\n');
         }
     };
 
@@ -72940,7 +75242,7 @@ shadowRoot.innerHTML = `
 
             const trackData = getTrackDataObject(trackElement);
             if (!trackData) {
-                for (const { config, dataElement } of pendingLocal) updateDisplay(dataElement, "―", config.type, config.format);
+                for (const { config, dataElement } of pendingLocal) updateDisplay(dataElement, "―", config.type, config.opts);
                 continue;
             }
 
@@ -72948,24 +75250,23 @@ shadowRoot.innerHTML = `
             const cleanedArtistName = rawArtistName.includes(';') ? rawArtistName.split(';')[0].trim() : rawArtistName;
             const localTrackInfo = { name: trackData.name, artistName: cleanedArtistName, artists: [{ name: cleanedArtistName }], albumName: trackData.album?.name, uri: trackData.uri };
             const localLfmKey = hasAnyLfmCol ? getLfmInfo(localTrackInfo)?.key : null;
+            const localRow = { element: trackElement, uri: trackUri, id: null, props: trackData, trackInfo: localTrackInfo, lfmKey: localLfmKey };
             const asyncLocalCols = [];
 
             for (const { config, dataElement } of pendingLocal) {
                 if (config.type === 'scrobbles' || config.type === 'personalScrobbles' || config.type === 'lastScrobbled') {
-                    bindLfmClick(dataElement, localTrackInfo);
                     if ((config.type === 'personalScrobbles' || config.type === 'lastScrobbled') && !hasLfmUser) {
-                        updateDisplay(dataElement, { error: "Set Last.fm username in setting", errorLabel: "No User" }, config.type, config.format);
+                        paintCell(localRow, config, dataElement, { error: "Set Last.fm username in setting", errorLabel: "No User" });
                         continue;
                     }
-                    const { val } = getMemColValue(config.type, trackUri, localLfmKey);
+                    const { val } = getMemColValue(config, localRow);
                     if (val !== undefined && val !== null) {
-                        if (val === -1) updateDisplay(dataElement, { error: "Track not found on Last.fm", errorLabel: "N/A" }, config.type, config.format);
-                        else updateDisplay(dataElement, val, config.type, config.format);
+                        paintCell(localRow, config, dataElement, val);
                     } else {
                         asyncLocalCols.push({ config, dataElement });
                     }
                 } else {
-                    updateDisplay(dataElement, "―", config.type, config.format);
+                    updateDisplay(dataElement, "―", config.type, config.opts);
                 }
             }
 
@@ -72978,21 +75279,21 @@ shadowRoot.innerHTML = `
                             localResolved.scrobbles ??= getTrackDetailsWithScrobbles(localTrackInfo, true, false, false, LFM_PRIORITY.HIGH);
                             const result = await localResolved.scrobbles;
                             if (!isRowValid(trackElement, trackUri)) return;
-                            updateDisplay(dataElement, (result.scrobbles === -1 || result.error) ? { error: result.error || "Track not found on Last.fm", errorLabel: result.errorLabel || "N/A" } : result.scrobbles, config.type, config.format);
+                            paintCell(localRow, config, dataElement, (result.scrobbles === -1 || result.error) ? { error: result.error || "Track not found on Last.fm", errorLabel: result.errorLabel || "N/A" } : result.scrobbles);
                         } else if (config.type === 'personalScrobbles') {
                             localResolved.personalScrobbles ??= getTrackDetailsWithPersonalScrobbles(localTrackInfo, true, false, false, LFM_PRIORITY.HIGH);
                             const result = await localResolved.personalScrobbles;
                             if (!isRowValid(trackElement, trackUri)) return;
-                            updateDisplay(dataElement, (result.personalScrobbles === -1 || result.error) ? { error: result.error || "Track not found on Last.fm", errorLabel: result.errorLabel || "N/A" } : result.personalScrobbles, config.type, config.format);
+                            paintCell(localRow, config, dataElement, (result.personalScrobbles === -1 || result.error) ? { error: result.error || "Track not found on Last.fm", errorLabel: result.errorLabel || "N/A" } : result.personalScrobbles);
                         } else {
                             localResolved.lastScrobbled ??= getTrackDetailsWithLastScrobbled(localTrackInfo, true, LFM_PRIORITY.HIGH);
                             const result = await localResolved.lastScrobbled;
                             if (!isRowValid(trackElement, trackUri)) return;
-                            updateDisplay(dataElement, (result.lastScrobbled === -1 || result.error) ? { error: result.error || "Track not found on Last.fm", errorLabel: result.errorLabel || "N/A" } : result.lastScrobbled, config.type, config.format);
+                            paintCell(localRow, config, dataElement, (result.lastScrobbled === -1 || result.error) ? { error: result.error || "Track not found on Last.fm", errorLabel: result.errorLabel || "N/A" } : result.lastScrobbled);
                         }
                     } catch (_) {
                         if (!isRowValid(trackElement, trackUri)) return;
-                        updateDisplay(dataElement, { error: "Local Load Failed", errorLabel: "Err" }, config.type, config.format);
+                        paintCell(localRow, config, dataElement, { error: "Local Load Failed", errorLabel: "Err" });
                         trackElement.setAttribute('data-sp-fetch-failed', 'true');
                     }
                 });
@@ -73026,17 +75327,16 @@ shadowRoot.innerHTML = `
                 allArtists: trackInfo.artists?.map(a => a.name).join(', ')
             })?.key : null;
 
-            const rowObj = { element: trackElement, uri: trackUri, id, props, trackInfo, lfmKey, asyncCols: [] };
+            const rowObj = { element: trackElement, uri: trackUri, id, props, trackInfo, lfmKey, artistEntries: null, asyncCols: [] };
 
             for (const { config, dataElement } of pendingCols) {
                 if ((config.type === 'personalScrobbles' || config.type === 'lastScrobbled') && !hasLfmUser) {
-                    if (trackInfo) bindLfmClick(dataElement, trackInfo);
-                    updateDisplay(dataElement, { error: "Set Last.fm username in setting", errorLabel: "No User" }, config.type, config.format);
+                    paintCell(rowObj, config, dataElement, { error: "Set Last.fm username in setting", errorLabel: "No User" });
                     continue;
                 }
-                const { val, trdObj } = getMemColValue(config.type, id, lfmKey);
-                if (val !== undefined && val !== null) {
-                    paintCell(rowObj, config, dataElement, val, { trdObj });
+                const memRes = getMemColValue(config, rowObj);
+                if (memRes.val !== undefined && memRes.val !== null) {
+                    paintCell(rowObj, config, dataElement, memRes.val, memRes);
                 } else {
                     rowObj.asyncCols.push({ config, dataElement });
                 }
@@ -73062,7 +75362,7 @@ shadowRoot.innerHTML = `
         for (const row of spotifyTracksToProcess) {
             if (!isRowValid(row.element, row.uri)) continue;
             for (const { config, dataElement } of row.asyncCols) {
-                if (!dataElement.dataset.spProcessed && pred(config.type, row)) {
+                if (!dataElement.dataset.spProcessed && pred(config, row)) {
                     out.add(row.id);
                     break;
                 }
@@ -73071,37 +75371,71 @@ shadowRoot.innerHTML = `
         return Array.from(out);
     };
 
-    const paintFromMemForIds = (ids, pred, extraById = null) => {
+    const paintFromMemForIds = (ids, pred, extraById = null, allowIncompleteDiff = false) => {
         for (const id of ids) {
             const rows = rowsById.get(id);
             if (!rows) continue;
             for (const row of rows) {
                 if (!isRowValid(row.element, row.uri)) continue;
                 for (const { config, dataElement } of row.asyncCols) {
-                    if (dataElement.dataset.spProcessed || !pred(config.type)) continue;
-                    const { val, trdObj } = getMemColValue(config.type, row.id, row.lfmKey);
-                    if (val !== undefined && val !== null) {
-                        paintCell(row, config, dataElement, val, { trdObj: trdObj || extraById?.get(id) });
+                    if (dataElement.dataset.spProcessed || !pred(config)) continue;
+                    const memRes = getMemColValue(config, row, allowIncompleteDiff);
+                    if (memRes.val !== undefined && memRes.val !== null) {
+                        paintCell(row, config, dataElement, memRes.val, { ...memRes, trdObj: memRes.trdObj || extraById?.get(id) });
                     }
                 }
             }
         }
     };
 
-    const existingMetaMap = new Map();
-    const trdIdbMap = new Map();
+    const paintArtistMlRows = () => {
+        for (const row of spotifyTracksToProcess) {
+            if (!isRowValid(row.element, row.uri)) continue;
+            for (const { config, dataElement } of row.asyncCols) {
+                if (dataElement.dataset.spProcessed || config.type !== 'artistMonthlyListeners') continue;
+                const memRes = getMemColValue(config, row);
+                if (memRes.val !== undefined && memRes.val !== null) {
+                    paintCell(row, config, dataElement, memRes.val, memRes);
+                }
+            }
+        }
+    };
+
+    const collectMissingArtistUris = () => {
+        const uris = new Set();
+        for (const row of spotifyTracksToProcess) {
+            if (!isRowValid(row.element, row.uri)) continue;
+            const hasPendingAml = row.asyncCols.some(({ config, dataElement }) => !dataElement.dataset.spProcessed && config.type === 'artistMonthlyListeners');
+            if (!hasPendingAml) continue;
+            const artists = getRowArtists(row);
+            if (!artists) continue;
+            for (const a of artists) {
+                const aid = a.uri.split(':')[2];
+                if (!aid) continue;
+                let ml = getExtraColMem('artistMonthlyListeners', aid, CACHE_EXPIRE_ARTIST_LISTENERS);
+                if (ml === -1) ml = getExtraColMem('artistMonthlyListeners', aid, 5 * 60 * 1000);
+                if (ml === undefined) uris.add(a.uri);
+            }
+        }
+        return Array.from(uris);
+    };
 
     try {
-        const pcIdbIds = hasType('playCount') ? collectPendingIds(t => t === 'playCount') : [];
-        const rdIdbIds = hasType('releaseDate') ? collectPendingIds(t => t === 'releaseDate') : [];
-        const popIdbIds = hasType('popularity') ? collectPendingIds(t => t === 'popularity') : [];
-        const trdIdbIds = hasType('trueReleaseDate') ? collectPendingIds(t => t === 'trueReleaseDate') : [];
-        const tkIdbIds = hasTempoKeyCol ? collectPendingIds(t => tempoKeyTypes.has(t)) : [];
-        const fullAudioIdbIds = hasFullAudioCol ? collectPendingIds(t => fullAudioTypes.has(t)) : [];
-        const needMetaForNoPropsIds = (hasAnyLfm || hasType('trueReleaseDate'))
-            ? collectPendingIds((t, r) => !r.trackInfo && (t === 'trueReleaseDate' || t === 'scrobbles' || t === 'personalScrobbles' || t === 'lastScrobbled'))
+        const pcIdbIds = hasType('playCount') ? collectPendingIds(c => c.type === 'playCount') : [];
+        const rdIdbIds = hasReleaseDateNeed ? collectPendingIds((c, r) => c.type === 'releaseDate' || (c.type === 'trueReleaseDate' && c.opts?.markEditionDiff && getExtraColMem('releaseDates', r.id, CACHE_EXPIRE_RELEASE_DATE) === undefined)) : [];
+        const popIdbIds = hasType('popularity') ? collectPendingIds(c => c.type === 'popularity') : [];
+        const rtIdbIds = hasReleaseType ? collectPendingIds(c => c.type === 'releaseType') : [];
+        const trdIdbIds = hasType('trueReleaseDate') ? collectPendingIds(c => c.type === 'trueReleaseDate') : [];
+        const tkIdbIds = hasTempoKeyCol ? collectPendingIds(c => isColTempoKey(c)) : [];
+        const fullAudioIdbIds = hasFullAudioCol ? collectPendingIds(c => isColFullAudio(c)) : [];
+        const needMetaForNoPropsIds = (hasAnyLfm || hasType('trueReleaseDate') || hasArtistML)
+            ? collectPendingIds((c, r) => {
+                if (c.type === 'artistMonthlyListeners') return getRowArtists(r) === null;
+                return !r.trackInfo && (c.type === 'trueReleaseDate' || c.type === 'scrobbles' || c.type === 'personalScrobbles' || c.type === 'lastScrobbled');
+            })
             : [];
-        const metaIdbIds = [...new Set([...popIdbIds, ...needMetaForNoPropsIds])];
+        const metaIdbIds = [...new Set([...popIdbIds, ...rtIdbIds, ...needMetaForNoPropsIds])];
+        const initialArtistMlUris = hasArtistML ? collectMissingArtistUris() : [];
 
         const knownLfmScrobbleKeys = new Set();
         const knownLfmPersonalKeys = new Set();
@@ -73127,16 +75461,18 @@ shadowRoot.innerHTML = `
                 for (const [id, pc] of map.entries()) {
                     if (pc !== undefined && pc !== null && pc !== "N/A") setExtraColMem('playCounts', id, pc);
                 }
-                paintFromMemForIds(pcIdbIds, t => t === 'playCount');
+                paintFromMemForIds(pcIdbIds, c => c.type === 'playCount');
             }));
         }
         if (rdIdbIds.length) {
             idbTasks.push(idb.getMany('releaseDates', rdIdbIds, CACHE_EXPIRE_RELEASE_DATE).then(map => {
                 for (const [id, rd] of map.entries()) {
-                    const d = (rd && typeof rd === 'object' && rd.date !== undefined) ? rd.date : rd;
+                    const d = (rd && typeof rd === 'object' && rd.date !== undefined)
+                        ? normalizeReleaseDateWithPrecision(rd.date, rd.precision)
+                        : rd;
                     if (d !== undefined && d !== null) setExtraColMem('releaseDates', id, d);
                 }
-                paintFromMemForIds(rdIdbIds, t => t === 'releaseDate');
+                paintFromMemForIds(rdIdbIds, c => c.type === 'releaseDate' || (c.type === 'trueReleaseDate' && c.opts?.markEditionDiff));
             }));
         }
         if (metaIdbIds.length) {
@@ -73145,6 +75481,7 @@ shadowRoot.innerHTML = `
                     if (!meta) continue;
                     existingMetaMap.set(id, meta);
                     if (meta.popularity !== undefined && meta.popularity !== null) setExtraColMem('popularity', id, meta.popularity);
+                    if (meta.albumType) setExtraColMem('releaseTypes', id, { albumType: meta.albumType, albumName: meta.albumName || meta.album?.name || '' });
                     const rows = rowsById.get(id);
                     if (rows) {
                         for (const row of rows) {
@@ -73153,7 +75490,7 @@ shadowRoot.innerHTML = `
                                     name: meta.name,
                                     artists: meta.artists,
                                     artistName: meta.artists[0]?.name,
-                                    albumName: meta.album?.name,
+                                    albumName: meta.album?.name || meta.albumName,
                                     album: meta.album,
                                     uri: meta.uri || row.uri
                                 };
@@ -73170,7 +75507,17 @@ shadowRoot.innerHTML = `
                         }
                     }
                 }
-                if (popIdbIds.length) paintFromMemForIds(popIdbIds, t => t === 'popularity');
+                if (popIdbIds.length) paintFromMemForIds(popIdbIds, c => c.type === 'popularity');
+                if (rtIdbIds.length) paintFromMemForIds(rtIdbIds, c => c.type === 'releaseType');
+            }));
+        }
+        if (initialArtistMlUris.length) {
+            const initialArtistIds = initialArtistMlUris.map(u => u.split(':')[2]).filter(Boolean);
+            idbTasks.push(idb.getMany('artistMonthlyListeners', initialArtistIds, CACHE_EXPIRE_ARTIST_LISTENERS).then(map => {
+                for (const [aid, val] of map.entries()) {
+                    if (typeof val === 'number' && Number.isFinite(val)) setExtraColMem('artistMonthlyListeners', aid, val);
+                }
+                paintArtistMlRows();
             }));
         }
         if (trdIdbIds.length) {
@@ -73181,7 +75528,7 @@ shadowRoot.innerHTML = `
                         setExtraColMem('trueReleaseDates', id, cached);
                     }
                 }
-                paintFromMemForIds(trdIdbIds, t => t === 'trueReleaseDate', trdIdbMap);
+                paintFromMemForIds(trdIdbIds, c => c.type === 'trueReleaseDate', trdIdbMap);
             }));
         }
         if (fullAudioIdbIds.length || tkIdbIds.length) {
@@ -73206,8 +75553,8 @@ shadowRoot.innerHTML = `
                     const tkRaw = map.get(tkKeys[i]);
                     if (tkRaw && typeof tkRaw === 'object') setExtraColMem('tempoKey', id, tkRaw);
                 }
-                if (fullAudioIdbIds.length) paintFromMemForIds(fullAudioIdbIds, t => fullAudioTypes.has(t));
-                if (tkIdbIds.length) paintFromMemForIds(tkIdbIds, t => tempoKeyTypes.has(t));
+                if (fullAudioIdbIds.length) paintFromMemForIds(fullAudioIdbIds, c => isColFullAudio(c));
+                if (tkIdbIds.length) paintFromMemForIds(tkIdbIds, c => isColTempoKey(c));
             }));
         }
         const paintLfmIdbMap = (map, type, storeKey, extract) => {
@@ -73237,6 +75584,18 @@ shadowRoot.innerHTML = `
 
         if (idbTasks.length) await Promise.all(idbTasks);
 
+        if (hasArtistML) {
+            const newlyDiscoveredArtistUris = collectMissingArtistUris().filter(u => !initialArtistMlUris.includes(u));
+            if (newlyDiscoveredArtistUris.length) {
+                const newlyIds = newlyDiscoveredArtistUris.map(u => u.split(':')[2]).filter(Boolean);
+                const extraMlMap = await idb.getMany('artistMonthlyListeners', newlyIds, CACHE_EXPIRE_ARTIST_LISTENERS);
+                for (const [aid, val] of extraMlMap.entries()) {
+                    if (typeof val === 'number' && Number.isFinite(val)) setExtraColMem('artistMonthlyListeners', aid, val);
+                }
+            }
+            paintArtistMlRows();
+        }
+
         if (needMetaForNoPropsIds.length && hasAnyLfm) {
             const extraScrobble = new Set();
             const extraPersonal = new Set();
@@ -73261,12 +75620,13 @@ shadowRoot.innerHTML = `
         }
 
         const netTasks = [];
-        const missPC = hasType('playCount') ? collectPendingIds(t => t === 'playCount') : [];
-        const missRD = hasType('releaseDate') ? collectPendingIds(t => t === 'releaseDate') : [];
-        const missPop = hasType('popularity') ? collectPendingIds(t => t === 'popularity') : [];
-        const missCore = [...new Set([...missRD, ...missPop])];
-        const missTK = hasTempoKeyCol ? collectPendingIds(t => tempoKeyTypes.has(t)) : [];
-        const missFullAudio = hasFullAudioCol ? collectPendingIds(t => fullAudioTypes.has(t)) : [];
+        const missPC = hasType('playCount') ? collectPendingIds(c => c.type === 'playCount') : [];
+        const missRD = hasReleaseDateNeed ? collectPendingIds((c, r) => c.type === 'releaseDate' || (c.type === 'trueReleaseDate' && c.opts?.markEditionDiff && getExtraColMem('releaseDates', r.id, CACHE_EXPIRE_RELEASE_DATE) === undefined)) : [];
+        const missPop = hasType('popularity') ? collectPendingIds(c => c.type === 'popularity') : [];
+        const missRT = hasReleaseType ? collectPendingIds(c => c.type === 'releaseType') : [];
+        const missCore = [...new Set([...missRD, ...missPop, ...missRT])];
+        const missTK = hasTempoKeyCol ? collectPendingIds(c => isColTempoKey(c)) : [];
+        const missFullAudio = hasFullAudioCol ? collectPendingIds(c => isColFullAudio(c)) : [];
 
         if (missPC.length || missCore.length || missTK.length) {
             netTasks.push((async () => {
@@ -73295,6 +75655,7 @@ shadowRoot.innerHTML = `
                 const CHUNK = 500;
                 const espJobs = [];
                 const maxLen = Math.max(fetchPC.length, fetchCore.length, fetchTK.length);
+                const isCoreType = (c) => c.type === 'releaseDate' || c.type === 'popularity' || c.type === 'releaseType' || (c.type === 'trueReleaseDate' && c.opts?.markEditionDiff);
                 for (let i = 0; i < maxLen; i += CHUNK) {
                     const pcSlice = fetchPC.slice(i, i + CHUNK);
                     const coreSlice = fetchCore.slice(i, i + CHUNK);
@@ -73302,9 +75663,9 @@ shadowRoot.innerHTML = `
                     const p = fetchFastExtraColsEsperanto({ playCountIds: pcSlice, coreIds: coreSlice, tempoKeyIds: tkSlice, existingMetaMap })
                         .then(res => {
                             if (!res.ok) espOk = false;
-                            if (pcSlice.length) paintFromMemForIds(pcSlice, t => t === 'playCount');
-                            if (coreSlice.length) paintFromMemForIds(coreSlice, t => t === 'releaseDate' || t === 'popularity');
-                            if (tkSlice.length) paintFromMemForIds(tkSlice, t => tempoKeyTypes.has(t));
+                            if (pcSlice.length) paintFromMemForIds(pcSlice, c => c.type === 'playCount');
+                            if (coreSlice.length) paintFromMemForIds(coreSlice, isCoreType);
+                            if (tkSlice.length) paintFromMemForIds(tkSlice, c => isColTempoKey(c));
                             return res;
                         });
                     if (pcSlice.length) registerExtraColInFlight('playCounts', pcSlice, p);
@@ -73315,15 +75676,15 @@ shadowRoot.innerHTML = `
 
                 if (waitPromises.size) {
                     await Promise.allSettled(Array.from(waitPromises));
-                    if (missPC.length) paintFromMemForIds(missPC, t => t === 'playCount');
-                    if (missCore.length) paintFromMemForIds(missCore, t => t === 'releaseDate' || t === 'popularity');
-                    if (missTK.length) paintFromMemForIds(missTK, t => tempoKeyTypes.has(t));
+                    if (missPC.length) paintFromMemForIds(missPC, c => c.type === 'playCount');
+                    if (missCore.length) paintFromMemForIds(missCore, isCoreType);
+                    if (missTK.length) paintFromMemForIds(missTK, c => isColTempoKey(c));
                 }
                 if (espJobs.length) await Promise.all(espJobs);
 
-                const stillMissPC = missPC.length ? collectPendingIds(t => t === 'playCount').filter(id => missPC.includes(id)) : [];
-                const stillMissCore = missCore.length ? collectPendingIds(t => t === 'releaseDate' || t === 'popularity').filter(id => missCore.includes(id)) : [];
-                const stillMissTK = missTK.length ? collectPendingIds(t => tempoKeyTypes.has(t)).filter(id => missTK.includes(id)) : [];
+                const stillMissPC = missPC.length ? collectPendingIds(c => c.type === 'playCount').filter(id => missPC.includes(id)) : [];
+                const stillMissCore = missCore.length ? collectPendingIds(c => c.type === 'releaseDate' || c.type === 'popularity' || c.type === 'releaseType').filter(id => missCore.includes(id)) : [];
+                const stillMissTK = missTK.length ? collectPendingIds(c => isColTempoKey(c)).filter(id => missTK.includes(id)) : [];
 
                 const fbTasks = [];
                 if (stillMissPC.length) {
@@ -73341,10 +75702,10 @@ shadowRoot.innerHTML = `
                                     const val = r?.playCount ?? "N/A";
                                     if (val !== "N/A" && val !== undefined) await setCachedPlayCount(id, val);
                                     else setExtraColMem('playCounts', id, "N/A");
-                                    paintFromMemForIds([id], t => t === 'playCount');
+                                    paintFromMemForIds([id], c => c.type === 'playCount');
                                 } catch (_) {
                                     setExtraColMem('playCounts', id, "N/A");
-                                    paintFromMemForIds([id], t => t === 'playCount');
+                                    paintFromMemForIds([id], c => c.type === 'playCount');
                                 }
                             }
                         };
@@ -73360,16 +75721,18 @@ shadowRoot.innerHTML = `
                                 try {
                                     const t = await fetchInternalTrackMetadata(id);
                                     if (t) {
-                                        const merged = mergeTrackCacheData(existingMetaMap.get(id), t, !existingMetaMap.get(id)?.album?.album_type);
+                                        const merged = mergeTrackCacheData(existingMetaMap.get(id), t, Boolean(t.albumType || t.album?.album_type));
                                         idb.set('trackMetadata', t.id, merged).catch(() => {});
                                         if (t.popularity !== undefined && t.popularity !== null) setExtraColMem('popularity', id, t.popularity);
-                                        if (t.album?.release_date) await setCachedReleaseDate(id, t.album.release_date);
+                                        if (t.album?.release_date) await setCachedReleaseDate(id, t.album.release_date, t.track_number || 0, t.disc_number || 1, t.album?.release_date_precision || null);
+                                        const albType = merged?.albumType || t.album?.album_type || t.albumType || null;
+                                        if (albType) setExtraColMem('releaseTypes', id, { albumType: albType, albumName: merged?.albumName || t.album?.name || '' });
                                     }
-                                    paintFromMemForIds([id], t => t === 'releaseDate' || t === 'popularity');
+                                    paintFromMemForIds([id], isCoreType);
                                     for (const row of (rowsById.get(id) || [])) {
                                         if (!isRowValid(row.element, row.uri)) continue;
                                         for (const { config, dataElement } of row.asyncCols) {
-                                            if (!dataElement.dataset.spProcessed && (config.type === 'releaseDate' || config.type === 'popularity')) {
+                                            if (!dataElement.dataset.spProcessed && (config.type === 'releaseDate' || config.type === 'popularity' || config.type === 'releaseType')) {
                                                 paintCell(row, config, dataElement, "―");
                                             }
                                         }
@@ -73403,10 +75766,63 @@ shadowRoot.innerHTML = `
                         } else {
                             for (const id of stillMissTK) setExtraColMem('tempoKey', id, { _missing: true });
                         }
-                        paintFromMemForIds(stillMissTK, t => tempoKeyTypes.has(t));
+                        paintFromMemForIds(stillMissTK, c => isColTempoKey(c));
                     })());
                 }
                 if (fbTasks.length) await Promise.all(fbTasks);
+                if (needRdForDiff && missRD.length) {
+                    paintFromMemForIds(missRD, c => c.type === 'trueReleaseDate', trdIdbMap, true);
+                }
+            })());
+        }
+
+        if (hasArtistML) {
+            netTasks.push((async () => {
+                const needArtistsTrackIds = collectPendingIds((c, r) => c.type === 'artistMonthlyListeners' && getRowArtists(r) === null);
+                if (needArtistsTrackIds.length) {
+                    try {
+                        const coreMap = await fetchCoreMetadataBatch(needArtistsTrackIds.map(id => `spotify:track:${id}`));
+                        for (const id of needArtistsTrackIds) {
+                            const meta = coreMap.get(`spotify:track:${id}`);
+                            if (meta) existingMetaMap.set(id, meta);
+                            const rows = rowsById.get(id) || [];
+                            for (const row of rows) {
+                                const extracted = extractArtistsFromSource(meta?.artists);
+                                row.artistEntries = extracted || [];
+                            }
+                        }
+                    } catch (_) {
+                        for (const id of needArtistsTrackIds) {
+                            for (const row of (rowsById.get(id) || [])) row.artistEntries = [];
+                        }
+                    }
+                }
+                paintArtistMlRows();
+                const missUris = collectMissingArtistUris();
+                if (!missUris.length) return;
+                const waitP = new Set();
+                const fetchUris = [];
+                for (const u of missUris) {
+                    const aid = u.split(':')[2];
+                    const p = aid ? extraColInFlight.artistMonthlyListeners.get(aid) : null;
+                    if (p) waitP.add(p);
+                    else if (aid) fetchUris.push(u);
+                }
+                const fetchIds = fetchUris.map(u => u.split(':')[2]);
+                const runFetch = fetchUris.length
+                    ? registerExtraColInFlight('artistMonthlyListeners', fetchIds, fetchArtistMonthlyListenersBatch(fetchUris).then(mlMap => {
+                        for (const u of fetchUris) {
+                            const aid = u.split(':')[2];
+                            const v = mlMap?.get(u);
+                            if (aid && (typeof v !== 'number' || !Number.isFinite(v))) {
+                                setExtraColMem('artistMonthlyListeners', aid, -1);
+                            }
+                        }
+                    }))
+                    : null;
+                if (waitP.size) await Promise.allSettled(Array.from(waitP));
+                if (runFetch) await runFetch;
+                paintArtistMlRows();
             })());
         }
 
@@ -73428,13 +75844,13 @@ shadowRoot.innerHTML = `
                     })) : null;
                     if (waitP.size) await Promise.allSettled(Array.from(waitP));
                     if (runNew) await runNew;
-                    paintFromMemForIds(missFullAudio, t => fullAudioTypes.has(t) || tempoKeyTypes.has(t));
+                    paintFromMemForIds(missFullAudio, c => isColFullAudio(c) || isColTempoKey(c));
                 } catch (_) {}
             })());
         }
 
         const slowTypes = new Set(['trueReleaseDate', 'scrobbles', 'personalScrobbles', 'lastScrobbled']);
-        const missSlowIds = (hasType('trueReleaseDate') || hasAnyLfm) ? collectPendingIds(t => slowTypes.has(t)) : [];
+        const missSlowIds = (hasType('trueReleaseDate') || hasAnyLfm) ? collectPendingIds(c => slowTypes.has(c.type)) : [];
         if (missSlowIds.length) {
             netTasks.push((async () => {
                 const albumIdFromUrl = isAlbumPage ? currentUri.split(':')[2] : null;
@@ -73462,9 +75878,11 @@ shadowRoot.innerHTML = `
                     } else {
                         t = await fetchInternalTrackMetadata(id);
                         if (t) {
-                            const merged = mergeTrackCacheData(cachedMeta, t, !cachedMeta?.album?.album_type);
+                            const merged = mergeTrackCacheData(cachedMeta, t, Boolean(t.albumType || t.album?.album_type));
                             idb.set('trackMetadata', t.id, merged).catch(() => {});
                             if (t.popularity !== undefined && t.popularity !== null) setExtraColMem('popularity', t.id, t.popularity);
+                            const albType = merged?.albumType || t.album?.album_type || t.albumType || null;
+                            if (albType) setExtraColMem('releaseTypes', t.id, { albumType: albType, albumName: merged?.albumName || t.album?.name || '' });
                         }
                     }
                     if (!t) return;
@@ -73482,9 +75900,11 @@ shadowRoot.innerHTML = `
                     if (activeSlowTypes.has('trueReleaseDate')) {
                         const trackObjForFetch = { id, trackId: id, albumId: t.album?.id || albumIdFromUrl, name: t.name, uri: info.uri, artists: t.artists, track: t, playCount: getExtraColMem('playCounts', id, CACHE_EXPIRE_PLAYCOUNTS) || "N/A" };
                         const r = await getTrackDetailsWithTrueReleaseDate(trackObjForFetch);
-                        const trdCached = r?.trueReleaseDate ? { date: r.trueReleaseDate, albumId: r._exactAlbumIdFound ? r.trueAlbumId : null } : null;
+                        const trdPrecision = r?.trueReleaseDatePrecision || r?.precision || (r?.trueReleaseDate ? inferDatePrecision(r.trueReleaseDate) : null);
+                        const trdCached = r?.trueReleaseDate ? { date: r.trueReleaseDate, precision: trdPrecision, albumId: r._exactAlbumIdFound ? r.trueAlbumId : null } : null;
                         if (trdCached) setExtraColMem('trueReleaseDates', id, trdCached);
-                        resolved.trueReleaseDate = { val: r?.trueReleaseDate ?? "―", trdObj: trdCached };
+                        const albDate = getExtraColMem('releaseDates', id, CACHE_EXPIRE_RELEASE_DATE) || t.album?.release_date || null;
+                        resolved.trueReleaseDate = { val: r?.trueReleaseDate ?? "―", trdObj: trdCached, precision: trdPrecision, albumDate: albDate && albDate !== '―' ? albDate : null };
                     }
                     if (activeSlowTypes.has('scrobbles') && resolved.scrobbles === undefined) {
                         const r = await getTrackDetailsWithScrobbles(info, true, false, false, LFM_PRIORITY.HIGH);
@@ -73516,7 +75936,7 @@ shadowRoot.innerHTML = `
                         for (const { config, dataElement } of row.asyncCols) {
                             if (dataElement.dataset.spProcessed || !slowTypes.has(config.type)) continue;
                             if (config.type === 'trueReleaseDate' && resolved.trueReleaseDate) {
-                                paintCell(row, config, dataElement, resolved.trueReleaseDate.val, { trackInfo: info, trdObj: resolved.trueReleaseDate.trdObj });
+                                paintCell(row, config, dataElement, resolved.trueReleaseDate.val, { trackInfo: info, trdObj: resolved.trueReleaseDate.trdObj, precision: resolved.trueReleaseDate.precision, albumDate: resolved.trueReleaseDate.albumDate });
                             } else if (resolved[config.type] !== undefined) {
                                 paintCell(row, config, dataElement, resolved[config.type], { trackInfo: info });
                             }
@@ -73542,79 +75962,32 @@ shadowRoot.innerHTML = `
     }
   }
 
-  function updateDisplay(element, value, type, formatOverride = null, options = null) {
-    if (!element) return;
+  function updateDisplay(element, value, type, formatOrOpts = null, options = null) {
+    if (!element) return null;
     element.dataset.spProcessed = "true";
 
     if (value && typeof value === 'object' && value.error) {
         const label = escapeHtml(value.errorLabel || "Error");
         const errText = escapeHtml(value.error);
         element.innerHTML = `<span class="sort-play-failed-cell">${label}<span class="sort-play-tooltip">${errText}</span></span>`;
-        return;
+        return { text: value.errorLabel || "Error", html: null, copyText: '', isMissing: true, tooltip: value.error || '' };
     }
 
-    let displayValue = "";
-
-    if (type === 'playCount') {
-        if (value === null || value === undefined || value === "―" || value === "N/A") {
-            displayValue = "―";
-        } else {
-            const num = Number(value);
-            if (!Number.isFinite(num) || num < 0) displayValue = "―";
-            else if (num === 0) {
-                const fmt = formatOverride || 'raw';
-                displayValue = options?.isPlayable === false ? "―" : ((fmt === 'abbreviated' || fmt === 'rounded_abbreviated') ? '<1K' : '<1,000');
-            } else {
-                displayValue = formatExtraColumnNumber(num, formatOverride || 'raw');
-            }
-        }
-    } else if (type === 'personalScrobbles') {
-        if (value === "―") {
-            displayValue = "―";
-        } else if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
-            const mode = formatOverride || myScrobblesDisplayMode;
-            if (mode === 'sign') displayValue = value > 0 ? '\u2705' : "―";
-            else displayValue = formatExtraColumnNumber(value, mode === 'abbreviated' ? 'abbreviated' : 'raw', true);
-        } else {
-            displayValue = "Err";
-        }
-    } else if (type === 'lastScrobbled') {
-        displayValue = formatLastScrobbled(value, formatOverride || lastScrobbledFormat);
-    } else if (type === 'scrobbles') {
-        if (value === "―") {
-            displayValue = "―";
-        } else if (value !== null && value !== undefined && !isNaN(Number(value)) && Number(value) >= 0) {
-            displayValue = formatExtraColumnNumber(value, formatOverride || 'raw', true);
-        } else {
-            displayValue = "Err";
-        }
-    } else if (type === 'releaseDate' || type === 'trueReleaseDate') {
-        displayValue = formatReleaseDate(value, formatOverride || releaseDateFormat);
-    } else if (type === 'addedAt') {
-        displayValue = formatSpotifyDateAdded(value);
-    } else if (type === 'djInfo') {
-        if (value && typeof value === 'object') {
-            const parts = [];
-            const k = formatKey(value.key_raw, value.mode, formatOverride || keyDisplayMode, value.camelot);
-            if (k && k !== '―') parts.push(k);
-            if (typeof value.tempo === 'number' && Number.isFinite(value.tempo) && value.tempo > 0) parts.push(`${value.tempo}♫`);
-            if (typeof value.energy === 'number' && Number.isFinite(value.energy)) parts.push(`E${value.energy}`);
-            displayValue = parts.length > 0 ? parts.join(' | ') : "―";
-        } else {
-            displayValue = "―";
-        }
-    } else if (type === 'key') {
-        if (value && typeof value === 'object') displayValue = formatKey(value.key_raw, value.mode, formatOverride || keyDisplayMode, value.camelot);
-        else if (value !== null && value !== undefined) displayValue = String(value);
-        else displayValue = "―";
-    } else if (type === 'tempo') {
-        const tNum = Number(value);
-        displayValue = (value !== null && value !== undefined && value !== "―" && Number.isFinite(tNum) && tNum > 0) ? String(value) : "―";
-    } else if (['energy', 'danceability', 'valence', 'popularity'].includes(type)) {
-        displayValue = (value !== null && value !== undefined) ? String(value) : "―";
+    if (type === 'addedAt') {
+        const txt = formatSpotifyDateAdded(value);
+        element.textContent = txt;
+        return { text: txt, html: null, copyText: txt, isMissing: false, tooltip: '' };
     }
 
-    element.textContent = displayValue;
+    const effOpts = getExtraColumnEffectiveOptions(type, formatOrOpts);
+    const res = formatUnifiedDataDisplay(type, value, effOpts, { mode: 'ec', ...(options || {}) });
+    if (res.html) element.innerHTML = res.html;
+    else element.textContent = res.text;
+
+    const tipParts = [res.tooltip, options?.clickHint].filter(Boolean);
+    if (tipParts.length > 0) element.title = tipParts.join('\n');
+    else element.removeAttribute('title');
+    return res;
   }
 
   function updateTracklist() {
@@ -74121,7 +76494,7 @@ shadowRoot.innerHTML = `
 
     const endMinW = (showLikeButton && likeButtonConfig?.trackRows) ? 142 : 120;
     const containerW = tracklist_.clientWidth || headerRow.clientWidth || 0;
-    const headerSig = allHeaders.map(el => el.classList.contains('sp-extra-col-header') ? `e:${el.dataset.spColId}:${el.dataset.spColType}:${el.dataset.spColFmtBucket || ''}` : `n:${getNativeColumnType(el)}`).join(',');
+    const headerSig = allHeaders.map(el => el.classList.contains('sp-extra-col-header') ? `e:${el.dataset.spColId}:${el.dataset.spColType}:${el.dataset.spColFmtBucket || ''}:${el.querySelector('.sort-play-col-title')?.textContent || ''}` : `n:${getNativeColumnType(el)}`).join(',');
     const layoutKey = `${context}|${Math.round(containerW / 4)}|${endMinW}|${headerSig}`;
     if (!force && tracklist_._spLayoutKey === layoutKey && tracklist_._spLayout && tracklist_.getAttribute('data-sp-grid') === context) {
       return tracklist_._spLayout;
@@ -74143,7 +76516,8 @@ shadowRoot.innerHTML = `
       let weight;
       let fmtBucket = '';
       if (isExtra) {
-        const sizing = getExtraColumnSizing(colType, colFmt);
+        const colObj = getExtraColumnById(context, colId);
+        const sizing = getExtraColumnSizing(colType, colObj ? getExtraColumnEffectiveOptions(colObj) : colFmt, colObj?.label || '');
         minW = sizing.minW;
         weight = sizing.weight;
         fmtBucket = sizing.fmtBucket;
@@ -74372,7 +76746,7 @@ shadowRoot.innerHTML = `
     headerColumn.className = 'main-trackList-rowSectionVariable sp-extra-col-header';
     headerColumn.dataset.spColId = col.id;
     headerColumn.dataset.spColType = col.type;
-    headerColumn.dataset.spColFormat = col.format || '';
+    headerColumn.dataset.spColFormat = col.optSig || '';
     headerColumn.dataset.spColFmtBucket = col.fmtBucket || '';
     headerColumn.dataset.spSlot = col.id;
     if (col.align === 'left' || col.align === 'right') headerColumn.dataset.spAlign = col.align;
@@ -74458,9 +76832,9 @@ shadowRoot.innerHTML = `
       if (!el) {
         el = createExtraColumnHeaderEl(col, context);
       } else {
-        if (el.dataset.spColType !== col.type || (el.dataset.spColFormat || '') !== (col.format || '')) {
+        if (el.dataset.spColType !== col.type || (el.dataset.spColFormat || '') !== (col.optSig || '')) {
           el.dataset.spColType = col.type;
-          el.dataset.spColFormat = col.format || '';
+          el.dataset.spColFormat = col.optSig || '';
           el.dataset.spColFmtBucket = col.fmtBucket || '';
           tracklist_.querySelectorAll(`[data-sp-col-val="${col.id}"]`).forEach(resetExtraColumnCell);
         } else if ((el.dataset.spColFmtBucket || '') !== (col.fmtBucket || '')) {
