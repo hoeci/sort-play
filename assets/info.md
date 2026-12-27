@@ -17,13 +17,13 @@
 ## ⚡️ Features
 
 ### ➕ Comprehensive Sorting
-Sort playlists, albums, and artists by Global Play Count, Popularity, Release Date, True Release Date, Artist & Release Date, Last.fm Scrobbles, My Scrobbles, Scrobble Range, Last Scrobbled, Taste Match, Energy Wave, Liked Status, Album Color, and audio features (Tempo, Key, Energy, etc.).
+Sort playlists, albums, and artists by Global Play Count, Popularity, Monthly Listeners, Release Date, True Release Date, Artist & Date, Last.fm Scrobbles, My Scrobbles, Scrobble Range, Last Scrobbled, Taste Match, Energy Wave, Liked Status, Album Color, and audio features (Tempo, Key, Energy, etc.).
 
 ### ➕ Quick Filters
 Clean, filter, and audit your playlists with one-click actions and interactive review modals. Audit exact and possible duplicates in the Duplicate Tracks Manager, inspect and remove regionally unavailable tracks, keep one track per artist, filter by followed artists, isolate release types, filter by liked status, remove trashed songs (Trashbin), or exclude tracks from other playlists and folders.
 
 ### ➕ Extra Data Columns
-Add up to two extra data columns to playlists or search views, and one to albums/artists. Display Play Count, Release Date, True Release Date, Scrobbles, My Scrobbles, Last Scrobbled, Key, BPM, Popularity, Energy, Danceability, Valence, and DJ Info with custom formatting.
+Add unlimited extra data columns to playlists, search views, albums, and artists with custom formatting, resizing, and in-view playlist sorting. Display Play Count, Release/True Release Date, Release Type, Popularity, Monthly Listeners, Language, Taste Match, Scrobbles, Key, BPM, DJ Info, and audio features.
 
 ### ➕ Player & Utilities
 Old Like Button returns the heart icon in track lists, player bar, and Now Playing views. Display Now Playing Data and Interactive Genre Tags in the player bar. Genre Blacklist automatically skips tracks during playback based on customizable genre rules.
@@ -38,28 +38,31 @@ Load complete collections from all releases with intelligent deduplication that 
 Intelligent Shuffle prevents artist repeats. Vibe & Flow Shuffle, if enabled, creates dynamic listening journeys based on energy and mood.
 
 ### ➕ Dedicated Playlist Creation
-Generate My Top Tracks, New Releases from Followed Artists, Discovery Mixes (Recent Taste, All-Time Taste, Pure Discovery), Random Genre Explorer, and Last.fm Generators (Infinite Vibe, Tastemaker Profile, Neighbors Mix) with automated updates, custom appearances, and customizable limits.
+Generate My Top Tracks, New Releases from Followed Artists, Discovery Mixes (Recent Taste, All-Time Taste, Pure Discovery), Random Genre Explorer, and Last.fm Generators (Infinite Vibe, New Horizons, Tastemaker Profile, Neighbors Mix) with automated updates, custom appearances, and customizable limits.
 
 ### ➕ Dynamic Playlists
-Self-updating playlists from multiple sources with automated scheduling. Apply custom sorting and filter by track status, range rules, keywords, and genres. Choose Replace, Merge, or Append update modes with track sampling.
+Self-updating playlists from multiple sources with automated scheduling. Apply custom sorting and filter by track status, range rules, keywords, genres, and languages. Choose Replace, Merge, or Append update modes with track sampling.
 
 ### ➕ Playlist Analyzer
-Get visual insights and charts for any playlist, album, or artist. Includes Top Artists & Albums Treemaps, Quick Stats, Timeline & Eras (release year distributions), Vibe Maps (including a Heatmap of Positivity vs. Energy), Audio Profiles (Radar charts, Tempo, Musical Keys), and a Setting Predictor.
+Get visual insights and charts for any playlist, album, or artist. Includes Top Artists & Albums Treemaps, Top Genres, Languages, Stream Tiers, Quick Stats, Timeline & Eras (release year distributions), Vibe Maps (including a Heatmap of Positivity vs. Energy), Audio Profiles (Radar charts, Tempo, Musical Keys), and a Setting Predictor.
 
 ### ➕ Vibe Filter
-Filter tracks across 9 distinct vibe categories (Workout, Party, Focus, Chill, Drive, Morning, Gaming, Rainy, Pregame) using an interactive grid or mixer. Dial in exact percentages for each vibe and adjust match strictness (Broad, Balanced, Strict) to craft the perfect playlist.
+Filter tracks across 9 distinct vibe categories (Hype, Party, Focus, Chill, Drive, Morning, Gaming, Rainy, Festival) using an interactive grid or mixer. Dial in exact percentages for each vibe and adjust match strictness (Broad, Balanced, Strict) to craft the perfect playlist.
 
 ### ➕ Advanced Custom Filter
-Filter by range sliders (Release Date, Date Added, Duration, Play Count, Popularity, Scrobbles, Audio Features), harmonic keys (Camelot wheel), track versions & status, release types, and keywords. Apply quick actions (deduplication, one track per artist) and view results in an interactive tracklist with an integrated mini-player.
+Filter by range sliders (Release Date, Date Added, Duration, Play Count, Popularity, Scrobbles, Audio Features), harmonic keys (Camelot), track versions & status, release types, languages, and keywords. Apply quick actions (deduplication, one track per artist) and view results in an interactive tracklist with an integrated mini-player.
 
 ### ➕ Genre Filtering
-Filter by genre using Spotify Track data (with optional toggles for Last.fm, Deezer, and EveryNoise). Browse with track counts, search, include/exclude modes, and "match all" option.
+Filter by genre using Spotify track/artist genres and Every Noise by default (with optional toggles for Last.fm and Deezer). Browse with track counts, search, include/exclude modes, and "match all" option.
+
+### ➕ Language Filter
+Filter any playlist, album, or artist by detected track language with include/exclude controls, search, and quick helpers. Preview results with a built-in mini-player, choose a sort order, and save, queue, or remove excluded tracks.
 
 ### ➕ AI Pick
 Use AI to select specific songs from your current list based on natural language prompts. Powered by Google Gemini with customizable instructions, model selection, and data toggles.
 
 ### ➕ Local File Integration
-Fully supported across sorting, custom/genre filtering, dynamic playlists, and analysis tools. Automatic conversion to Spotify tracks when processing. Dedicated tool converts Local Files library to a Spotify playlist with detailed export reports.
+Fully supported across sorting, filtering, dynamic playlists, and analysis tools, with automatic conversion to Spotify tracks when processing. Dedicated tool converts your Local Files library to a Spotify playlist with detailed export reports.
 
 ### ➕ Flexible Output Options
 Save as new playlist, modify current playlist while preserving "Date Added" dates, add to queue. Configure playlist privacy and automatic titling. Automatic playlist organization into "Sort-Play Library" folder.
