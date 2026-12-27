@@ -12,7 +12,7 @@
     return;
   }
 
-  const SORT_PLAY_VERSION = "6.19.0";
+  const SORT_PLAY_VERSION = "6.20.0";
 
   const SCHEDULER_INTERVAL_MINUTES = 10;
   const RANDOM_GENRE_HISTORY_SIZE = 200;
@@ -152,6 +152,7 @@
   const STORAGE_KEY_DEDICATED_OVERRIDES = "sort-play-dedicated-overrides";
   const STORAGE_KEY_BACKUP_UNAVAILABLE_ON_REMOVE = "sort-play-backup-unavailable-on-remove";
   const STORAGE_KEY_BACKUP_DUPLICATES_ON_REMOVE = "sort-play-backup-duplicates-on-remove";
+  const STORAGE_KEY_BACKUP_LANGUAGE_ON_REMOVE = "sort-play-backup-language-on-remove";
   const STORAGE_KEY_GENRE_BLACKLIST = "sort-play-genre-blacklist";
   const STORAGE_KEY_GENRE_BLACKLIST_ENABLED = "sort-play-genre-blacklist-enabled";
   const STORAGE_KEY_GENRE_BLACKLIST_NOTIFY = "sort-play-genre-blacklist-notify";
@@ -220,18 +221,16 @@
     STORAGE_KEY_CF_FETCH_LASTFM, STORAGE_KEY_COLUMN_LAYOUT,
     STORAGE_KEY_CF_RELEASE_DATE_FORMAT, STORAGE_KEY_CF_MY_SCROBBLES_MODE, STORAGE_KEY_CF_KEY_MODE,
     STORAGE_KEY_PRESERVE_DATE_ADDED, STORAGE_KEY_DEDICATED_OVERRIDES, STORAGE_KEY_BACKUP_UNAVAILABLE_ON_REMOVE,
-    STORAGE_KEY_BACKUP_DUPLICATES_ON_REMOVE, STORAGE_KEY_GENRE_BLACKLIST, STORAGE_KEY_GENRE_BLACKLIST_ENABLED,
+    STORAGE_KEY_BACKUP_DUPLICATES_ON_REMOVE, STORAGE_KEY_BACKUP_LANGUAGE_ON_REMOVE, STORAGE_KEY_GENRE_BLACKLIST, STORAGE_KEY_GENRE_BLACKLIST_ENABLED,
     STORAGE_KEY_GENRE_BLACKLIST_NOTIFY, STORAGE_KEY_GENRE_BLACKLIST_PROTECT_LIKED, STORAGE_KEY_GENRE_BLACKLIST_CONFIG,
     STORAGE_KEY_ANALYSIS_GENRE_SOURCES, STORAGE_KEY_NOTIFICATION_CONFIG
   ];
   const AI_MODELS = [
-    { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro", requiresCustomKey: true },
     { id: "gemini-flash-latest", label: "Gemini Flash Latest", requiresCustomKey: false },
-    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", requiresCustomKey: false },
-    { id: "gemini-3.7-flash", label: "Gemini 3.7 Flash", requiresCustomKey: false },
-    { id: "gemini-flash-lite-latest", label: "Gemini Flash-Lite Latest", requiresCustomKey: false }
+    { id: "gemini-flash-lite-latest", label: "Gemini Flash-Lite Latest", requiresCustomKey: false },
+    { id: "gemini-pro-latest", label: "Gemini Pro Latest", requiresCustomKey: true }
   ];
-  const DEFAULT_AI_MODEL = AI_MODELS[1].id;
+  const DEFAULT_AI_MODEL = AI_MODELS[0].id;
   const DEFAULT_FR_CONFIG = { keywords: [], filterMode: 'exclude', matchWholeWord: false, filterTitle: true, filterAlbum: true, versions: { live: 'all', remix: 'all', acoustic: 'all', instrumental: 'all' }, artistFilterMode: 'exclude', selectedArtists: [], releaseDateMode: 'standard' };
   const STRICT_VERSION_REGEX_STR = "(?:\\(|\\[|-).*?\\b";
   const STRICT_LIVE_REGEX = new RegExp(STRICT_VERSION_REGEX_STR + "live\\b.*?(?:\\)|\\]|$)", "i");
@@ -257,6 +256,7 @@
     releaseDate: { label: 'Rel. Date', fullLabel: 'Release Date', weight: 1.5, minW: 98, numeric: true },
     trueReleaseDate: { label: 'True Date', fullLabel: 'True Release Date', weight: 1.5, minW: 98, numeric: true },
     releaseType: { label: 'Type', fullLabel: 'Release Type', weight: 1.0, minW: 68 },
+    language: { label: 'Language', fullLabel: 'Language', weight: 1.25, minW: 84 },
     scrobbles: { label: 'Scrobbles', fullLabel: 'Scrobbles', weight: 1.65, minW: 98, numeric: true },
     personalScrobbles: { label: 'My Scrobbles', fullLabel: 'My Scrobbles', weight: 1.4, minW: 96, numeric: true },
     lastScrobbled: { label: 'Last Played', fullLabel: 'Last Scrobbled', weight: 1.65, minW: 108 },
@@ -275,7 +275,7 @@
   };
   const DATA_TYPE_GROUPS = [
     { label: 'Spotify Stats', types: ['playCount', 'popularity', 'artistMonthlyListeners'] },
-    { label: 'Release Info', types: ['releaseDate', 'trueReleaseDate', 'releaseType'] },
+    { label: 'Track & Release Info', types: ['releaseDate', 'trueReleaseDate', 'releaseType', 'language'] },
     { label: 'Last.fm', types: ['scrobbles', 'personalScrobbles', 'lastScrobbled'] },
     { label: 'Personalized', types: ['tasteMatch'] },
     { label: 'Audio / DJ', types: ['djInfo', 'key', 'tempo', 'energy', 'danceability', 'valence', 'acousticness', 'instrumentalness', 'speechiness', 'liveness', 'loudness'] }
@@ -341,12 +341,19 @@
       { value: 'standard_camelot', label: 'Std + Camelot' }
     ],
     tasteMatch: [
-      { value: 'bar', label: 'Mini Bar' },
-      { value: 'bars', label: 'Spotify Bars' },
       { value: 'percentage', label: 'Percentage (86%)' },
       { value: 'raw', label: 'Raw (86)' },
       { value: 'tier', label: 'Tier (Strong)' },
+      { value: 'bar', label: 'Mini Bar' },
+      { value: 'bars', label: 'Spotify Bars' },
       { value: 'dot', label: 'Scaling Dot' }
+    ],
+    language: [
+      { value: 'full', label: 'Full (Japanese)' },
+      { value: 'native', label: 'Native (日本語)' },
+      { value: 'short', label: 'Short Code (JA)' },
+      { value: 'badge', label: 'Badge (JA)' },
+      { value: 'full_code', label: 'Name + Code (Japanese (JA))' }
     ]
   };
   const spNumberFormatter = new Intl.NumberFormat('en-US');
@@ -359,6 +366,7 @@
     releaseDates: new Map(),
     trueReleaseDates: new Map(),
     releaseTypes: new Map(),
+    languages: new Map(),
     artistMonthlyListeners: new Map(),
     scrobbles: new Map(),
     personalScrobbles: new Map(),
@@ -381,7 +389,7 @@
   let lastCommitFetch = 0;
   let addToQueueEnabled = false; 
   let createPlaylistAfterSort = true; 
-  let sortCurrentPlaylistEnabled = false;
+  let sortCurrentPlaylistEnabled = true;
   let createPlaylistPrivate = true;
   let openPlaylistAfterSortEnabled = false;
   let placePlaylistsInFolder = false;
@@ -390,7 +398,7 @@
   let changeDescriptionOnCreate = true;
   let changeTitleOnModify = false;
   let changeDescriptionOnModify = true;
-  let overwriteCustomDescription = true;
+  let overwriteCustomDescription = false;
   let setDedicatedPlaylistCovers = true;
   let selectedAiModel = DEFAULT_AI_MODEL;
   let topTracksLimit = 100;
@@ -548,6 +556,7 @@
   let updateDebounceTimeout;
   let mountLikeButton_debounceTimer = null;
   let mountLikeButton_isRunning = false;
+  let mountLikeButton_pendingUri = null;
   let mountLikeButton_failedAttempts = 0;
   let lastFmContextMenuItem = null;
   let lastFmArtistContextMenuItem = null;
@@ -1994,62 +2003,932 @@
       return isCountryOnly_Set.has(lowerTag);
   }
 
-  const IGNORED_LANGUAGE_CODES = new Set(["zxx", "und", "mul", "mis"]);
+  const LANGUAGE_CODE_INSTRUMENTAL = "zxx";
+  const LANGUAGE_CODE_MULTILINGUAL = "mul";
+  const LANGUAGE_CODE_UNKNOWN = "und";
+  const IGNORED_LANGUAGE_CODES = new Set([LANGUAGE_CODE_INSTRUMENTAL, LANGUAGE_CODE_UNKNOWN, LANGUAGE_CODE_MULTILINGUAL, "mis"]);
   const LANGUAGE_CODE_ALIASES = {
-      cmn: "zh", zho: "zh", chi: "zh", wuu: "zh", nan: "zh", hak: "zh",
-      nb: "no", nn: "no", nob: "no", nno: "no", nor: "no",
-      fil: "tl", tgl: "tl",
-      pes: "fa", prs: "fa", fas: "fa", per: "fa",
-      arb: "ar", arz: "ar", apc: "ar", ary: "ar", ara: "ar",
-      iw: "he", heb: "he",
-      in: "id", ind: "id",
-      ji: "yi", yid: "yi",
-      zsm: "ms", msa: "ms", may: "ms",
-      eng: "en", spa: "es", fra: "fr", fre: "fr", deu: "de", ger: "de",
-      ita: "it", por: "pt", jpn: "ja", kor: "ko", rus: "ru", tur: "tr",
-      hin: "hi", urd: "ur", pol: "pl", nld: "nl", dut: "nl", swe: "sv",
-      dan: "da", fin: "fi", ell: "el", gre: "el", vie: "vi", tha: "th",
-      ukr: "uk", ces: "cs", cze: "cs", ron: "ro", rum: "ro", hun: "hu",
-      bul: "bg", hrv: "hr", srp: "sr", bos: "bs", slk: "sk", slo: "sk",
-      cat: "ca", eus: "eu", baq: "eu", glg: "gl", lat: "la", afr: "af",
-      swa: "sw", ben: "bn", tam: "ta", tel: "te", pan: "pa", mar: "mr",
-      guj: "gu", kan: "kn", mal: "ml", kat: "ka", geo: "ka", hye: "hy",
-      arm: "hy", aze: "az", kur: "ku", kaz: "kk", uzb: "uz", mon: "mn",
-      est: "et", lav: "lv", lit: "lt", slv: "sl", mkd: "mk", mac: "mk",
-      sqi: "sq", alb: "sq", isl: "is", ice: "is", gle: "ga", gla: "gd",
-      cym: "cy", wel: "cy"
+      aar: "aa", abk: "ab", afr: "af", aka: "ak", tw: "ak", twi: "ak", fat: "ak", amh: "am",
+      ara: "ar", arb: "ar", arz: "ar", apc: "ar", ary: "ar", aeb: "ar", acw: "ar", afb: "ar", ajp: "ar", ars: "ar", acm: "ar", acq: "ar", arq: "ar", apd: "ar", ayl: "ar", acx: "ar", ayn: "ar", ayh: "ar", aec: "ar", abv: "ar", ayp: "ar", shu: "ar",
+      arg: "an", asm: "as", ava: "av", ave: "ae", aym: "ay", ayr: "ay", ayc: "ay", aze: "az", azb: "az", azj: "az",
+      bak: "ba", bam: "bm", bel: "be", ben: "bn", bh: "bho", bih: "bho", bis: "bi", bod: "bo", tib: "bo", bos: "bs", bre: "br", bul: "bg",
+      cat: "ca", ces: "cs", cze: "cs", cha: "ch", che: "ce", chu: "cu", chv: "cv", cor: "kw", cos: "co", cre: "cr", crk: "cr", csw: "cr", cym: "cy", wel: "cy",
+      dan: "da", deu: "de", ger: "de", div: "dv", dzo: "dz",
+      ell: "el", gre: "el", eng: "en", epo: "eo", est: "et", ekk: "et", vro: "et", eus: "eu", baq: "eu", ewe: "ee",
+      fao: "fo", fas: "fa", per: "fa", pes: "fa", prs: "fa", fij: "fj", fin: "fi", fra: "fr", fre: "fr", fry: "fy", ful: "ff", fuc: "ff", fuf: "ff", fuv: "ff",
+      gla: "gd", gle: "ga", glg: "gl", glv: "gv", grn: "gn", gug: "gn", guj: "gu",
+      hat: "ht", hau: "ha", heb: "he", iw: "he", her: "hz", hin: "hi", hmo: "ho", hrv: "hr", scr: "hr", hun: "hu", hye: "hy", arm: "hy", hyw: "hy", xcl: "hy",
+      ibo: "ig", ido: "io", iii: "ii", iku: "iu", ike: "iu", ikt: "iu", ile: "ie", ina: "ia", ind: "id", in: "id", ipk: "ik", isl: "is", ice: "is", ita: "it",
+      jav: "jv", jw: "jv", jpn: "ja",
+      kal: "kl", kan: "kn", kas: "ks", kat: "ka", geo: "ka", kau: "kr", knc: "kr", kaz: "kk", khm: "km", kik: "ki", kin: "rw", kir: "ky", kom: "kv", kpv: "kv", koi: "kv", kon: "kg", kng: "kg", kor: "ko", kua: "kj", kur: "ku", ckb: "ku", kmr: "ku", sdh: "ku",
+      lao: "lo", lat: "la", lav: "lv", lvs: "lv", ltg: "lv", lim: "li", lin: "ln", lit: "lt", ltz: "lb", lub: "lu", lug: "lg",
+      mah: "mh", mal: "ml", mar: "mr", mkd: "mk", mac: "mk", mlg: "mg", plt: "mg", mlt: "mt", mon: "mn", khk: "mn", mvf: "mn", mri: "mi", mao: "mi", msa: "ms", may: "ms", mly: "ms", zsm: "ms", zlm: "ms", mya: "my", bur: "my",
+      nau: "na", nav: "nv", nbl: "nr", nde: "nd", ndo: "ng", nep: "ne", npi: "ne", dty: "ne", nld: "nl", dut: "nl", nb: "no", nn: "no", nob: "no", nno: "no", nor: "no", nya: "ny",
+      oci: "oc", oji: "oj", ori: "or", ory: "or", spv: "or", orm: "om", gaz: "om", hae: "om", oss: "os",
+      pan: "pa", pnb: "pa", pli: "pi", pol: "pl", por: "pt", pus: "ps", pbu: "ps", pst: "ps", pbt: "ps",
+      que: "qu", quz: "qu", quy: "qu", quh: "qu", qvi: "qu",
+      roh: "rm", ron: "ro", rum: "ro", mo: "ro", mol: "ro", run: "rn", rus: "ru",
+      sag: "sg", san: "sa", sh: "hbs", sin: "si", slk: "sk", slo: "sk", slv: "sl", sme: "se", smo: "sm", sna: "sn", snd: "sd", som: "so", sot: "st", spa: "es", sqi: "sq", alb: "sq", als: "sq", aln: "sq", srd: "sc", sro: "sc", src: "sc", srp: "sr", scc: "sr", ssw: "ss", sun: "su", swa: "sw", swh: "sw", swc: "sw", swe: "sv",
+      tah: "ty", tam: "ta", tat: "tt", tel: "te", tgk: "tg", tgl: "tl", fil: "tl", tha: "th", tir: "ti", ton: "to", tsn: "tn", tso: "ts", tuk: "tk", tur: "tr",
+      uig: "ug", ukr: "uk", urd: "ur", uzb: "uz", uzn: "uz", uzs: "uz",
+      ven: "ve", vie: "vi", vol: "vo",
+      wln: "wa", wol: "wo",
+      xho: "xh",
+      yid: "yi", ji: "yi", ydd: "yi", yih: "yi", yor: "yo",
+      zha: "za", zyb: "za", zho: "zh", chi: "zh", cmn: "zh", wuu: "zh", hak: "zh", hsn: "zh", gan: "zh", lzh: "zh", zul: "zu",
+      gom: "kok", knn: "kok", bcl: "bik", dgo: "doi", diq: "zza", kiu: "zza", bgp: "bal", bcc: "bal", bgn: "bal", rwr: "mwr", mve: "mwr",
+      taq: "tmh", thv: "tmh", ttq: "tmh", acf: "gcf", aii: "syr", kbd: "ady", mhr: "chm", mrj: "chm"
   };
   const LANGUAGE_BRIDGE_MAP = {
-      zh: { yue: 0.80 }, yue: { zh: 0.80 },
+      zh: { yue: 0.80, nan: 0.75 }, yue: { zh: 0.80, nan: 0.60 }, nan: { zh: 0.75, yue: 0.60 },
       hi: { ur: 0.85 }, ur: { hi: 0.85 },
       id: { ms: 0.85 }, ms: { id: 0.85 },
-      sr: { hr: 0.90, bs: 0.90 }, hr: { sr: 0.90, bs: 0.90 }, bs: { sr: 0.90, hr: 0.90 },
+      sr: { hr: 0.90, bs: 0.90, hbs: 0.90, cnr: 0.90 },
+      hr: { sr: 0.90, bs: 0.90, hbs: 0.90, cnr: 0.90 },
+      bs: { sr: 0.90, hr: 0.90, hbs: 0.90, cnr: 0.90 },
+      hbs: { sr: 0.90, hr: 0.90, bs: 0.90, cnr: 0.90 },
+      cnr: { sr: 0.90, hr: 0.90, bs: 0.90, hbs: 0.90 },
       cs: { sk: 0.85 }, sk: { cs: 0.85 },
       no: { da: 0.60, sv: 0.60 }, da: { no: 0.60, sv: 0.55 }, sv: { no: 0.60, da: 0.55 },
-      pt: { gl: 0.75 }, gl: { pt: 0.75 }
+      pt: { gl: 0.75 }, gl: { pt: 0.75 },
+      fa: { tg: 0.85 }, tg: { fa: 0.85 },
+      rw: { rn: 0.90 }, rn: { rw: 0.90 },
+      bg: { mk: 0.80 }, mk: { bg: 0.80 },
+      th: { lo: 0.75 }, lo: { th: 0.75 },
+      tr: { az: 0.70 }, az: { tr: 0.70 },
+      nl: { af: 0.70 }, af: { nl: 0.70 },
+      uk: { be: 0.75 }, be: { uk: 0.75 },
+      tt: { ba: 0.85 }, ba: { tt: 0.85 },
+      kk: { ky: 0.75 }, ky: { kk: 0.75 },
+      uz: { ug: 0.75 }, ug: { uz: 0.75 },
+      raj: { mwr: 0.85 }, mwr: { raj: 0.85 },
+      zu: { xh: 0.80, nr: 0.80, nd: 0.80, ss: 0.75 },
+      xh: { zu: 0.80, nr: 0.75, nd: 0.75, ss: 0.70 },
+      nr: { zu: 0.80, xh: 0.75, nd: 0.85, ss: 0.75 },
+      nd: { zu: 0.80, xh: 0.75, nr: 0.85, ss: 0.75 },
+      ss: { zu: 0.75, xh: 0.70, nr: 0.75, nd: 0.75 },
+      st: { tn: 0.80, nso: 0.80 }, tn: { st: 0.80, nso: 0.80 }, nso: { st: 0.80, tn: 0.80 }
   };
+  const LANGUAGE_DISPLAY_OVERRIDES = {
+      hbs: "Serbo-Croatian",
+      tl: "Filipino"
+  };
+  const LANGUAGE_DISPLAY_FALLBACKS = {
+      aa: "Afar", ab: "Abkhazian", ae: "Avestan", av: "Avaric", ba: "Bashkir", bi: "Bislama", bo: "Tibetan",
+      ce: "Chechen", ch: "Chamorro", cr: "Cree", cu: "Church Slavic", cv: "Chuvash", dz: "Dzongkha",
+      ff: "Fula", fj: "Fijian", gv: "Manx", ho: "Hiri Motu", hz: "Herero", ie: "Interlingue",
+      ii: "Sichuan Yi", ik: "Inupiaq", io: "Ido", iu: "Inuktitut", kg: "Kongo", ki: "Kikuyu",
+      kj: "Kuanyama", kl: "Greenlandic", kr: "Kanuri", ks: "Kashmiri", kv: "Komi", kw: "Cornish",
+      li: "Limburgish", lu: "Luba-Katanga", mh: "Marshallese", na: "Nauru", nd: "North Ndebele",
+      ng: "Ndonga", nr: "South Ndebele", nv: "Navajo", oj: "Ojibwa", os: "Ossetic", pi: "Pali",
+      rn: "Rundi", sc: "Sardinian", se: "Northern Sami", sg: "Sango", ss: "Swati", ty: "Tahitian",
+      ve: "Venda", vo: "Volapük", za: "Zhuang",
+      yue: "Cantonese", nan: "Hokkien (Min Nan)", bho: "Bhojpuri",
+      bgc: "Haryanvi", raj: "Rajasthani", jam: "Jamaican Patois", sat: "Santali", gsw: "Swiss German",
+      fon: "Fon", nap: "Neapolitan", scn: "Sicilian", vec: "Venetian", pms: "Piedmontese",
+      lmo: "Lombard", lij: "Ligurian", fur: "Friulian", ast: "Asturian", sco: "Scots",
+      pap: "Papiamento", pcm: "Nigerian Pidgin", mfe: "Mauritian Creole", kea: "Cape Verdean Creole",
+      ceb: "Cebuano", ilo: "Ilocano", hil: "Hiligaynon", war: "Waray", pam: "Kapampangan", bik: "Bikol",
+      min: "Minangkabau", bug: "Buginese", ban: "Balinese", mad: "Madurese", ace: "Acehnese",
+      mai: "Maithili", kok: "Konkani", doi: "Dogri", mni: "Manipuri", brx: "Bodo", mwr: "Marwari",
+      khw: "Khowar", luo: "Luo", gaa: "Ga", vai: "Vai", tiv: "Tiv", yao: "Yao", bin: "Edo",
+      bem: "Bemba", tum: "Tumbuka", nso: "Northern Sotho", zza: "Zaza", glk: "Gilaki",
+      mzn: "Mazanderani", bal: "Balochi", crh: "Crimean Tatar", sah: "Yakut", tyv: "Tuvan",
+      grc: "Ancient Greek", cop: "Coptic", syc: "Syriac", arc: "Aramaic",
+      cnr: "Montenegrin", haw: "Hawaiian", nah: "Nahuatl", rom: "Romani", kab: "Kabyle",
+      chr: "Cherokee", lad: "Ladino", nds: "Low German", bar: "Bavarian", tpi: "Tok Pisin",
+      srn: "Sranan Tongo", kri: "Krio", tlh: "Klingon",
+      non: "Old Norse", tmh: "Tamasheq (Tuareg)", gcf: "Antillean Creole", rcf: "Réunion Creole",
+      crs: "Seychellois Creole", tet: "Tetum", zgh: "Moroccan Tamazight", shi: "Tachelhit",
+      tzm: "Central Atlas Tamazight", bbc: "Batak Toba", bjn: "Banjar", tcy: "Tulu",
+      skr: "Saraiki", syl: "Sylheti", ryu: "Okinawan", hmn: "Hmong", syr: "Assyrian Neo-Aramaic",
+      ady: "Circassian", bua: "Buryat", udm: "Udmurt", chm: "Mari", yua: "Yucatec Maya",
+      arn: "Mapudungun", frc: "Cajun French", lkt: "Lakota", qya: "Quenya", sjn: "Sindarin"
+  };
+  const LANGUAGE_INFO_MAP = {
+      aa: ["Horn of Africa", "Cushitic", "Spoken in Djibouti, Eritrea, and northeastern Ethiopia.", "Qafaraf"],
+      ab: ["Caucasus (Abkhazia)", "Northwest Caucasian", "Spoken along the eastern coast of the Black Sea.", "Аԥсшәа"],
+      ae: ["Ancient Persia (Historical)", "Iranian", "Ancient Iranian liturgical language of Zoroastrian scriptures."],
+      af: ["South Africa & Namibia", "Germanic", "Developed from Dutch in southern Africa."],
+      ak: ["Ghana & Ivory Coast", "Niger-Congo", "Major language group of southern Ghana, including Twi and Fante."],
+      am: ["Ethiopia", "Semitic", "Working language of Ethiopia, written in the Ge'ez script.", "አማርኛ"],
+      an: ["Northeast Spain (Aragon)", "Romance", "Regional Romance language spoken in the Pyrenees valleys of Aragon.", "Aragonés"],
+      ar: ["Middle East & North Africa", "Semitic", "Spoken across the Arab world, encompassing many regional dialects.", "العربية"],
+      as: ["Northeast India (Assam)", "Indo-Aryan", "Official language of Assam in northeastern India.", "অসমীয়া"],
+      av: ["Russia (Dagestan)", "Northeast Caucasian", "Major language of the Dagestan mountains in the North Caucasus.", "Авар мацӀ"],
+      ay: ["Andes (Bolivia & Peru)", "Aymaran", "Indigenous language of the Andean highlands around Lake Titicaca.", "Aymar aru"],
+      az: ["Azerbaijan & Northwest Iran", "Turkic", "Official language of Azerbaijan, closely related to Turkish.", "Azərbaycan"],
+      ba: ["Russia (Bashkortostan)", "Turkic", "Spoken in the southern Ural region of Russia.", "Башҡортса"],
+      be: ["Belarus", "Slavic", "East Slavic language spoken in Belarus.", "Беларуская"],
+      bg: ["Bulgaria", "Slavic", "South Slavic language written in the Cyrillic alphabet.", "Български"],
+      bi: ["Vanuatu", "English creole", "National lingua franca of Vanuatu in the South Pacific."],
+      bm: ["Mali", "Mande", "Widely spoken national language of Mali in West Africa.", "Bamanankan"],
+      bn: ["Bangladesh & Eastern India", "Indo-Aryan", "Official language of Bangladesh and West Bengal.", "বাংলা"],
+      bo: ["Tibet & Himalayas", "Sino-Tibetan", "Spoken across Tibet, Bhutan, Nepal, and parts of northern India.", "བོད་སྐད"],
+      br: ["Northwest France (Brittany)", "Celtic", "Celtic language traditionally spoken in Brittany.", "Brezhoneg"],
+      bs: ["Bosnia and Herzegovina", "Slavic", "South Slavic language mutually intelligible with Croatian and Serbian.", "Bosanski"],
+      ca: ["Northeast Spain & Andorra", "Romance", "Spoken in Catalonia, Valencia, the Balearic Islands, and Andorra.", "Català"],
+      ce: ["Russia (Chechnya)", "Northeast Caucasian", "Spoken in Chechnya and across the North Caucasus.", "Нохчийн"],
+      ch: ["Guam & Northern Mariana Islands", "Austronesian", "Indigenous language of the Mariana Islands in Micronesia.", "Finu' Chamoru"],
+      co: ["Corsica (France)", "Romance", "Regional language of the island of Corsica, close to Tuscan Italian.", "Corsu"],
+      cr: ["Canada", "Algonquian", "Major indigenous language group spoken across central and northern Canada.", "ᓀᐦᐃᔭᐍᐏᐣ"],
+      cs: ["Czechia", "Slavic", "West Slavic language closely related to Slovak.", "Čeština"],
+      cu: ["Eastern Europe (Liturgical)", "Slavic", "Historical Slavic language used in Eastern Orthodox liturgy.", "Словѣньскъ"],
+      cv: ["Russia (Chuvashia)", "Turkic", "Distinctive Turkic language spoken along the Volga River.", "Чӑвашла"],
+      cy: ["Wales (UK)", "Celtic", "Official Celtic language of Wales.", "Cymraeg"],
+      da: ["Denmark", "Germanic", "North Germanic language closely related to Norwegian and Swedish.", "Dansk"],
+      de: ["Germany, Austria & Switzerland", "Germanic", "Widely spoken West Germanic language across Central Europe.", "Deutsch"],
+      dv: ["Maldives", "Indo-Aryan", "Official language of the Maldives, written in the Thaana script.", "ދިވެހި"],
+      dz: ["Bhutan", "Sino-Tibetan", "National language of Bhutan in the eastern Himalayas.", "རྫོང་ཁ"],
+      ee: ["Ghana, Togo & Benin", "Niger-Congo", "Major Gbe language spoken along West Africa's coastal belt.", "Eʋegbe"],
+      el: ["Greece & Cyprus", "Hellenic", "Official language of Greece and Cyprus with millennia of history.", "Ελληνικά"],
+      en: ["Global", "Germanic", "Spoken across the UK, US, Canada, Australia, and worldwide."],
+      eo: ["International", "Constructed", "Created in 1887 as a universal international auxiliary language."],
+      es: ["Spain & Latin America", "Romance", "Official language across Spain and most of Latin America.", "Español"],
+      et: ["Estonia", "Uralic", "Official language of Estonia, closely related to Finnish.", "Eesti"],
+      eu: ["Northern Spain & Southwest France", "Language isolate", "Spoken in the Basque Country, unrelated to any known language family.", "Euskara"],
+      fa: ["Iran, Afghanistan & Tajikistan", "Iranian", "Spoken as Farsi in Iran, Dari in Afghanistan, and Tajik in Tajikistan.", "فارسی"],
+      ff: ["West & Central Africa", "Niger-Congo", "Spoken by Fulani communities across over a dozen African countries.", "Fulfulde"],
+      fi: ["Finland", "Uralic", "Official language of Finland, related to Estonian and Hungarian.", "Suomi"],
+      fj: ["Fiji", "Austronesian", "Official indigenous language of Fiji in the South Pacific.", "Na Vosa Vakaviti"],
+      fo: ["Faroe Islands", "Germanic", "North Germanic island language related to Icelandic.", "Føroyskt"],
+      fr: ["France, Canada & Francophone Africa", "Romance", "Spoken across France, Quebec, Belgium, Switzerland, and Africa.", "Français"],
+      fy: ["Netherlands (Friesland)", "Germanic", "Regional language of the northern Netherlands, close to English.", "Frysk"],
+      ga: ["Ireland", "Celtic", "National Celtic language of Ireland.", "Gaeilge"],
+      gd: ["Scotland", "Celtic", "Traditional Celtic language of the Scottish Highlands and Islands.", "Gàidhlig"],
+      gl: ["Northwest Spain (Galicia)", "Romance", "Regional language of Galicia, closely related to Portuguese.", "Galego"],
+      gn: ["Paraguay & Northern Argentina", "Tupian", "Official indigenous language of Paraguay, widely spoken nationwide.", "Avañe'ẽ"],
+      gu: ["Western India (Gujarat)", "Indo-Aryan", "Official language of Gujarat in western India.", "ગુજરાતી"],
+      gv: ["Isle of Man", "Celtic", "Revived Celtic language native to the Isle of Man.", "Gaelg"],
+      ha: ["West Africa (Nigeria & Niger)", "Afroasiatic", "Major trade and cultural language across West Africa."],
+      he: ["Israel", "Semitic", "Revived ancient Semitic language spoken in Israel.", "עברית"],
+      hi: ["Northern & Central India", "Indo-Aryan", "One of India's most widely spoken languages, written in Devanagari.", "हिन्दी"],
+      ho: ["Papua New Guinea", "Austronesian pidgin", "Official language of Papua New Guinea, centered around Port Moresby."],
+      hr: ["Croatia", "Slavic", "South Slavic language mutually intelligible with Bosnian and Serbian.", "Hrvatski"],
+      ht: ["Haiti", "French creole", "Official language of Haiti, blending French vocabulary with African grammar.", "Kreyòl ayisyen"],
+      hu: ["Hungary", "Uralic", "Official language of Hungary, unrelated to neighboring Slavic and Germanic languages.", "Magyar"],
+      hy: ["Armenia", "Indo-European", "Official language of Armenia with its own historic alphabet.", "Հայերեն"],
+      hz: ["Namibia & Botswana", "Bantu", "Spoken by the Herero people in southwestern Africa.", "Otjiherero"],
+      ia: ["International", "Constructed", "Created in 1951 from shared Romance and Latin vocabulary."],
+      id: ["Indonesia", "Austronesian", "National language of Indonesia, standardized from Malay.", "Bahasa Indonesia"],
+      ie: ["International", "Constructed", "Constructed European auxiliary language originally called Occidental."],
+      ig: ["Southeast Nigeria", "Niger-Congo", "Major language of southeastern Nigeria and the Igbo diaspora.", "Asụsụ Igbo"],
+      ii: ["Southwest China (Sichuan)", "Sino-Tibetan", "Spoken by the Yi people in Sichuan and Yunnan provinces.", "ꆈꌠ꒿"],
+      ik: ["Alaska (USA)", "Inuit", "Indigenous Inuit language of northern and northwestern Alaska.", "Iñupiatun"],
+      io: ["International", "Constructed", "Reformed offshoot of Esperanto created in 1907."],
+      is: ["Iceland", "Germanic", "North Germanic language closely preserving Old Norse grammar.", "Íslenska"],
+      it: ["Italy & Switzerland", "Romance", "Official language of Italy, San Marino, and southern Switzerland.", "Italiano"],
+      iu: ["Northern Canada", "Inuit", "Indigenous Inuit language spoken across Nunavut and the Canadian Arctic.", "ᐃᓄᒃᑎᑐᑦ"],
+      ja: ["Japan", "Japonic", "National language of Japan, written with kanji and kana scripts.", "日本語"],
+      jv: ["Indonesia (Java)", "Austronesian", "Indonesia's most widely spoken regional language, centered on Java.", "Basa Jawa"],
+      ka: ["Georgia (Caucasus)", "Kartvelian", "Official language of Georgia, written in its own distinctive script.", "ქართული"],
+      kg: ["Central Africa (Congo & Angola)", "Bantu", "Bantu language spoken across the Congo River basin.", "Kikongo"],
+      ki: ["Kenya", "Bantu", "Largest indigenous language group in central Kenya.", "Gĩkũyũ"],
+      kj: ["Namibia & Angola", "Bantu", "Bantu language spoken across northern Namibia and southern Angola.", "Oshikwanyama"],
+      kk: ["Kazakhstan & Central Asia", "Turkic", "Official language of Kazakhstan in Central Asia.", "Қазақ тілі"],
+      kl: ["Greenland", "Inuit", "Official Inuit language of Greenland.", "Kalaallisut"],
+      km: ["Cambodia", "Austroasiatic", "Official language of Cambodia with a rich musical and literary tradition.", "ខ្មែរ"],
+      kn: ["Southern India (Karnataka)", "Dravidian", "Classical Dravidian language spoken in Karnataka.", "ಕನ್ನಡ"],
+      ko: ["South & North Korea", "Koreanic", "Official language of Korea, written in the Hangul alphabet.", "한국어"],
+      kr: ["Lake Chad Basin (West Africa)", "Nilo-Saharan", "Spoken around Lake Chad in Nigeria, Niger, and Chad."],
+      ks: ["Kashmir (South Asia)", "Indo-Aryan", "Dardic language spoken in the Kashmir Valley.", "کٲشُر"],
+      ku: ["Kurdistan (Middle East)", "Iranian", "Spoken across parts of Turkey, Iraq, Iran, and Syria.", "Kurdî"],
+      kv: ["Northern Russia", "Uralic", "Uralic language spoken in the Komi Republic west of the Urals.", "Коми кыв"],
+      kw: ["Southwest England (Cornwall)", "Celtic", "Revived Celtic language of Cornwall, related to Welsh and Breton.", "Kernewek"],
+      ky: ["Kyrgyzstan", "Turkic", "Official language of Kyrgyzstan in Central Asia.", "Кыргызча"],
+      la: ["Historical / Classical", "Italic", "Classical language of ancient Rome, still used in choral and liturgical music.", "Latina"],
+      lb: ["Luxembourg", "Germanic", "National language of Luxembourg, related to German.", "Lëtzebuergesch"],
+      lg: ["Uganda", "Bantu", "Widely spoken language of central Uganda and Kampala.", "Luganda"],
+      li: ["Netherlands, Belgium & Germany", "Germanic", "Regional language spoken across the Limburg border region.", "Limburgs"],
+      ln: ["DR Congo & Republic of the Congo", "Bantu", "Major cultural and musical lingua franca of Congolese rumba and soukous.", "Lingála"],
+      lo: ["Laos", "Kra-Dai", "Official language of Laos, closely related to Thai.", "ລາວ"],
+      lt: ["Lithuania", "Baltic", "Official language of Lithuania, one of the oldest living Indo-European languages.", "Lietuvių"],
+      lu: ["DR Congo", "Bantu", "National language spoken in southern Democratic Republic of the Congo.", "Tshiluba"],
+      lv: ["Latvia", "Baltic", "Official language of Latvia, related to Lithuanian.", "Latviešu"],
+      mg: ["Madagascar", "Austronesian", "National language of Madagascar, related to languages of Borneo."],
+      mh: ["Marshall Islands", "Austronesian", "Official language of the Marshall Islands in Micronesia.", "Kajin M̧ajeļ"],
+      mi: ["New Zealand", "Austronesian", "Indigenous Polynesian language of New Zealand.", "Te Reo Māori"],
+      mk: ["North Macedonia", "Slavic", "South Slavic language closely related to Bulgarian.", "Македонски"],
+      ml: ["Southern India (Kerala)", "Dravidian", "Official Dravidian language of Kerala in southwestern India.", "മലയാളം"],
+      mn: ["Mongolia & Inner Mongolia", "Mongolic", "Official language of Mongolia, known for throat-singing and folk traditions.", "Монгол"],
+      mr: ["Western India (Maharashtra)", "Indo-Aryan", "Official language of Maharashtra, including Mumbai and Pune.", "मराठी"],
+      ms: ["Malaysia, Brunei & Singapore", "Austronesian", "Official language of Malaysia and Brunei, closely aligned with Indonesian.", "Bahasa Melayu"],
+      mt: ["Malta", "Semitic", "Official language of Malta, blending Semitic roots with Italian and English.", "Malti"],
+      my: ["Myanmar", "Sino-Tibetan", "Official language of Myanmar, written in a circular script.", "မြန်မာဘာသာ"],
+      na: ["Nauru", "Austronesian", "Indigenous language of the Pacific island nation of Nauru.", "Dorerin Naoero"],
+      nd: ["Zimbabwe", "Bantu", "Bantu language spoken in western Zimbabwe, closely related to Zulu.", "isiNdebele"],
+      ne: ["Nepal & Northeast India", "Indo-Aryan", "Official language of Nepal, written in Devanagari script.", "नेपाली"],
+      ng: ["Namibia", "Bantu", "Bantu language spoken in northern Namibia.", "Oshindonga"],
+      nl: ["Netherlands & Belgium", "Germanic", "Official language of the Netherlands, Flanders (Belgium), and Suriname.", "Nederlands"],
+      no: ["Norway", "Germanic", "North Germanic language with two written standards, Bokmål and Nynorsk.", "Norsk"],
+      nr: ["South Africa", "Bantu", "Official language of South Africa spoken in Mpumalanga and Gauteng.", "isiNdebele"],
+      nv: ["Southwestern USA", "Na-Dene", "Widely spoken indigenous language of the Navajo Nation.", "Diné bizaad"],
+      ny: ["Malawi & Zambia", "Bantu", "Official national language of Malawi, also known as Chichewa.", "Chichewa"],
+      oc: ["Southern France", "Romance", "Historic Romance language of southern France and the troubadour tradition."],
+      oj: ["Canada & Northern USA", "Algonquian", "Major indigenous language spoken around the Great Lakes.", "Anishinaabemowin"],
+      om: ["Ethiopia & Kenya", "Cushitic", "Most widely spoken Cushitic language in Ethiopia.", "Afaan Oromoo"],
+      or: ["Eastern India (Odisha)", "Indo-Aryan", "Classical Indo-Aryan language of Odisha in eastern India.", "ଓଡ଼ିଆ"],
+      os: ["Caucasus (Ossetia)", "Iranian", "Iranian language spoken in the central Caucasus mountains.", "Ирон"],
+      pa: ["Punjab (India & Pakistan)", "Indo-Aryan", "Widely spoken language of Punjab and bhangra music.", "ਪੰਜਾਬੀ"],
+      pi: ["South Asia (Liturgical)", "Indo-Aryan", "Ancient language of Theravada Buddhist scriptures and chants.", "पाळि"],
+      pl: ["Poland", "Slavic", "West Slavic language and official language of Poland.", "Polski"],
+      ps: ["Afghanistan & Pakistan", "Iranian", "Official language of Afghanistan and major language of northwestern Pakistan.", "پښتو"],
+      pt: ["Portugal, Brazil & Lusophone Africa", "Romance", "Primary language of Brazil, Portugal, Angola, and Mozambique.", "Português"],
+      qu: ["Andes (Peru, Bolivia & Ecuador)", "Quechuan", "Major indigenous language family of the Andean region and former Inca Empire.", "Runa Simi"],
+      rm: ["Switzerland (Graubünden)", "Romance", "One of Switzerland's four national languages, spoken in the Alps.", "Rumantsch"],
+      rn: ["Burundi", "Bantu", "Official language of Burundi, mutually intelligible with Kinyarwanda.", "Ikirundi"],
+      ro: ["Romania & Moldova", "Romance", "Eastern Romance language spoken in Romania and Moldova.", "Română"],
+      ru: ["Russia & Eastern Europe", "Slavic", "Most widely spoken Slavic language across Eastern Europe and Northern Asia.", "Русский"],
+      rw: ["Rwanda", "Bantu", "National language of Rwanda, closely related to Kirundi.", "Ikinyarwanda"],
+      sa: ["South Asia (Classical)", "Indo-Aryan", "Classical language of India, used in chants, mantras, and sacred music.", "संस्कृतम्"],
+      sc: ["Sardinia (Italy)", "Romance", "Distinctive Romance language native to the Mediterranean island of Sardinia.", "Sardu"],
+      sd: ["Pakistan (Sindh) & India", "Indo-Aryan", "Spoken in southern Pakistan and by Sindhi communities in India.", "سنڌي"],
+      se: ["Northern Scandinavia (Sápmi)", "Uralic", "Indigenous Sami language of northern Norway, Sweden, and Finland.", "Davvisámegiella"],
+      sg: ["Central African Republic", "Ngbandi creole", "National lingua franca of the Central African Republic.", "Sängö"],
+      si: ["Sri Lanka", "Indo-Aryan", "Official language of Sri Lanka, written in the Sinhala script.", "සිංහල"],
+      sk: ["Slovakia", "Slavic", "West Slavic language closely related to Czech.", "Slovenčina"],
+      sl: ["Slovenia", "Slavic", "South Slavic language spoken in Slovenia.", "Slovenščina"],
+      sm: ["Samoa & American Samoa", "Austronesian", "Polynesian language spoken across the Samoan islands and diaspora.", "Gagana Sāmoa"],
+      sn: ["Zimbabwe", "Bantu", "Most widely spoken Bantu language in Zimbabwe.", "chiShona"],
+      so: ["Somalia & Horn of Africa", "Cushitic", "Official language of Somalia, also spoken in Ethiopia, Kenya, and Djibouti.", "Soomaaliga"],
+      sq: ["Albania & Kosovo", "Indo-European", "Independent branch of Indo-European spoken in Albania and Kosovo.", "Shqip"],
+      sr: ["Serbia & Balkans", "Slavic", "South Slavic language written in both Cyrillic and Latin scripts.", "Српски"],
+      ss: ["Eswatini & South Africa", "Bantu", "Official language of Eswatini and eastern South Africa.", "SiSwati"],
+      st: ["Lesotho & South Africa", "Bantu", "Official language of Lesotho and southern Africa.", "Sesotho"],
+      su: ["Indonesia (West Java)", "Austronesian", "Second largest regional language of Indonesia, spoken in West Java.", "Basa Sunda"],
+      sv: ["Sweden & Finland", "Germanic", "North Germanic language spoken across Sweden and coastal Finland.", "Svenska"],
+      sw: ["East Africa", "Bantu", "Widely spoken lingua franca across Tanzania, Kenya, Uganda, and nearby regions.", "Kiswahili"],
+      ta: ["Southern India, Sri Lanka & Singapore", "Dravidian", "Classical Dravidian language with an unbroken literary history.", "தமிழ்"],
+      te: ["Southern India (Andhra & Telangana)", "Dravidian", "Widely spoken Dravidian language of southeastern India.", "తెలుగు"],
+      tg: ["Tajikistan", "Iranian", "Central Asian variety of Persian written in the Cyrillic script.", "Тоҷикӣ"],
+      th: ["Thailand", "Kra-Dai", "Official tonal language of Thailand.", "ไทย"],
+      ti: ["Eritrea & Northern Ethiopia", "Semitic", "Semitic language spoken in Eritrea and Tigray, written in Ge'ez script.", "ትግርኛ"],
+      tk: ["Turkmenistan", "Turkic", "Official Turkic language of Turkmenistan in Central Asia.", "Türkmençe"],
+      tl: ["Philippines", "Austronesian", "National language of the Philippines, standardized from Tagalog."],
+      tn: ["Botswana & South Africa", "Bantu", "Official language of Botswana and northern South Africa.", "Setswana"],
+      to: ["Tonga", "Austronesian", "Polynesian national language of the Kingdom of Tonga.", "Lea faka-Tonga"],
+      tr: ["Turkey & Cyprus", "Turkic", "Most widely spoken Turkic language, official in Turkey and Northern Cyprus.", "Türkçe"],
+      ts: ["South Africa & Mozambique", "Bantu", "Bantu language spoken in northeastern South Africa and southern Mozambique.", "Xitsonga"],
+      tt: ["Russia (Tatarstan)", "Turkic", "Turkic language spoken in the Volga-Ural region and Siberia.", "Татарча"],
+      ty: ["French Polynesia (Tahiti)", "Austronesian", "Polynesian language spoken on Tahiti and the Society Islands.", "Reo Tahiti"],
+      ug: ["Northwest China (Xinjiang)", "Turkic", "Turkic language spoken in Xinjiang and Central Asia.", "ئۇيغۇرچە"],
+      uk: ["Ukraine", "Slavic", "East Slavic official language of Ukraine.", "Українська"],
+      ur: ["Pakistan & India", "Indo-Aryan", "National language of Pakistan, mutually intelligible with Hindi.", "اردو"],
+      uz: ["Uzbekistan & Central Asia", "Turkic", "Official language of Uzbekistan in Central Asia.", "Oʻzbekcha"],
+      ve: ["South Africa & Zimbabwe", "Bantu", "Official language of South Africa spoken in northern Limpopo.", "Tshivenḓa"],
+      vi: ["Vietnam", "Austroasiatic", "Official tonal language of Vietnam, written in a Latin-based alphabet.", "Tiếng Việt"],
+      vo: ["International", "Constructed", "Constructed international language created in 1879."],
+      wa: ["Southern Belgium (Wallonia)", "Romance", "Regional Romance language traditionally spoken in Wallonia.", "Walon"],
+      wo: ["Senegal & The Gambia", "Niger-Congo", "Most widely spoken language in Senegal and Dakar's music scene."],
+      xh: ["South Africa", "Bantu", "Official South African language known for its click consonants.", "isiXhosa"],
+      yi: ["Europe, Americas & Israel", "Germanic", "Germanic language of Ashkenazi Jewish communities, written in Hebrew script.", "ייִדיש"],
+      yo: ["Nigeria, Benin & Togo", "Niger-Congo", "Major West African language central to Afrobeats and Yoruba music.", "Èdè Yorùbá"],
+      za: ["Southern China (Guangxi)", "Kra-Dai", "Kra-Dai language group spoken in Guangxi in southern China.", "Vahcuengh"],
+      zh: ["China, Taiwan & Singapore", "Sino-Tibetan", "Chinese language family, primarily Mandarin in modern music.", "中文"],
+      zu: ["South Africa", "Bantu", "One of South Africa's official languages, centered in KwaZulu-Natal.", "isiZulu"],
+      yue: ["Hong Kong, Macau & Guangdong", "Sino-Tibetan", "Cantonese language of southern China and Cantopop.", "粵語"],
+      hbs: ["Western Balkans", "Slavic", "Shared South Slavic umbrella covering Bosnian, Croatian, Montenegrin, and Serbian."],
+      cnr: ["Montenegro", "Slavic", "Official South Slavic language of Montenegro.", "Crnogorski"],
+      bho: ["Northern India & Nepal", "Indo-Aryan", "Widely spoken language of Bihar and eastern Uttar Pradesh.", "भोजपुरी"],
+      bgc: ["Northern India (Haryana)", "Indo-Aryan", "Regional language of Haryana in northern India.", "हरियाणवी"],
+      raj: ["Northwest India (Rajasthan)", "Indo-Aryan", "Group of Indo-Aryan languages spoken across Rajasthan.", "राजस्थानी"],
+      jam: ["Jamaica", "English creole", "Jamaican Patois, central to reggae, dancehall, and dub music.", "Patwa"],
+      sat: ["Eastern India & Bangladesh", "Austroasiatic", "Major Munda language spoken across Jharkhand, Odisha, and West Bengal.", "ᱥᱟᱱᱛᱟᱲᱤ"],
+      gsw: ["Switzerland & Alsace", "Germanic", "Alemannic dialects spoken across German-speaking Switzerland.", "Schwiizerdütsch"],
+      fon: ["Benin & Togo", "Niger-Congo", "Major Gbe language spoken in southern Benin.", "Fɔngbè"],
+      nap: ["Southern Italy (Naples)", "Romance", "Regional language of Naples and southern Italy, famous for Neapolitan song.", "Napulitano"],
+      scn: ["Sicily (Italy)", "Romance", "Regional Romance language spoken on the island of Sicily.", "Sicilianu"],
+      vec: ["Northeast Italy (Veneto)", "Romance", "Regional language spoken in Venice and the Veneto region.", "Vèneto"],
+      pms: ["Northwest Italy (Piedmont)", "Romance", "Regional language of Piedmont in northwestern Italy.", "Piemontèis"],
+      lmo: ["Northern Italy & Southern Switzerland", "Romance", "Regional language spoken in Lombardy and Ticino."],
+      lij: ["Northwest Italy (Liguria)", "Romance", "Regional language of Genoa and the Italian Riviera.", "Ligure"],
+      fur: ["Northeast Italy (Friuli)", "Romance", "Rhaeto-Romance language spoken in northeastern Italy.", "Furlan"],
+      ast: ["Northern Spain (Asturias)", "Romance", "Regional Romance language of Asturias in northern Spain.", "Asturianu"],
+      sco: ["Scotland", "Germanic", "Historic Germanic language of Lowland Scotland, closely related to English."],
+      pap: ["Dutch Caribbean (Aruba, Bonaire & Curaçao)", "Portuguese creole", "Creole language blending Portuguese, Spanish, Dutch, and African roots."],
+      pcm: ["Nigeria", "English creole", "Widely spoken Nigerian lingua franca heavily featured in Afrobeats."],
+      mfe: ["Mauritius", "French creole", "Widely spoken French-based creole of Mauritius in the Indian Ocean.", "Kreol morisien"],
+      kea: ["Cabo Verde", "Portuguese creole", "National creole of Cabo Verde, central to morna and funaná music.", "Kabuverdianu"],
+      ceb: ["Central & Southern Philippines", "Austronesian", "Major Philippine language spoken across the Visayas and Mindanao.", "Sinugboanon"],
+      ilo: ["Northern Philippines (Luzon)", "Austronesian", "Major regional language of northern Luzon.", "Ilokano"],
+      hil: ["Central Philippines (Western Visayas)", "Austronesian", "Regional language of Iloilo and Negros Occidental, also called Ilonggo."],
+      war: ["Eastern Philippines (Visayas)", "Austronesian", "Regional Philippine language spoken in Samar and Leyte.", "Winaray"],
+      pam: ["Philippines (Central Luzon)", "Austronesian", "Regional language spoken in Pampanga, north of Manila.", "Kapampangan"],
+      bik: ["Philippines (Bicol)", "Austronesian", "Regional language group of the Bicol Peninsula in Luzon."],
+      min: ["Indonesia (West Sumatra)", "Austronesian", "Regional language of the Minangkabau people in Sumatra.", "Baso Minangkabau"],
+      bug: ["Indonesia (South Sulawesi)", "Austronesian", "Major regional language of South Sulawesi.", "Basa Ugi"],
+      ban: ["Indonesia (Bali)", "Austronesian", "Regional language native to the island of Bali.", "Basa Bali"],
+      mad: ["Indonesia (East Java & Madura)", "Austronesian", "Regional language spoken on Madura Island and eastern Java.", "Bhâsa Madhurâ"],
+      ace: ["Indonesia (Northern Sumatra)", "Austronesian", "Regional language spoken in Aceh at the northern tip of Sumatra.", "Bahsa Acèh"],
+      mai: ["Eastern India & Nepal", "Indo-Aryan", "Language spoken in the Mithila region of Bihar and southern Nepal.", "मैथिली"],
+      kok: ["Western India (Goa & Konkan)", "Indo-Aryan", "Official language of Goa along India's western coast.", "कोंकणी"],
+      doi: ["Northern India (Jammu)", "Indo-Aryan", "Indo-Aryan language spoken in Jammu and Himachal Pradesh.", "डोगरी"],
+      mni: ["Northeast India (Manipur)", "Sino-Tibetan", "Official language of Manipur, also known as Meitei.", "ꯃꯩꯇꯩꯂꯣꯟ"],
+      brx: ["Northeast India (Assam)", "Sino-Tibetan", "Sino-Tibetan language spoken in Assam in northeastern India.", "बरʼ"],
+      mwr: ["Northwest India (Rajasthan)", "Indo-Aryan", "Widely spoken Rajasthani language of western Rajasthan.", "मारवाड़ी"],
+      khw: ["Northern Pakistan (Chitral)", "Indo-Aryan", "Dardic language spoken in the Chitral valleys of northern Pakistan.", "کھوار"],
+      luo: ["Western Kenya & Tanzania", "Nilo-Saharan", "Spoken around Lake Victoria and central to benga music.", "Dholuo"],
+      gaa: ["Southern Ghana (Accra)", "Niger-Congo", "Language of the Ga people in and around Accra.", "Gã"],
+      vai: ["Liberia & Sierra Leone", "Mande", "West African language with its own indigenous syllabic script.", "ꕙꔤ"],
+      tiv: ["Central Nigeria", "Niger-Congo", "Language spoken primarily in Benue State in central Nigeria."],
+      yao: ["Malawi, Mozambique & Tanzania", "Bantu", "Bantu language spoken southeast of Lake Malawi.", "Chiyao"],
+      bin: ["Southern Nigeria (Edo)", "Niger-Congo", "Language of Benin City and Edo State in Nigeria, also called Edo.", "Ẹ̀dó"],
+      bem: ["Zambia", "Bantu", "Widely spoken Bantu language of northern Zambia and the Copperbelt.", "Ichibemba"],
+      tum: ["Malawi & Zambia", "Bantu", "Bantu language spoken in northern Malawi and eastern Zambia.", "Chitumbuka"],
+      nso: ["South Africa", "Bantu", "Official South African language spoken in Limpopo, also called Sepedi.", "Sesotho sa Leboa"],
+      zza: ["Eastern Turkey", "Iranian", "Northwestern Iranian language spoken in eastern Anatolia.", "Zazaki"],
+      glk: ["Northern Iran (Gilan)", "Iranian", "Caspian Iranian language spoken along Iran's northern coast.", "گیلکی"],
+      mzn: ["Northern Iran (Mazandaran)", "Iranian", "Caspian Iranian language spoken in northern Iran.", "مازرونی"],
+      bal: ["Pakistan, Iran & Afghanistan", "Iranian", "Iranian language spoken across the Balochistan region.", "بلوچی"],
+      crh: ["Crimea & Black Sea Region", "Turkic", "Turkic language of the Crimean Tatars.", "Qırımtatarca"],
+      sah: ["Russia (Sakha / Yakutia)", "Turkic", "Siberian Turkic language spoken across northeastern Russia.", "Саха тыла"],
+      tyv: ["Russia (Tuva)", "Turkic", "Siberian Turkic language famous for Tuvan throat singing.", "Тыва дыл"],
+      grc: ["Greece (Classical)", "Hellenic", "Historical Greek used in classical, choral, and liturgical works.", "Ἀρχαία Ἑλληνική"],
+      cop: ["Egypt (Liturgical)", "Afroasiatic", "Latest stage of the ancient Egyptian language, used in Coptic liturgy.", "Ⲙⲉⲧⲣⲉⲙ̀ⲛⲭⲏⲙⲓ"],
+      syc: ["Middle East (Liturgical)", "Semitic", "Classical dialect of Aramaic used in Syriac Christian liturgy.", "ܣܘܪܝܝܐ"],
+      arc: ["Middle East (Historical)", "Semitic", "Ancient Semitic language historically spoken across the Levant and Mesopotamia."],
+      haw: ["Hawaii (USA)", "Austronesian", "Indigenous Polynesian language of the Hawaiian Islands.", "ʻŌlelo Hawaiʻi"],
+      nah: ["Central Mexico", "Uto-Aztecan", "Indigenous language family of Mexico, historically spoken by the Aztecs.", "Nāhuatl"],
+      rom: ["Europe & Diaspora", "Indo-Aryan", "Language of the Romani people with roots in northern India.", "Romani čhib"],
+      kab: ["Northern Algeria", "Berber", "Amazigh language spoken in the Kabylia mountains of Algeria.", "Taqbaylit"],
+      chr: ["Southeastern USA", "Iroquoian", "Indigenous language of the Cherokee people with its own syllabary.", "ᏣᎳᎩ"],
+      lad: ["Mediterranean & Diaspora", "Romance", "Judeo-Spanish language preserving medieval Spanish alongside Hebrew and Turkish influences."],
+      nds: ["Northern Germany & Netherlands", "Germanic", "Regional Germanic language of northern Germany, also called Plattdeutsch.", "Plattdüütsch"],
+      bar: ["Southern Germany & Austria", "Germanic", "Regional Upper German variety spoken in Bavaria and Austria.", "Boarisch"],
+      tpi: ["Papua New Guinea", "English creole", "Widely spoken national lingua franca of Papua New Guinea."],
+      srn: ["Suriname", "English creole", "Widely spoken lingua franca of Suriname in South America."],
+      kri: ["Sierra Leone", "English creole", "Widely spoken national lingua franca of Sierra Leone."],
+      tlh: ["Fictional (Star Trek)", "Constructed", "Constructed language created for the Klingons in Star Trek.", "tlhIngan Hol"],
+      nan: ["Taiwan, Fujian & Southeast Asia", "Sino-Tibetan", "Southern Min (Hokkien/Taiwanese) language central to Taiwanese pop and folk music.", "閩南語"],
+      non: ["Scandinavia (Historical)", "Germanic", "Historical North Germanic language of the Viking Age, popular in Nordic folk and metal.", "Norrǿnt"],
+      tmh: ["Sahara (Mali, Niger & Algeria)", "Berber", "Tuareg Amazigh language central to Saharan desert blues music.", "Tamasheq"],
+      gcf: ["Guadeloupe & Martinique", "French creole", "Antillean Creole central to zouk, shatta, and bouyon music.", "Kréyòl"],
+      rcf: ["Réunion (Indian Ocean)", "French creole", "French-based creole of Réunion Island, central to maloya and séga music.", "Kréol réyoné"],
+      crs: ["Seychelles", "French creole", "Official French-based creole of the Seychelles.", "Kreol seselwa"],
+      tet: ["Timor-Leste", "Austronesian", "National language of Timor-Leste in maritime Southeast Asia.", "Tetun"],
+      zgh: ["Morocco", "Berber", "Standardized Amazigh official language of Morocco.", "ⵜⴰⵎⴰⵣⵉⵖⵜ"],
+      shi: ["Southern Morocco", "Berber", "Major Amazigh language of southwestern Morocco and the Atlas Mountains.", "ⵜⴰⵛⵍⵃⵉⵜ"],
+      tzm: ["Central Morocco", "Berber", "Amazigh language spoken across the Middle and High Atlas Mountains.", "ⵜⴰⵎⴰⵣⵉⵖⵜ"],
+      bbc: ["Indonesia (North Sumatra)", "Austronesian", "Major Batak language of Lake Toba in North Sumatra with a huge regional music catalog.", "Hata Batak"],
+      bjn: ["Indonesia (South Kalimantan)", "Austronesian", "Major regional Malayic language of southern Borneo.", "Bahasa Banjar"],
+      tcy: ["Southern India (Coastal Karnataka)", "Dravidian", "Dravidian language spoken in Mangalore and coastal Karnataka.", "ತುಳು"],
+      skr: ["Central Pakistan", "Indo-Aryan", "Widely spoken Indo-Aryan language of southern Punjab in Pakistan.", "سرائیکی"],
+      syl: ["Bangladesh & Northeast India", "Indo-Aryan", "Eastern Indo-Aryan language of Sylhet and the Bangladeshi diaspora.", "ছিলটি"],
+      ryu: ["Japan (Okinawa)", "Japonic", "Indigenous Ryukyuan language of Okinawa and its traditional sanshin music.", "うちなーぐち"],
+      hmn: ["Southeast Asia & Southern China", "Hmong-Mien", "Language of the Hmong people across Laos, Vietnam, Thailand, China, and the diaspora.", "Hmoob"],
+      syr: ["Middle East & Diaspora", "Semitic", "Modern Neo-Aramaic language spoken by Assyrian and Chaldean communities.", "ܣܘܪܝܬ"],
+      ady: ["North Caucasus & Diaspora", "Northwest Caucasian", "Circassian language spoken in Adygea, Kabardino-Balkaria, and the diaspora.", "Адыгабзэ"],
+      bua: ["Russia (Buryatia) & Mongolia", "Mongolic", "Mongolic language spoken around Lake Baikal in Siberia.", "Буряад"],
+      udm: ["Russia (Udmurtia)", "Uralic", "Uralic language spoken west of the Ural Mountains in Russia.", "Удмурт"],
+      chm: ["Russia (Mari El)", "Uralic", "Uralic language spoken along the Volga River in Russia.", "Марий йылме"],
+      yua: ["Southern Mexico & Belize", "Mayan", "Widely spoken Mayan language of the Yucatán Peninsula.", "Maaya t'aan"],
+      arn: ["Chile & Argentina", "Araucanian", "Indigenous language of the Mapuche people in southern Chile and Argentina."],
+      frc: ["Louisiana (USA)", "Romance", "Variety of French spoken in Acadiana, central to Cajun and zydeco music.", "Français cadien"],
+      lkt: ["Northern Plains (USA)", "Siouan", "Indigenous Siouan language of the Lakota people.", "Lakȟótiyapi"],
+      qya: ["Fictional (Middle-earth)", "Constructed", "Elvish language created by J.R.R. Tolkien, used in fantasy soundtracks and metal."],
+      sjn: ["Fictional (Middle-earth)", "Constructed", "Elvish language created by J.R.R. Tolkien, featured in film scores and choral music."]
+  };
+  const COMMON_LANGUAGE_CODES = [
+      "en", "af", "am", "ar", "as", "az", "be", "bg", "bho", "bn", "bs", "ca", "ceb", "cs", "da", "de",
+      "el", "es", "et", "eu", "fa", "fi", "fr", "gl", "gu", "he", "hi", "hr", "ht", "hu", "hy", "id",
+      "ig", "is", "it", "ja", "jam", "jv", "ka", "kk", "km", "kn", "ko", "ku", "la", "ln", "lo", "lt",
+      "lv", "mk", "ml", "mr", "ms", "my", "ne", "nl", "no", "or", "pa", "pcm", "pl", "ps", "pt", "ro",
+      "ru", "si", "sk", "sl", "sq", "sr", "su", "sv", "sw", "ta", "te", "th", "tl", "tr", "uk", "ur",
+      "uz", "vi", "wo", "xh", "yo", "yue", "zh", "zu"
+  ];
+
+  let spLanguageDisplayNames = undefined;
+  const spNativeLanguageNameCache = new Map();
+  function getLanguageDisplayNamesInstance() {
+      if (spLanguageDisplayNames !== undefined) return spLanguageDisplayNames;
+      spLanguageDisplayNames = null;
+      try {
+          if (typeof Intl !== "undefined" && Intl.DisplayNames) {
+              spLanguageDisplayNames = new Intl.DisplayNames(["en"], { type: "language" });
+          }
+      } catch (_) {}
+      return spLanguageDisplayNames;
+  }
 
   function normalizeLanguageCode(code) {
       if (!code || typeof code !== "string") return null;
-      const base = code.toLowerCase().trim().split(/[-_]/)[0];
+      const clean = code.toLowerCase().trim();
+      if (!clean) return null;
+      if (/^q[a-t][a-z][-_]instrumental$/.test(clean)) return LANGUAGE_CODE_INSTRUMENTAL;
+      if (clean === "zh-yue" || clean === "zh_yue" || clean.startsWith("zh-yue-") || clean.startsWith("zh_yue_")) return "yue";
+      if (clean === "zh-min-nan" || clean === "zh_min_nan" || clean.startsWith("zh-min-nan-")) return "nan";
+      if (clean === "zh-cmn" || clean === "zh_cmn" || clean.startsWith("zh-cmn-")) return "zh";
+      if (clean === "i-klingon") return "tlh";
+      const base = clean.split(/[-_]/)[0];
       if (!base || !/^[a-z]{2,3}$/.test(base) || /^q[a-t][a-z]$/.test(base)) return null;
-      return LANGUAGE_CODE_ALIASES[base] || base;
+      return Object.hasOwn(LANGUAGE_CODE_ALIASES, base) ? LANGUAGE_CODE_ALIASES[base] : base;
+  }
+
+  function normalizeLanguageFilterCode(code) {
+      if (!code || typeof code !== "string") return null;
+      const clean = code.toLowerCase().trim();
+      if (!clean) return null;
+      if (clean === "instrumental" || clean === "inst" || clean === "no_lyrics" || clean === "__instrumental__") return LANGUAGE_CODE_INSTRUMENTAL;
+      if (clean === "multilingual" || clean === "multi" || clean === "__multilingual__") return LANGUAGE_CODE_MULTILINGUAL;
+      if (clean === "unknown" || clean === "untagged" || clean === "none" || clean === "mis" || clean === "__unknown__") return LANGUAGE_CODE_UNKNOWN;
+      const norm = normalizeLanguageCode(clean);
+      if (!norm) return null;
+      return norm === "mis" ? LANGUAGE_CODE_UNKNOWN : norm;
+  }
+
+  function hasTrackLanguageData(obj) {
+      if (!obj || typeof obj !== "object") return false;
+      if (Array.isArray(obj.languages) || (typeof obj.language === "string" && obj.language.trim().length > 0)) return true;
+      if (typeof obj.hasData === "boolean") return obj.hasData;
+      if (obj.track && typeof obj.track === "object") {
+          return Array.isArray(obj.track.languages) || (typeof obj.track.language === "string" && obj.track.language.trim().length > 0);
+      }
+      return false;
+  }
+
+  function normalizeTrackLanguages(trackOrRaw) {
+      if (!trackOrRaw) return [];
+      let rawList = null;
+      if (typeof trackOrRaw === "string") {
+          rawList = [trackOrRaw];
+      } else if (Array.isArray(trackOrRaw)) {
+          rawList = trackOrRaw;
+      } else if (typeof trackOrRaw === "object") {
+          if (Array.isArray(trackOrRaw.languages) && trackOrRaw.languages.length > 0) {
+              rawList = trackOrRaw.languages;
+          } else if (typeof trackOrRaw.language === "string" && trackOrRaw.language.trim()) {
+              rawList = [trackOrRaw.language];
+          } else if (Array.isArray(trackOrRaw.codes) && trackOrRaw.codes.length > 0) {
+              rawList = trackOrRaw.codes;
+          } else if (trackOrRaw.kind === "instrumental") {
+              rawList = [LANGUAGE_CODE_INSTRUMENTAL];
+          } else if (trackOrRaw.kind === "multilingual") {
+              rawList = [LANGUAGE_CODE_MULTILINGUAL];
+          } else if (trackOrRaw.track && typeof trackOrRaw.track === "object") {
+              if (Array.isArray(trackOrRaw.track.languages) && trackOrRaw.track.languages.length > 0) rawList = trackOrRaw.track.languages;
+              else if (typeof trackOrRaw.track.language === "string" && trackOrRaw.track.language.trim()) rawList = [trackOrRaw.track.language];
+          }
+      }
+      if (!rawList || rawList.length === 0) return [];
+      const seen = new Set();
+      const out = [];
+      for (let i = 0; i < rawList.length; i++) {
+          const norm = normalizeLanguageCode(rawList[i]);
+          if (norm && !seen.has(norm)) {
+              seen.add(norm);
+              out.push(norm);
+          }
+      }
+      return out;
+  }
+
+  function resolveTrackLanguage(trackOrRaw) {
+      const hasData = typeof trackOrRaw === "string"
+          ? trackOrRaw.trim().length > 0
+          : (Array.isArray(trackOrRaw) ? true : hasTrackLanguageData(trackOrRaw));
+      const rawCodes = normalizeTrackLanguages(trackOrRaw);
+      const codes = rawCodes.filter(c => !IGNORED_LANGUAGE_CODES.has(c));
+      if (codes.length > 0) {
+          return {
+              kind: "language",
+              codes,
+              primary: codes[0],
+              filterKeys: codes,
+              rawCodes,
+              isInstrumental: false,
+              isMultilingual: false,
+              isUnknown: false,
+              hasData: true
+          };
+      }
+      if (rawCodes.includes(LANGUAGE_CODE_INSTRUMENTAL)) {
+          return {
+              kind: "instrumental",
+              codes: [],
+              primary: LANGUAGE_CODE_INSTRUMENTAL,
+              filterKeys: [LANGUAGE_CODE_INSTRUMENTAL],
+              rawCodes,
+              isInstrumental: true,
+              isMultilingual: false,
+              isUnknown: false,
+              hasData: true
+          };
+      }
+      if (rawCodes.includes(LANGUAGE_CODE_MULTILINGUAL)) {
+          return {
+              kind: "multilingual",
+              codes: [],
+              primary: LANGUAGE_CODE_MULTILINGUAL,
+              filterKeys: [LANGUAGE_CODE_MULTILINGUAL],
+              rawCodes,
+              isInstrumental: false,
+              isMultilingual: true,
+              isUnknown: false,
+              hasData: true
+          };
+      }
+      return {
+          kind: "unknown",
+          codes: [],
+          primary: null,
+          filterKeys: [LANGUAGE_CODE_UNKNOWN],
+          rawCodes,
+          isInstrumental: false,
+          isMultilingual: false,
+          isUnknown: true,
+          hasData
+      };
   }
 
   function extractTrackLanguageSignals(track) {
-      const rawLangs = Array.isArray(track?.languages) && track.languages.length > 0
-          ? track.languages
-          : (track?.language ? [track.language] : []);
-      const normRaw = [...new Set(rawLangs.map(normalizeLanguageCode).filter(Boolean))];
-      const validLangs = normRaw.filter(l => !IGNORED_LANGUAGE_CODES.has(l));
-      const isZxx = validLangs.length === 0 && normRaw.includes("zxx");
+      const resolved = resolveTrackLanguage(track);
+      const validLangs = resolved.codes;
+      const isZxx = resolved.isInstrumental;
       const hasLyrics = typeof track?.hasLyrics === "boolean"
           ? track.hasLyrics
-          : (typeof track?.has_lyrics === "boolean" ? track.has_lyrics : null);
+          : (typeof track?.has_lyrics === "boolean"
+              ? track.has_lyrics
+              : (typeof track?.track?.has_lyrics === "boolean" ? track.track.has_lyrics : null));
       const inst = track?.features?.instrumentalness ?? 0;
       const speech = track?.features?.speechiness ?? 5;
       const isInstrumentalForLang = isZxx || (inst >= 60 && hasLyrics !== true);
-      return { validLangs, isZxx, hasLyrics, inst, speech, isInstrumentalForLang };
+      return { validLangs, isZxx, hasLyrics, inst, speech, isInstrumentalForLang, resolved };
+  }
+
+  function getLanguageDisplayName(code, style = "full") {
+      const norm = normalizeLanguageFilterCode(code);
+      if (!norm || norm === LANGUAGE_CODE_UNKNOWN) {
+          if (style === "code") return "UND";
+          if (style === "short") return "Unk";
+          return "Unknown";
+      }
+      if (norm === LANGUAGE_CODE_INSTRUMENTAL) {
+          if (style === "code") return "ZXX";
+          if (style === "short") return "Inst";
+          return "Instrumental";
+      }
+      if (norm === LANGUAGE_CODE_MULTILINGUAL) {
+          if (style === "code") return "MUL";
+          if (style === "short") return "Multi";
+          return "Multilingual";
+      }
+      if (style === "short" || style === "code") return norm.toUpperCase();
+      if (style === "native") {
+          if (spNativeLanguageNameCache.has(norm)) return spNativeLanguageNameCache.get(norm);
+          const engName = getLanguageDisplayName(norm, "full");
+          let nativeName = null;
+          if (norm !== "hbs" && typeof Intl !== "undefined" && Intl.DisplayNames) {
+              try {
+                  const ndn = new Intl.DisplayNames([norm], { type: "language" });
+                  const raw = ndn.of(norm);
+                  if (raw && raw !== norm && raw !== "root" && raw.toLowerCase() !== engName.toLowerCase()) {
+                      const chars = Array.from(raw);
+                      nativeName = chars.length > 0 ? chars[0].toLocaleUpperCase(norm) + chars.slice(1).join("") : raw;
+                  }
+              } catch (_) {}
+          }
+          const finalNative = nativeName || (Object.hasOwn(LANGUAGE_INFO_MAP, norm) ? LANGUAGE_INFO_MAP[norm][3] : null) || engName;
+          spNativeLanguageNameCache.set(norm, finalNative);
+          return finalNative;
+      }
+      if (Object.hasOwn(LANGUAGE_DISPLAY_OVERRIDES, norm)) return LANGUAGE_DISPLAY_OVERRIDES[norm];
+      const dn = getLanguageDisplayNamesInstance();
+      if (dn) {
+          try {
+              const name = dn.of(norm);
+              if (name && name !== norm && name !== "root") return name;
+          } catch (_) {}
+      }
+      return (Object.hasOwn(LANGUAGE_DISPLAY_FALLBACKS, norm) ? LANGUAGE_DISPLAY_FALLBACKS[norm] : null) || norm.toUpperCase();
+  }
+
+  function getLanguageInfo(code) {
+      const norm = normalizeLanguageFilterCode(code);
+      if (!norm || norm === LANGUAGE_CODE_UNKNOWN) {
+          return {
+              code: LANGUAGE_CODE_UNKNOWN,
+              codeLabel: "UND",
+              name: "Unknown",
+              nativeName: null,
+              region: null,
+              family: null,
+              note: "Not tagged with a language by Spotify.",
+              isSpecial: true
+          };
+      }
+      if (norm === LANGUAGE_CODE_INSTRUMENTAL) {
+          return {
+              code: LANGUAGE_CODE_INSTRUMENTAL,
+              codeLabel: "ZXX",
+              name: "Instrumental",
+              nativeName: null,
+              region: "No vocals",
+              family: null,
+              note: "Tagged as instrumental (no linguistic content) by Spotify.",
+              isSpecial: true
+          };
+      }
+      if (norm === LANGUAGE_CODE_MULTILINGUAL) {
+          return {
+              code: LANGUAGE_CODE_MULTILINGUAL,
+              codeLabel: "MUL",
+              name: "Multilingual",
+              nativeName: null,
+              region: "Multiple languages",
+              family: null,
+              note: "Tagged as containing lyrics in more than one language.",
+              isSpecial: true
+          };
+      }
+      const name = getLanguageDisplayName(norm, "full");
+      const rawNative = getLanguageDisplayName(norm, "native");
+      const nativeName = (rawNative && rawNative.toLowerCase() !== name.toLowerCase()) ? rawNative : null;
+      const entry = Object.hasOwn(LANGUAGE_INFO_MAP, norm) ? LANGUAGE_INFO_MAP[norm] : null;
+      return {
+          code: norm,
+          codeLabel: norm.toUpperCase(),
+          name,
+          nativeName,
+          region: entry?.[0] || null,
+          family: entry?.[1] || null,
+          note: entry?.[2] || null,
+          isSpecial: false
+      };
+  }
+
+  function formatTrackLanguage(rawVal, options = {}) {
+      const {
+          style = "full",
+          separator = " / ",
+          maxLangs = 2,
+          instrumentalLabel = null,
+          multilingualLabel = null,
+          unknownLabel = null,
+          codeCase = "upper"
+      } = options || {};
+      const resolved = resolveTrackLanguage(rawVal);
+      if (resolved.isUnknown) {
+          return unknownLabel !== null ? unknownLabel : getLanguageDisplayName(LANGUAGE_CODE_UNKNOWN, style);
+      }
+      if (resolved.isInstrumental) {
+          return instrumentalLabel !== null ? instrumentalLabel : getLanguageDisplayName(LANGUAGE_CODE_INSTRUMENTAL, style);
+      }
+      if (resolved.isMultilingual) {
+          return multilingualLabel !== null ? multilingualLabel : getLanguageDisplayName(LANGUAGE_CODE_MULTILINGUAL, style);
+      }
+      const limit = Math.max(1, Number(maxLangs) || 2);
+      const shown = resolved.codes.slice(0, limit).map(c => {
+          const label = getLanguageDisplayName(c, style);
+          return ((style === "short" || style === "code") && codeCase === "lower") ? label.toLowerCase() : label;
+      });
+      const extra = resolved.codes.length - shown.length;
+      return extra > 0 ? `${shown.join(separator)} +${extra}` : shown.join(separator);
+  }
+
+  function getTrackLanguageTooltip(rawVal) {
+      const resolved = resolveTrackLanguage(rawVal);
+      if (resolved.isUnknown) {
+          return resolved.hasData ? "Unknown\nNot tagged with a language by Spotify." : "Language: Unavailable";
+      }
+      if (resolved.isInstrumental) {
+          const info = getLanguageInfo(LANGUAGE_CODE_INSTRUMENTAL);
+          return `${info.name} (${info.codeLabel})\n${info.note}`;
+      }
+      if (resolved.isMultilingual) {
+          const info = getLanguageInfo(LANGUAGE_CODE_MULTILINGUAL);
+          return `${info.name} (${info.codeLabel})\n${info.note}`;
+      }
+      if (resolved.codes.length === 1) {
+          const info = getLanguageInfo(resolved.codes[0]);
+          const lines = [`${info.name} (${info.codeLabel})${info.nativeName ? ` · ${info.nativeName}` : ""}`];
+          const meta = [info.region, info.family].filter(Boolean).join(" · ");
+          if (meta) lines.push(meta);
+          if (info.note) lines.push(info.note);
+          return lines.join("\n");
+      }
+      return resolved.codes.map(c => {
+          const info = getLanguageInfo(c);
+          const meta = [info.region, info.family].filter(Boolean).join(" · ");
+          return `${info.name} (${info.codeLabel})${meta ? ` - ${meta}` : ""}`;
+      }).join("\n");
+  }
+
+  function getTrackLanguageSortKey(rawVal) {
+      const resolved = resolveTrackLanguage(rawVal);
+      if (resolved.isUnknown) return null;
+      if (resolved.isInstrumental) return "instrumental";
+      if (resolved.isMultilingual) return "multilingual";
+      return resolved.codes.map(c => getLanguageDisplayName(c, "full").toLowerCase()).join(" / ");
+  }
+
+  function matchesLanguageFilter(trackOrVal, includedCodes = null, excludedCodes = null) {
+      const incRaw = Array.isArray(includedCodes) ? includedCodes : (includedCodes instanceof Set ? [...includedCodes] : []);
+      const excRaw = Array.isArray(excludedCodes) ? excludedCodes : (excludedCodes instanceof Set ? [...excludedCodes] : []);
+      if (incRaw.length === 0 && excRaw.length === 0) return true;
+      const keys = resolveTrackLanguage(trackOrVal).filterKeys;
+      if (excRaw.length > 0) {
+          const excSet = new Set(excRaw.map(normalizeLanguageFilterCode).filter(Boolean));
+          if (excSet.size > 0 && keys.some(k => excSet.has(k))) return false;
+      }
+      if (incRaw.length > 0) {
+          const incSet = new Set(incRaw.map(normalizeLanguageFilterCode).filter(Boolean));
+          if (incSet.size > 0 && !keys.some(k => incSet.has(k))) return false;
+      }
+      return true;
+  }
+
+  function filterTracksByLanguages(tracks, includedCodes = null, excludedCodes = null) {
+      if (!Array.isArray(tracks) || tracks.length === 0) return [];
+      const incRaw = Array.isArray(includedCodes) ? includedCodes : (includedCodes instanceof Set ? [...includedCodes] : []);
+      const excRaw = Array.isArray(excludedCodes) ? excludedCodes : (excludedCodes instanceof Set ? [...excludedCodes] : []);
+      const incSet = new Set(incRaw.map(normalizeLanguageFilterCode).filter(Boolean));
+      const excSet = new Set(excRaw.map(normalizeLanguageFilterCode).filter(Boolean));
+      if (incSet.size === 0 && excSet.size === 0) return tracks;
+      return tracks.filter(track => {
+          const keys = resolveTrackLanguage(track).filterKeys;
+          if (excSet.size > 0 && keys.some(k => excSet.has(k))) return false;
+          if (incSet.size > 0 && !keys.some(k => incSet.has(k))) return false;
+          return true;
+      });
+  }
+
+  function aggregateTrackLanguages(tracks, options = {}) {
+      const { includeTracks = true, pinUnknownLast = true } = options || {};
+      const list = Array.isArray(tracks) ? tracks : [];
+      const total = list.length;
+      const bucketMap = new Map();
+      let taggedCount = 0;
+      let instrumentalCount = 0;
+      let multilingualCount = 0;
+      let unknownCount = 0;
+
+      const addToBucket = (code, kind, track) => {
+          let b = bucketMap.get(code);
+          if (!b) {
+              b = {
+                  code,
+                  label: getLanguageDisplayName(code, "full"),
+                  shortLabel: getLanguageDisplayName(code, "short"),
+                  kind,
+                  count: 0,
+                  pct: 0,
+                  ...(includeTracks ? { tracks: [] } : {})
+              };
+              bucketMap.set(code, b);
+          }
+          b.count++;
+          if (includeTracks) b.tracks.push(track);
+      };
+
+      for (let i = 0; i < total; i++) {
+          const track = list[i];
+          const resolved = resolveTrackLanguage(track);
+          if (resolved.kind === "language") {
+              taggedCount++;
+              for (let j = 0; j < resolved.codes.length; j++) {
+                  addToBucket(resolved.codes[j], "language", track);
+              }
+          } else if (resolved.isInstrumental) {
+              instrumentalCount++;
+              addToBucket(LANGUAGE_CODE_INSTRUMENTAL, "instrumental", track);
+          } else if (resolved.isMultilingual) {
+              multilingualCount++;
+              addToBucket(LANGUAGE_CODE_MULTILINGUAL, "multilingual", track);
+          } else {
+              unknownCount++;
+              addToBucket(LANGUAGE_CODE_UNKNOWN, "unknown", track);
+          }
+      }
+
+      const buckets = Array.from(bucketMap.values());
+      for (let i = 0; i < buckets.length; i++) {
+          buckets[i].pct = total > 0 ? (buckets[i].count / total) * 100 : 0;
+      }
+      buckets.sort((a, b) => {
+          if (pinUnknownLast && (a.kind === "unknown") !== (b.kind === "unknown")) {
+              return a.kind === "unknown" ? 1 : -1;
+          }
+          if (b.count !== a.count) return b.count - a.count;
+          return a.label.localeCompare(b.label);
+      });
+
+      const uniqueLanguageCount = buckets.filter(b => b.kind === "language").length;
+      return { total, taggedCount, instrumentalCount, multilingualCount, unknownCount, uniqueLanguageCount, buckets };
+  }
+
+  async function enrichTracksWithLanguage(tracks, options = {}) {
+      const { onProgress = null, isCancelled = () => false, mutate = false, allowHttpFallback = true } = options || {};
+      if (!Array.isArray(tracks) || tracks.length === 0) {
+          if (onProgress && !isCancelled()) onProgress(100);
+          return [];
+      }
+
+      const missingUris = [];
+      const seenMissing = new Set();
+      for (let i = 0; i < tracks.length; i++) {
+          const t = tracks[i];
+          const uri = t?.uri || t?.track?.uri || (t?.id ? `spotify:track:${t.id}` : null);
+          if (!uri || !uri.startsWith("spotify:track:") || isLocalTrackUri(uri)) continue;
+          if (!hasTrackLanguageData(t) && !seenMissing.has(uri)) {
+              seenMissing.add(uri);
+              missingUris.push(uri);
+          }
+      }
+
+      let fetchedMap = new Map();
+      const failedUris = new Set();
+      if (missingUris.length > 0 && !isCancelled()) {
+          let esperantoThrew = false;
+          try {
+              fetchedMap = await fetchCoreMetadataBatch(missingUris, {
+                  requireLanguage: true,
+                  isCancelled,
+                  failedUrisOut: failedUris,
+                  onProgress: onProgress
+                      ? (p) => { if (!isCancelled()) onProgress(allowHttpFallback ? Math.min(95, p) : p); }
+                      : null
+              });
+          } catch (e) {
+              esperantoThrew = true;
+              console.warn("[Sort-Play] fetchCoreMetadataBatch failed in enrichTracksWithLanguage, falling back to HTTP", e);
+          }
+
+          if (allowHttpFallback && !isCancelled()) {
+              const fallbackUris = esperantoThrew
+                  ? missingUris
+                  : Array.from(failedUris).filter(u => !fetchedMap.has(u));
+              const fallbackIds = fallbackUris.map(u => u.split(":")[2]).filter(Boolean);
+              if (fallbackIds.length > 0) {
+                  const CONCURRENCY = 20;
+                  let idx = 0;
+                  let done = 0;
+                  const entriesToSave = [];
+                  const worker = async () => {
+                      while (idx < fallbackIds.length && !isCancelled()) {
+                          const id = fallbackIds[idx++];
+                          const httpMeta = await fetchInternalTrackMetadataHttp(id).catch(() => null);
+                          if (httpMeta) {
+                              fetchedMap.set(`spotify:track:${id}`, httpMeta);
+                              entriesToSave.push({ key: id, val: httpMeta });
+                          }
+                          done++;
+                          if (onProgress && (done % 10 === 0 || done >= fallbackIds.length)) {
+                              onProgress(Math.min(100, Math.round((done / fallbackIds.length) * 100)));
+                          }
+                      }
+                  };
+                  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, fallbackIds.length) }, () => worker()));
+                  if (entriesToSave.length > 0 && idb.setMany) {
+                      try {
+                          const existingMap = await idb.getMany("trackMetadata", entriesToSave.map(item => item.key), CACHE_EXPIRE_METADATA);
+                          const mergedEntries = entriesToSave.map(({ key, val }) => {
+                              const merged = mergeTrackCacheData(existingMap.get(key), val, !existingMap.get(key)?.album?.album_type);
+                              if (hasTrackLanguageData(merged)) setExtraColMem("languages", key, { languages: merged.languages, ...(typeof merged.has_lyrics === "boolean" ? { has_lyrics: merged.has_lyrics } : {}) });
+                              return { key, val: merged };
+                          });
+                          await idb.setMany("trackMetadata", mergedEntries);
+                      } catch {}
+                  }
+              }
+          }
+          if (onProgress && !isCancelled()) onProgress(100);
+      } else if (onProgress && !isCancelled()) {
+          onProgress(100);
+      }
+
+      if (isCancelled()) return tracks;
+
+      const applyLang = (t) => {
+          const uri = t?.uri || t?.track?.uri || (t?.id ? `spotify:track:${t.id}` : null);
+          const meta = uri ? fetchedMap.get(uri) : null;
+          const source = meta && hasTrackLanguageData(meta) ? meta : (hasTrackLanguageData(t) ? t : null);
+          const normLangs = source ? normalizeTrackLanguages(source) : null;
+          const primaryLang = normLangs?.[0] || null;
+          const hasLyricsVal = typeof meta?.has_lyrics === "boolean"
+              ? meta.has_lyrics
+              : (typeof t?.has_lyrics === "boolean" ? t.has_lyrics : undefined);
+
+          if (mutate) {
+              if (normLangs) {
+                  t.languages = normLangs;
+                  t.language = primaryLang;
+              }
+              if (hasLyricsVal !== undefined) t.has_lyrics = hasLyricsVal;
+              return t;
+          }
+          if (!normLangs && hasLyricsVal === undefined) return t;
+          return {
+              ...t,
+              ...(normLangs ? { language: primaryLang, languages: normLangs } : {}),
+              ...(hasLyricsVal !== undefined ? { has_lyrics: hasLyricsVal } : {})
+          };
+      };
+
+      if (mutate) {
+          for (let i = 0; i < tracks.length; i++) applyLang(tracks[i]);
+          return tracks;
+      }
+      return tracks.map(applyLang);
   }
 
   function normalizeCountryTag(tag) {
@@ -3514,6 +4393,7 @@
   const TOKEN_SP_PROXY_URL = "https://sp-token-proxy.niko2nio2.workers.dev"; 
   const CHAT_API_URL = "https://sort-play-chat.niko2nio2.workers.dev";
   const ALLMUSIC_RELAY_URL = "https://vercel-allmusic-relay.vercel.app/";
+  const AI_PICK_PROXY_URL = "https://sp-pick.niko2nio2.workers.dev";
 
   const GRAPHQL_DEFINITIONS = {
     queryArtistDiscographyAll: {
@@ -3681,6 +4561,7 @@
     { id: "likedStr", label: "Liked", locked: false, visible: false },
     { id: "trashedStr", label: "Trashed", locked: false, visible: false },
     { id: "explicitStr", label: "Explicit", locked: false, visible: false },
+    { id: "languageFormatted", label: "Language", locked: false, visible: false },
     { id: "features.tempo", label: "Tempo", locked: false, visible: false },
     { id: "features.key", label: "Key", locked: false, visible: false },
     { id: "features.energy", label: "Energy", locked: false, visible: false },
@@ -3851,6 +4732,7 @@
   const likeMenuUnlikeIconSvg = deleteJobIconSvg;
   const spListenedCheckSvg = `<svg class="sp-listened-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4L6.4 11.6L12.8 4.8"/></svg>`;
   const spListenedDotSvg = `<svg class="sp-listened-icon sp-listened-dot" width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="3.4"/></svg>`;
+  const spLangInstIconSvg = `<svg class="sp-lang-inst-icon" width="13" height="13" viewBox="-3 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.1.2a.9.9 0 0 0-.8-.1L6.2 4a.9.9 0 0 0-.7.9v12.8a3.7 3.4 0 1 0 1.9 2.9V7.7l9.2-3.2v9a3.7 3.4 0 1 0 1.9 2.9V.9a.9.9 0 0 0-.4-.7z"/></svg>`;
   const toastInfoIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm3.15 5.45-3.7 3.7a.75.75 0 0 1-1.06 0L4.85 8.6a.75.75 0 1 1 1.06-1.06l1.01 1.01 3.17-3.17a.75.75 0 0 1 1.06 1.06z"/></svg>`;
   const toastWarningIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.884 1.55a1.014 1.014 0 0 0-1.768 0l-6.87 11.9A1.015 1.015 0 0 0 1.13 15h13.74a1.015 1.015 0 0 0 .884-1.55l-6.87-11.9zM7.25 6a.75.75 0 0 1 1.5 0v3.5a.75.75 0 0 1-1.5 0V6zM8 13.1a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7z"/></svg>`;
   const toastErrorIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm-.75 3.75a.75.75 0 0 1 1.5 0v3.5a.75.75 0 0 1-1.5 0v-3.5zM8 11.9a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8z"/></svg>`;
@@ -3938,6 +4820,7 @@
 
   function formatTrackCacheData(trackData) {
       const albumType = trackData.album?.album_type || trackData.albumType || undefined;
+      const normLangs = hasTrackLanguageData(trackData) ? normalizeTrackLanguages(trackData) : null;
       return {
           name: trackData.name,
           album: {
@@ -3961,8 +4844,8 @@
           discNumber: trackData.discNumber || trackData.disc_number || 1,
           explicit: trackData.explicit || false,
           external_ids: trackData.external_ids || {},
-          ...(trackData.language ? { language: trackData.language } : {}),
-          ...(Array.isArray(trackData.languages) ? { languages: trackData.languages } : {}),
+          ...(normLangs?.[0] ? { language: normLangs[0] } : {}),
+          ...(normLangs ? { languages: normLangs } : {}),
           ...(typeof trackData.has_lyrics === 'boolean' ? { has_lyrics: trackData.has_lyrics } : {}),
           id: trackData.id,
           uri: trackData.uri || `spotify:track:${trackData.id}`,
@@ -4001,7 +4884,11 @@
           ? incoming.albumType
           : (existing.albumType || mergedAlbum.album_type || incoming.albumType || 'album');
 
-      return {
+      const mergedLangs = hasTrackLanguageData(incoming)
+          ? normalizeTrackLanguages(incoming)
+          : (hasTrackLanguageData(existing) ? normalizeTrackLanguages(existing) : null);
+
+      const merged = {
           ...existing,
           id: incoming.id || existing.id,
           uri: incoming.uri || existing.uri,
@@ -4015,14 +4902,20 @@
           album: mergedAlbum,
           albumType: finalAlbumType,
           external_ids: mergedExtIds,
-          ...(incoming.language || existing.language ? { language: incoming.language || existing.language } : {}),
-          ...((incoming.languages?.length || existing.languages?.length)
-              ? { languages: incoming.languages?.length ? incoming.languages : existing.languages }
-              : (Array.isArray(incoming.languages) ? { languages: incoming.languages } : (Array.isArray(existing.languages) ? { languages: existing.languages } : {}))),
           ...(typeof incoming.has_lyrics === 'boolean'
               ? { has_lyrics: incoming.has_lyrics }
               : (typeof existing.has_lyrics === 'boolean' ? { has_lyrics: existing.has_lyrics } : {}))
       };
+
+      if (mergedLangs) {
+          merged.languages = mergedLangs;
+          if (mergedLangs[0]) merged.language = mergedLangs[0];
+          else delete merged.language;
+      } else {
+          delete merged.language;
+          delete merged.languages;
+      }
+      return merged;
   }
 
   function getPrimaryArtistName(track) {
@@ -4218,8 +5111,17 @@
     if (type === 'releaseType') {
       return { style: 'full', detectEpFromTitle: true, ...npBase };
     }
+    if (type === 'language') {
+      return {
+        style: 'full',
+        codeCase: 'upper',
+        instDisplay: 'icon',
+        unknownDisplay: 'dash',
+        ...(mode === 'np' ? { ...npBase, hideIfUnknown: true, hideIfInstrumental: false, hideLangs: [] } : {})
+      };
+    }
     if (type === 'tasteMatch') {
-      return mode === 'ec' ? { style: 'bar', barMode: 'vis', highlightHigh: false } : { style: 'percentage', ...npBase };
+      return mode === 'ec' ? { style: 'percentage', barMode: 'vis', highlightHigh: false } : { style: 'percentage', ...npBase };
     }
     return { ...npBase };
   }
@@ -4300,6 +5202,11 @@
       if (['full', 'short', 'letter'].includes(f)) return { ...def, style: f };
       return def;
     }
+    if (type === 'language') {
+      if (f === 'code') return { ...def, style: 'short' };
+      if (['full', 'native', 'short', 'badge', 'full_code'].includes(f)) return { ...def, style: f };
+      return def;
+    }
     if (type === 'tasteMatch') {
       const allowed = mode === 'ec' ? ['bar', 'bars', 'dot', 'percentage', 'raw', 'tier'] : ['percentage', 'raw', 'tier'];
       if (allowed.includes(f)) return { ...def, style: f };
@@ -4372,6 +5279,18 @@
     } else if (type === 'releaseType') {
       pick('style', ['full', 'short', 'letter']);
       if (typeof src.detectEpFromTitle === 'boolean') out.detectEpFromTitle = src.detectEpFromTitle;
+    } else if (type === 'language') {
+      pick('style', ['full', 'native', 'short', 'badge', 'full_code']);
+      pick('codeCase', ['upper', 'lower']);
+      pick('instDisplay', mode === 'ec' ? ['label', 'short', 'icon', 'dash'] : ['label', 'short', 'icon']);
+      pick('unknownDisplay', ['dash', 'text', 'blank']);
+      if (mode === 'np') {
+        if (typeof src.hideIfUnknown === 'boolean') out.hideIfUnknown = src.hideIfUnknown;
+        if (typeof src.hideIfInstrumental === 'boolean') out.hideIfInstrumental = src.hideIfInstrumental;
+        if (Array.isArray(src.hideLangs)) {
+          out.hideLangs = [...new Set(src.hideLangs.map(normalizeLanguageCode).filter(c => c && !IGNORED_LANGUAGE_CODES.has(c)))].slice(0, 15);
+        }
+      }
     } else if (type === 'tasteMatch') {
       pick('style', mode === 'ec' ? ['bar', 'bars', 'dot', 'percentage', 'raw', 'tier'] : ['percentage', 'raw', 'tier']);
       if (mode === 'ec') {
@@ -4900,6 +5819,7 @@
         ? { key_raw: 1, mode: 0, camelot: '12A', tempo: 128, energy: 85, danceability: 80, valence: 60 }
         : { key_raw: 0, mode: 0, camelot: '5A', tempo: 120, energy: 75, danceability: 80, valence: 60 };
       case 'releaseType': return worstCase ? { albumType: 'compilation', albumName: 'Greatest Hits' } : { albumType: 'album', albumName: 'Sample Album' };
+      case 'language': return worstCase ? { languages: ['pt'] } : { languages: ['ja'] };
       case 'tasteMatch': return worstCase ? { score: 100, clusterLabel: 'Indie Pop · Dream Pop' } : { score: 86, clusterLabel: 'Indie Pop · Dream Pop' };
       default: return '—';
     }
@@ -5028,6 +5948,90 @@
       return { text, html: null, copyText: fullName, isHidden: false, tooltip: tip };
     }
 
+    if (type === 'language') {
+      if (rawVal === null || rawVal === undefined || rawVal === '' || rawVal === '―') return missing;
+      const resolved = resolveTrackLanguage(rawVal);
+      if (!resolved.hasData) return missing;
+      const tip = getTrackLanguageTooltip(resolved);
+      const wrapNpHtml = (innerHtml) => mode === 'np'
+        ? `${opts.wrap === 'paren' ? '(' : (opts.wrap === 'bracket' ? '[' : '')}${escapeHtml(opts.prefix || '', '')}${innerHtml}${escapeHtml(opts.suffix || '', '')}${opts.wrap === 'paren' ? ')' : (opts.wrap === 'bracket' ? ']' : '')}`
+        : innerHtml;
+      const makeBadge = (lbl) => `<span class="sp-lang-badge">${escapeHtml(lbl)}</span>`;
+
+      if (resolved.isUnknown) {
+        if (mode === 'np' && !ctx.isSample && (opts.hideIfUnknown || opts.unknownDisplay === 'blank')) {
+          return { text: '', html: null, copyText: '', isHidden: true, tooltip: '' };
+        }
+        if (opts.unknownDisplay === 'blank') {
+          return { text: '', html: null, copyText: '', isHidden: false, tooltip: tip };
+        }
+        if (opts.unknownDisplay === 'text') {
+          if (opts.style === 'badge') {
+            const lbl = opts.codeCase === 'lower' ? 'unk' : 'UNK';
+            return { text: lbl, html: wrapNpHtml(makeBadge(lbl)), copyText: 'Unknown', isHidden: false, tooltip: tip };
+          }
+          const base = opts.style === 'short' ? (opts.codeCase === 'lower' ? 'unk' : 'Unk') : 'Unknown';
+          const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+          return { text, html: null, copyText: 'Unknown', isHidden: false, tooltip: tip };
+        }
+        return { text: '―', html: null, copyText: '', isHidden: false, tooltip: tip };
+      }
+
+      if (resolved.isInstrumental) {
+        if (mode === 'np' && !ctx.isSample && opts.hideIfInstrumental) {
+          return { text: '', html: null, copyText: '', isHidden: true, tooltip: '' };
+        }
+        if (opts.instDisplay === 'dash' && mode === 'ec') {
+          return { text: '―', html: null, copyText: 'Instrumental', isHidden: false, tooltip: tip };
+        }
+        if (opts.instDisplay === 'icon') {
+          return { text: 'Instrumental', html: wrapNpHtml(spLangInstIconSvg), copyText: 'Instrumental', isHidden: false, tooltip: tip };
+        }
+        if (opts.style === 'badge') {
+          const lbl = opts.codeCase === 'lower' ? 'inst' : 'INST';
+          return { text: lbl, html: wrapNpHtml(makeBadge(lbl)), copyText: 'Instrumental', isHidden: false, tooltip: tip };
+        }
+        const isShortInst = opts.instDisplay === 'short' || opts.style === 'short';
+        const base = isShortInst ? (opts.style === 'short' && opts.codeCase === 'lower' ? 'inst' : 'Inst') : 'Instrumental';
+        const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+        return { text, html: null, copyText: 'Instrumental', isHidden: false, tooltip: tip };
+      }
+
+      if (resolved.isMultilingual) {
+        if (opts.style === 'badge') {
+          const lbl = opts.codeCase === 'lower' ? 'multi' : 'MULTI';
+          return { text: lbl, html: wrapNpHtml(makeBadge(lbl)), copyText: 'Multilingual', isHidden: false, tooltip: tip };
+        }
+        const base = opts.style === 'short' ? (opts.codeCase === 'lower' ? 'multi' : 'Multi') : 'Multilingual';
+        const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+        return { text, html: null, copyText: 'Multilingual', isHidden: false, tooltip: tip };
+      }
+
+      if (mode === 'np' && !ctx.isSample && Array.isArray(opts.hideLangs) && opts.hideLangs.length > 0 && resolved.codes.every(c => opts.hideLangs.includes(c))) {
+        return { text: '', html: null, copyText: '', isHidden: true, tooltip: '' };
+      }
+
+      const copyText = formatTrackLanguage(resolved, { style: 'full' });
+      if (opts.style === 'badge') {
+        const lbl = formatTrackLanguage(resolved, { style: 'short', codeCase: opts.codeCase });
+        return { text: lbl, html: wrapNpHtml(makeBadge(lbl)), copyText, isHidden: false, tooltip: tip };
+      }
+      if (opts.style === 'full_code') {
+        const base = resolved.codes.slice(0, 2).map(c => `${getLanguageDisplayName(c, 'full')} (${c.toUpperCase()})`).join(' / ')
+          + (resolved.codes.length > 2 ? ` +${resolved.codes.length - 2}` : '');
+        const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+        return { text, html: null, copyText, isHidden: false, tooltip: tip };
+      }
+      if (opts.style === 'native') {
+        const base = formatTrackLanguage(resolved, { style: 'native' });
+        const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+        return { text, html: wrapNpHtml(`<bdi>${escapeHtml(base)}</bdi>`), copyText, isHidden: false, tooltip: tip };
+      }
+      const base = formatTrackLanguage(resolved, { style: opts.style === 'short' ? 'short' : 'full', codeCase: opts.codeCase });
+      const text = mode === 'np' ? applyNpAffixes(base, opts) : base;
+      return { text, html: null, copyText, isHidden: false, tooltip: tip };
+    }
+
     if (type === 'popularity') {
       if (rawVal === null || rawVal === undefined || rawVal === '―' || isNaN(rawVal)) return missing;
       const num = Math.round(Number(rawVal));
@@ -5137,8 +6141,8 @@
   function formatDataSampleDisplay(type, opts, mode = 'ec', worstCase = false) {
     const sampleVal = getSampleDataForType(type, worstCase);
     const extraCtx = type === 'trueReleaseDate'
-      ? { mode, albumDate: '2024-05-09', albumPrecision: 'day' }
-      : { mode, isPlayable: true };
+      ? { mode, isSample: true, albumDate: '2024-05-09', albumPrecision: 'day' }
+      : { mode, isSample: true, isPlayable: true };
     return formatUnifiedDataDisplay(type, sampleVal, opts, extraCtx);
   }
 
@@ -6884,10 +7888,7 @@
   const pendingCoreMetadataFetches = new Map();
 
   async function fetchCoreMetadataBatch(uris, options = {}) {
-      const client = getMetadataClient();
-      if (!client) throw new Error("Metadata client not available");
-
-      const { requireFull = false, requireLanguage = false, isCancelled = () => false, onProgress = null } = options || {};
+      const { requireFull = false, requireLanguage = false, isCancelled = () => false, onProgress = null, failedUrisOut = null } = options || {};
       const validUris = [...new Set((uris || []).filter(uri => uri && uri.startsWith("spotify:track:")))];
       if (validUris.length === 0) return new Map();
 
@@ -6904,10 +7905,13 @@
           const meta = cachedMetaMap.get(id);
           const hasPop = meta && meta.popularity !== undefined && meta.popularity !== null;
           const hasFull = !requireFull || (meta?.name && Array.isArray(meta?.artists) && meta.artists.length > 0 && meta?.album?.id && Array.isArray(meta?.album?.images));
-          const hasLang = !requireLanguage || (meta?.language != null) || Array.isArray(meta?.languages);
+          const metaHasLang = hasTrackLanguageData(meta);
+          const hasLang = !requireLanguage || metaHasLang;
           if (meta && meta.album?.album_type && hasPop && hasFull && hasLang) {
               setExtraColMem('popularity', id, meta.popularity);
               setExtraColMem('releaseTypes', id, { albumType: meta.album.album_type, albumName: meta.album.name || '' });
+              const normLangs = metaHasLang ? normalizeTrackLanguages(meta) : null;
+              if (normLangs) setExtraColMem('languages', id, { languages: normLangs, ...(typeof meta.has_lyrics === 'boolean' ? { has_lyrics: meta.has_lyrics } : {}) });
               results.set(uri, {
                   id,
                   uri,
@@ -6921,8 +7925,8 @@
                   trackNumber: meta.trackNumber || 0,
                   discNumber: meta.discNumber || 1,
                   duration_ms: meta.duration_ms ?? null,
-                  language: meta.language || null,
-                  ...(Array.isArray(meta.languages) ? { languages: meta.languages } : (meta.language ? { languages: [meta.language] } : {})),
+                  language: normLangs?.[0] || null,
+                  ...(normLangs ? { languages: normLangs } : {}),
                   ...(typeof meta.has_lyrics === 'boolean' ? { has_lyrics: meta.has_lyrics } : {}),
                   album: meta.album,
                   artists: meta.artists || [],
@@ -6935,7 +7939,15 @@
           }
       });
 
+      let client = null;
+      if (urisToFetch.length > 0) {
+          client = getMetadataClient();
+          if (!client) throw new Error("Metadata client not available");
+      }
+
       const runNetworkBatches = async (targetUris) => {
+          const activeClient = client || getMetadataClient();
+          if (!activeClient) throw new Error("Metadata client not available");
           const BATCH_SIZE = 1000;
           let processed = 0;
           for (let i = 0; i < targetUris.length; i += BATCH_SIZE) {
@@ -6944,15 +7956,19 @@
               const batchPromise = (async () => {
                   const batchMap = new Map();
                   try {
-                      const response = await fetchMetadataWithTimeout(client, {
+                      const response = await fetchMetadataWithTimeout(activeClient, {
                           extensionQuery: [{ extensionKind: 10, entityUri: batch }],
                       });
 
                       const ext = response?.extension?.find(e => e.extensionKind === 10) || response?.extension?.[0];
                       if (ext?.entityExtension) {
+                          const answeredUris = failedUrisOut ? new Set() : null;
                           const entriesToSave = [];
                           for (const item of ext.entityExtension) {
                               const status = item?.header?.statusCode;
+                              if (answeredUris && item?.entityUri && !(status >= 500 || status === 429)) {
+                                  answeredUris.add(item.entityUri);
+                              }
                               if ((status !== undefined && status !== 200) || item?.header?.isEmpty || !item?.extensionData?.value || !item?.entityUri) continue;
                               const id = item.entityUri.split(':')[2];
                               const extracted = extractCoreMetadataFromExtKind10(item.extensionData.value, id);
@@ -6963,13 +7979,24 @@
                               cachedMetaMap.set(id, mergedMeta);
                               if (mergedMeta.popularity !== undefined && mergedMeta.popularity !== null) setExtraColMem('popularity', id, mergedMeta.popularity);
                               if (mergedMeta.album?.album_type) setExtraColMem('releaseTypes', id, { albumType: mergedMeta.album.album_type, albumName: mergedMeta.album.name || '' });
+                              if (hasTrackLanguageData(mergedMeta)) setExtraColMem('languages', id, { languages: mergedMeta.languages, ...(typeof mergedMeta.has_lyrics === 'boolean' ? { has_lyrics: mergedMeta.has_lyrics } : {}) });
                               entriesToSave.push({ key: id, val: mergedMeta });
+                          }
+                          if (failedUrisOut) {
+                              for (const u of batch) {
+                                  if (!answeredUris.has(u)) failedUrisOut.add(u);
+                              }
                           }
                           if (idb.setMany && entriesToSave.length > 0) {
                               await idb.setMany('trackMetadata', entriesToSave);
                           }
+                      } else if (failedUrisOut) {
+                          for (const u of batch) failedUrisOut.add(u);
                       }
                   } catch (e) {
+                      if (failedUrisOut) {
+                          for (const u of batch) failedUrisOut.add(u);
+                      }
                       console.warn("[Sort-Play] fetchCoreMetadataBatch network fetch failed for a batch", e);
                   }
                   return batchMap;
@@ -8486,33 +9513,59 @@
       }
   }
 
-  async function fetchInternalTrackMetadata(trackId) {
+  async function fetchInternalTrackMetadata(trackId, options = {}) {
       if (!trackId) return null;
+      const { requireFull = true, requireLanguage = false } = options || {};
       const uri = `spotify:track:${trackId}`;
       try {
-          const metaMap = await fetchCoreMetadataBatch([uri], { requireFull: true });
+          const metaMap = await fetchCoreMetadataBatch([uri], { requireFull, requireLanguage });
           const meta = metaMap.get(uri);
-          if (meta && (meta.name || meta.popularity !== null)) return meta;
+          if (meta && (meta.name || meta.popularity !== null || (requireLanguage && hasTrackLanguageData(meta)))) return meta;
       } catch {}
-      return await fetchInternalTrackMetadataHttp(trackId);
+      const httpMeta = await fetchInternalTrackMetadataHttp(trackId);
+      if (httpMeta) {
+          try {
+              const existing = await idb.get('trackMetadata', trackId, CACHE_EXPIRE_METADATA);
+              const merged = mergeTrackCacheData(existing, httpMeta, !existing?.album?.album_type);
+              idb.set('trackMetadata', trackId, merged).catch(() => {});
+          } catch {}
+      }
+      return httpMeta;
   }
 
-  async function fetchInternalTrackMetadataBatch(trackIds) {
+  async function fetchInternalTrackMetadataBatch(trackIds, options = {}) {
       const ids = (trackIds || []).filter(Boolean);
       if (ids.length === 0) return [];
+      const { requireFull = true, requireLanguage = false } = options || {};
       const uniqueIds = [...new Set(ids)];
       const resolvedMap = new Map();
       try {
-          const metaMap = await fetchCoreMetadataBatch(uniqueIds.map(id => `spotify:track:${id}`), { requireFull: true });
+          const metaMap = await fetchCoreMetadataBatch(uniqueIds.map(id => `spotify:track:${id}`), { requireFull, requireLanguage });
           for (const id of uniqueIds) {
               const meta = metaMap.get(`spotify:track:${id}`);
-              if (meta && (meta.name || meta.popularity !== null)) resolvedMap.set(id, meta);
+              if (meta && (meta.name || meta.popularity !== null || (requireLanguage && hasTrackLanguageData(meta)))) resolvedMap.set(id, meta);
           }
       } catch {}
       const missingIds = uniqueIds.filter(id => !resolvedMap.has(id));
       if (missingIds.length > 0) {
           const httpResults = await Promise.all(missingIds.map(id => fetchInternalTrackMetadataHttp(id).catch(() => null)));
-          httpResults.forEach((m, idx) => { if (m) resolvedMap.set(missingIds[idx], m); });
+          const toCache = [];
+          httpResults.forEach((m, idx) => {
+              if (m) {
+                  resolvedMap.set(missingIds[idx], m);
+                  toCache.push({ key: missingIds[idx], val: m });
+              }
+          });
+          if (toCache.length > 0 && idb.setMany) {
+              try {
+                  const existingMap = await idb.getMany('trackMetadata', toCache.map(item => item.key), CACHE_EXPIRE_METADATA);
+                  const mergedEntries = toCache.map(({ key, val }) => ({
+                      key,
+                      val: mergeTrackCacheData(existingMap.get(key), val, !existingMap.get(key)?.album?.album_type)
+                  }));
+                  idb.setMany('trackMetadata', mergedEntries).catch(() => {});
+              } catch {}
+          }
       }
       return ids.map(id => resolvedMap.get(id) || null);
   }
@@ -8601,15 +9654,15 @@
       STORAGE_KEY_CF_RELEASE_DATE_FORMAT, STORAGE_KEY_CF_MY_SCROBBLES_MODE, STORAGE_KEY_CF_KEY_MODE,
       STORAGE_KEY_AUTO_HIDE_DISCOGRAPHY_NOTIFICATION, STORAGE_KEY_RANGE_EXCLUDE_UNLISTENED, STORAGE_KEY_LOCAL_FILES_HANDLING,
       STORAGE_KEY_FOLLOWED_RELEASES_CONFIG, STORAGE_KEY_PRESERVE_DATE_ADDED, STORAGE_KEY_BACKUP_UNAVAILABLE_ON_REMOVE,
-      STORAGE_KEY_BACKUP_DUPLICATES_ON_REMOVE, STORAGE_KEY_GENRE_BLACKLIST, STORAGE_KEY_GENRE_BLACKLIST_ENABLED,
+      STORAGE_KEY_BACKUP_DUPLICATES_ON_REMOVE, STORAGE_KEY_BACKUP_LANGUAGE_ON_REMOVE, STORAGE_KEY_GENRE_BLACKLIST, STORAGE_KEY_GENRE_BLACKLIST_ENABLED,
       STORAGE_KEY_GENRE_BLACKLIST_NOTIFY, STORAGE_KEY_GENRE_BLACKLIST_PROTECT_LIKED, STORAGE_KEY_GENRE_BLACKLIST_CONFIG,
-      STORAGE_KEY_NOTIFICATION_CONFIG,
+      STORAGE_KEY_ANALYSIS_GENRE_SOURCES, STORAGE_KEY_NOTIFICATION_CONFIG,
       "sort-play-compact-mode", "sort-play-ignore-extreme-warning", "sort-play-large-playlist-action",
       "sort-play-massive-playlist-action", "sort-play-last-active-dedicated", "sort-play-last-scrobble-range",
       "sort-play-library-sort-albums", "sort-play-library-sort-artists", "sort-play-library-sort-folder",
       "sort-play-library-sort-global", "sort-play-vibe-append-name", "sort-play-vibe-limit-count",
       "sort-play-vibe-limit-enabled", "sort-play-vibe-strictness", "sort-play-timeline-chart-type",
-      "sort-play-artist-chart-type", "sort-play-album-chart-type", "sort-play-vibe-chart-type"
+      "sort-play-artist-chart-type", "sort-play-album-chart-type", "sort-play-vibe-chart-type", "sort-play-language-chart-type"
     ],
     presets: [
       STORAGE_KEY_FILTER_PRESETS, STORAGE_KEY_KEYWORD_GROUPS, STORAGE_KEY_TITLE_ALBUM_KEYWORDS,
@@ -8634,7 +9687,7 @@
   const INTERNAL_RUNTIME_SETTINGS_KEYS = [
     STORAGE_KEY_GENRE_WINDOW_POS, STORAGE_KEY_TASTE_MATCH_WINDOW_POS, STORAGE_KEY_EXTRA_COLS_WINDOW_POS, STORAGE_KEY_NP_WINDOW_POS, STORAGE_KEY_GLOBAL_PLAYLIST_COUNTS,
     "sort-play-last-version", "sort-play-hardware-limit", "sort-play-history-migrated-v1", "sort-play-dismiss-lfm-prompt",
-    "sort-play-lfm-keys", "sort-play-lfm-key-version", "sort-play-gemini-keys", "sort-play-gemini-key-version"
+    "sort-play-lfm-keys", "sort-play-lfm-key-version"
   ];
 
   function getBackupCategoryKeys(category) {
@@ -10073,43 +11126,6 @@
     }
   };
 
-  let Ge_mini_Key_Pool = [];
-
-  async function fetchGeminiKeys() {
-    try {
-      const cachedVersion = localStorage.getItem("sort-play-gemini-key-version");
-      if (cachedVersion === REMOTE_KEY_VERSION) {
-        const cachedKeys = localStorage.getItem("sort-play-gemini-keys");
-        if (cachedKeys) {
-          try {
-            Ge_mini_Key_Pool = JSON.parse(cachedKeys);
-            if (Ge_mini_Key_Pool.length > 0) return;
-          } catch(err) {}
-        }
-      }
-
-      const res = await fetch("https://gm-token-proxy.niko2nio2.workers.dev/", {
-        headers: { "X-Sort-Play-Access": "sp-token-request-v1" }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        Ge_mini_Key_Pool = data.keys || [];
-        if (Ge_mini_Key_Pool.length > 0) {
-          localStorage.setItem("sort-play-gemini-keys", JSON.stringify(Ge_mini_Key_Pool));
-          localStorage.setItem("sort-play-gemini-key-version", REMOTE_KEY_VERSION);
-        }
-      }
-    } catch (e) {
-      console.error("[Sort-Play] Failed to fetch Gemini keys", e);
-    }
-  }
-  
-  function Ge_mini_Key() {
-    if (Ge_mini_Key_Pool.length === 0) return null;
-    const randomIndex = Math.floor(Math.random() * Ge_mini_Key_Pool.length);
-    return Ge_mini_Key_Pool[randomIndex];
-  }
-  
   let lfmDirectConsecutive403 = 0;
   let lfmDirectFailureStrikes = 0;
   let lfmDirectLastStrikeTs = 0;
@@ -10634,7 +11650,7 @@
     includeSongStats = localStorage.getItem(STORAGE_KEY_INCLUDE_SONG_STATS) !== "false";
     includeLyrics = localStorage.getItem(STORAGE_KEY_INCLUDE_LYRICS) === "true";
     const storedAiModel = localStorage.getItem(STORAGE_KEY_AI_MODEL);
-    if (storedAiModel && AI_MODELS.some(m => m.id === storedAiModel)) {
+    if (storedAiModel && /^(?:gemini|gemma)-[a-z0-9._-]+$/i.test(storedAiModel)) {
         selectedAiModel = storedAiModel;
     } else {
         selectedAiModel = DEFAULT_AI_MODEL;
@@ -10654,7 +11670,7 @@
     addToQueueEnabled = addToQueueStored === null ? false : addToQueueStored === "true";
     createPlaylistAfterSort = localStorage.getItem(STORAGE_KEY_CREATE_PLAYLIST) !== "false";
     const sortCurrentPlaylistStored = localStorage.getItem(STORAGE_KEY_SORT_CURRENT_PLAYLIST);
-    sortCurrentPlaylistEnabled = sortCurrentPlaylistStored === null ? false : sortCurrentPlaylistStored === "true";
+    sortCurrentPlaylistEnabled = sortCurrentPlaylistStored === null ? true : sortCurrentPlaylistStored === "true";
     const createPlaylistPrivateStored = localStorage.getItem(STORAGE_KEY_CREATE_PLAYLIST_PRIVATE);
     createPlaylistPrivate = createPlaylistPrivateStored === null ? true : createPlaylistPrivateStored === "true";
     const openPlaylistStored = localStorage.getItem(STORAGE_KEY_OPEN_PLAYLIST_AFTER_SORT);
@@ -10694,7 +11710,7 @@
     const changeDescStored = localStorage.getItem(STORAGE_KEY_CHANGE_DESCRIPTION_ON_MODIFY);
     changeDescriptionOnModify = changeDescStored === null ? true : changeDescStored === "true";
     const overwriteDescStored = localStorage.getItem(STORAGE_KEY_OVERWRITE_CUSTOM_DESCRIPTION);
-    overwriteCustomDescription = overwriteDescStored === null ? true : overwriteDescStored === "true";
+    overwriteCustomDescription = overwriteDescStored === null ? false : overwriteDescStored === "true";
     const setDedicatedCoversStored = localStorage.getItem(STORAGE_KEY_SET_DEDICATED_PLAYLIST_COVERS);
     setDedicatedPlaylistCovers = setDedicatedCoversStored === null ? true : setDedicatedCoversStored === "true";
     chatPanelVisible = localStorage.getItem(STORAGE_KEY_CHAT_PANEL_VISIBLE) === "true";
@@ -11008,7 +12024,7 @@
           [STORAGE_KEY_USER_SYSTEM_INSTRUCTION_v2]: DEFAULT_USER_SYSTEM_INSTRUCTION_v2,
           [STORAGE_KEY_ADD_TO_QUEUE]: "false",
           [STORAGE_KEY_CREATE_PLAYLIST]: "true",
-          [STORAGE_KEY_SORT_CURRENT_PLAYLIST]: "false",
+          [STORAGE_KEY_SORT_CURRENT_PLAYLIST]: "true",
           [STORAGE_KEY_CREATE_PLAYLIST_PRIVATE]: "true",
           [STORAGE_KEY_OPEN_PLAYLIST_AFTER_SORT]: "false",
           [STORAGE_KEY_PLACE_PLAYLISTS_IN_FOLDER]: "false",
@@ -11017,7 +12033,7 @@
           [STORAGE_KEY_CHANGE_DESCRIPTION_ON_CREATE]: "true",
           [STORAGE_KEY_CHANGE_TITLE_ON_MODIFY]: "false",
           [STORAGE_KEY_CHANGE_DESCRIPTION_ON_MODIFY]: "true",
-          [STORAGE_KEY_OVERWRITE_CUSTOM_DESCRIPTION]: "true",
+          [STORAGE_KEY_OVERWRITE_CUSTOM_DESCRIPTION]: "false",
           [STORAGE_KEY_DEDICATED_PLAYLIST_BEHAVIOR]: "{}",
           [STORAGE_KEY_DEDICATED_PLAYLIST_MAP]: "{}",
           [STORAGE_KEY_COLOR_SORT_MODE]: "perceptual",
@@ -11105,13 +12121,15 @@
           [STORAGE_KEY_DEDICATED_OVERRIDES]: "{}",
           [STORAGE_KEY_BACKUP_UNAVAILABLE_ON_REMOVE]: "false",
           [STORAGE_KEY_BACKUP_DUPLICATES_ON_REMOVE]: "false",
+          [STORAGE_KEY_BACKUP_LANGUAGE_ON_REMOVE]: "false",
           [STORAGE_KEY_GENRE_BLACKLIST_ENABLED]: "true",
           [STORAGE_KEY_GENRE_BLACKLIST_NOTIFY]: "true",
           [STORAGE_KEY_GENRE_BLACKLIST_PROTECT_LIKED]: "true",
           [STORAGE_KEY_GENRE_BLACKLIST]: "[]",
           [STORAGE_KEY_GENRE_BLACKLIST_CONFIG]: JSON.stringify({ sources: { spotify_track: true, spotify_artist: true, everynoise_artist: true, lastfm_track: true, lastfm_artist: true, deezer: false }, minSpotifyConfidence: 25 }),
           [STORAGE_KEY_EXTRA_COLUMN_WIDTHS]: JSON.stringify({ layouts: {}, cols: {} }),
-          "sort-play-dedicated-playlist-meta": "{}"
+          "sort-play-dedicated-playlist-meta": "{}",
+          "sort-play-language-chart-type": "donut"
         };
 
         if (key === STORAGE_KEY_NP_CONFIG) {
@@ -11154,6 +12172,16 @@
             const parsed = JSON.parse(value);
             if (parsed && typeof parsed === 'object') {
               return Object.keys(DEFAULT_NOTIFICATION_CONFIG).every(k => parsed[k] === undefined || parsed[k] === DEFAULT_NOTIFICATION_CONFIG[k]);
+            }
+          } catch (e) {}
+          return false;
+        }
+
+        if (key === STORAGE_KEY_ANALYSIS_GENRE_SOURCES) {
+          try {
+            const parsed = JSON.parse(value);
+            if (parsed && typeof parsed === 'object') {
+              return parsed.spotify_track !== false && parsed.spotify_artist !== false && parsed.everynoise_artist !== false && parsed.lastfm_artist !== false && (!parsed.artist_limit || Number(parsed.artist_limit) <= 0);
             }
           } catch (e) {}
           return false;
@@ -20574,6 +21602,8 @@
     clickAction = null,
     clickRequiresCtrl = false,
     syncViewsLabel = '',
+    siblingMatch = null,
+    syncSiblingLabel = '',
     anchorEl = null,
     anchorRect = null,
     preferSide = 'right',
@@ -20592,6 +21622,9 @@
     let draftClickAction = mode === 'ec' ? (clickAction || getDefaultExtraColClickAction(safeType)) : 'none';
     let draftClickRequiresCtrl = mode === 'ec' ? Boolean(clickRequiresCtrl) : false;
     let draftApplyAllViews = false;
+    let draftApplySibling = false;
+    let matchFeedback = false;
+    let matchFeedbackTimer = null;
 
     const isTwoCol = safeType === 'releaseDate' || safeType === 'trueReleaseDate' || safeType === 'key';
     const targetW = isTwoCol ? 428 : (safeType === 'djInfo' ? 404 : 364);
@@ -20612,12 +21645,45 @@
 
     const shadow = host.attachShadow({ mode: 'open' });
 
+    const clearMatchFeedback = () => {
+      matchFeedback = false;
+      clearTimeout(matchFeedbackTimer);
+      matchFeedbackTimer = null;
+    };
+
+    const isDraftMatchingSibling = () => {
+      if (!siblingMatch?.opts) return false;
+      const s = siblingMatch.opts;
+      if (draftOpts.order !== s.order || draftOpts.sep !== s.sep || draftOpts.yearLen !== s.yearLen || Boolean(draftOpts.zeroPad) !== Boolean(s.zeroPad)) return false;
+      if (mode !== 'ec') return true;
+      const sibClick = siblingMatch.clickAction || getDefaultExtraColClickAction(siblingMatch.type || safeType);
+      const sibCtrl = sibClick !== 'none' && Boolean(siblingMatch.clickRequiresCtrl);
+      const curCtrl = draftClickAction !== 'none' && Boolean(draftClickRequiresCtrl);
+      return draftClickAction === sibClick && curCtrl === sibCtrl;
+    };
+
+    const syncMatchBtnState = () => {
+      const btn = shadow.getElementById('cw-match-sibling-btn');
+      if (!btn || !siblingMatch) return;
+      const matched = isDraftMatchingSibling();
+      const showDone = matchFeedback && matched;
+      btn.classList.toggle('is-done', showDone);
+      btn.disabled = matched;
+      btn.textContent = showDone ? 'Matched' : siblingMatch.buttonLabel;
+      btn.title = matched
+        ? `Already matches ${siblingMatch.fullLabel}`
+        : (mode === 'ec'
+          ? `Copy date format and click settings from ${siblingMatch.fullLabel}`
+          : `Copy date format from ${siblingMatch.fullLabel}`);
+    };
+
     const buildResult = () => ({
       opts: normalizeFormatOptions(safeType, draftOpts, mode),
       label: mode === 'ec' ? draftLabel.trim() : '',
       clickAction: mode === 'ec' ? draftClickAction : 'none',
       clickRequiresCtrl: mode === 'ec' && draftClickAction !== 'none' ? draftClickRequiresCtrl : false,
-      ...(mode === 'ec' && syncViewsLabel ? { applyToOtherViews: draftApplyAllViews } : {})
+      ...(mode === 'ec' && syncViewsLabel ? { applyToOtherViews: draftApplyAllViews } : {}),
+      ...(syncSiblingLabel ? { applyToSibling: draftApplySibling } : {})
     });
 
     const emitPreview = (debounced = false) => {
@@ -20641,6 +21707,7 @@
       isClosed = true;
       clearTimeout(previewTimer);
       previewTimer = null;
+      clearMatchFeedback();
       ac.abort();
       if (supportsPopover) {
         try { host.hidePopover(); } catch (_) {}
@@ -20711,6 +21778,7 @@
       if (t === 'loudness') return [{ l: 'Loud: ', p: 'Loud: ', s: '' }];
       if (t === 'key') return [{ l: 'Key: ', p: 'Key: ', s: '' }];
       if (t === 'tasteMatch') return [{ l: 'Match: ', p: 'Match: ', s: '' }, { l: 'Taste: ', p: 'Taste: ', s: '' }];
+      if (t === 'language') return [{ l: 'Lang: ', p: 'Lang: ', s: '' }];
       return [];
     };
 
@@ -21094,17 +22162,64 @@
         `;
       }
 
+      if (safeType === 'language') {
+        const codeSample = draftOpts.codeCase === 'lower' ? 'ja' : 'JA';
+        const styles = [
+          { v: 'full', l: 'Full Name', ex: 'Japanese' },
+          { v: 'native', l: 'Native Name', ex: '日本語' },
+          { v: 'short', l: 'Short Code', ex: codeSample },
+          { v: 'badge', l: 'Compact Badge', exHtml: `<span class="sp-lang-badge">${codeSample}</span>` },
+          { v: 'full_code', l: 'Name + Code', ex: 'Japanese (JA)' }
+        ];
+        const usesCodeCase = draftOpts.style === 'short' || draftOpts.style === 'badge';
+        const instOpts = usesCodeCase
+          ? (mode === 'ec'
+            ? [{ v: 'label', l: 'Label' }, { v: 'icon', l: 'Icon', html: `${spLangInstIconSvg}<span>Icon</span>` }, { v: 'dash', l: '―' }]
+            : [{ v: 'label', l: 'Label' }, { v: 'icon', l: 'Icon', html: `${spLangInstIconSvg}<span>Icon</span>` }])
+          : (mode === 'ec'
+            ? [{ v: 'label', l: 'Full' }, { v: 'short', l: 'Inst' }, { v: 'icon', l: 'Icon', html: `${spLangInstIconSvg}<span>Icon</span>` }, { v: 'dash', l: '―' }]
+            : [{ v: 'label', l: 'Full' }, { v: 'short', l: 'Inst' }, { v: 'icon', l: 'Icon', html: `${spLangInstIconSvg}<span>Icon</span>` }]);
+        const effInstVal = (usesCodeCase && draftOpts.instDisplay === 'short') ? 'label' : draftOpts.instDisplay;
+        return `
+          <div class="cw-subhdr">Display Style</div>
+          <div class="cw-cards-2">
+            ${styles.map(s => `<button type="button" class="cw-card-btn ${draftOpts.style === s.v ? 'active' : ''}" data-set="style" data-val="${s.v}"><span class="cw-card-l">${s.l}</span><span class="cw-card-ex">${s.exHtml || escapeHtml(s.ex)}</span></button>`).join('')}
+          </div>
+          ${usesCodeCase ? `
+            <div class="cw-mod-box" style="margin-top:10px">
+              <div class="cw-subhdr">Code Casing</div>
+              <div class="cw-seg cw-seg-2">
+                <button type="button" class="cw-seg-btn ${draftOpts.codeCase === 'upper' ? 'active' : ''}" data-set="codeCase" data-val="upper">JA / EN</button>
+                <button type="button" class="cw-seg-btn ${draftOpts.codeCase === 'lower' ? 'active' : ''}" data-set="codeCase" data-val="lower">ja / en</button>
+              </div>
+            </div>
+          ` : ''}
+          <div class="cw-mod-box" style="margin-top:10px">
+            <div class="cw-subhdr">Instrumental Display</div>
+            <div class="cw-seg cw-seg-${instOpts.length}">
+              ${instOpts.map(o => `<button type="button" class="cw-seg-btn ${effInstVal === o.v ? 'active' : ''}" data-set="instDisplay" data-val="${o.v}">${o.html || escapeHtml(o.l)}</button>`).join('')}
+            </div>
+          </div>
+          ${mode === 'ec' || !draftOpts.hideIfUnknown ? `
+            <div class="cw-mod-box" style="margin-top:10px">
+              <div class="cw-subhdr">Unknown Display</div>
+              <div class="cw-seg cw-seg-3">
+                ${[{ v: 'dash', l: '―' }, { v: 'text', l: 'Unknown' }, { v: 'blank', l: 'Blank' }].map(u => `<button type="button" class="cw-seg-btn ${draftOpts.unknownDisplay === u.v ? 'active' : ''}" data-set="unknownDisplay" data-val="${u.v}">${u.l}</button>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        `;
+      }
+
       if (safeType === 'tasteMatch') {
         const isVisStyle = mode === 'ec' && (draftOpts.style === 'bar' || draftOpts.style === 'bars' || draftOpts.style === 'dot');
         const styles = [
-          ...(mode === 'ec' ? [
-            { v: 'bar', l: 'Mini Bar', exHtml: renderTasteMatchVisualHtml(86, 'bar', 'vis') },
-            { v: 'bars', l: 'Spotify Bars', exHtml: renderTasteMatchVisualHtml(86, 'bars', 'vis') }
-          ] : []),
           { v: 'percentage', l: 'Percentage', ex: '86%' },
           { v: 'raw', l: 'Raw', ex: '86' },
           { v: 'tier', l: 'Tier', ex: 'Strong' },
           ...(mode === 'ec' ? [
+            { v: 'bar', l: 'Mini Bar', exHtml: renderTasteMatchVisualHtml(86, 'bar', 'vis') },
+            { v: 'bars', l: 'Spotify Bars', exHtml: renderTasteMatchVisualHtml(86, 'bars', 'vis') },
             { v: 'dot', l: 'Scaling Dot', exHtml: renderTasteMatchVisualHtml(86, 'dot', 'vis') }
           ] : [])
         ];
@@ -21166,6 +22281,31 @@
           ? { key: 'hideIfZero', label: 'Hide if 0 scrobbles' }
           : (safeType === 'lastScrobbled' ? { key: 'hideIfNever', label: 'Hide if never scrobbled' } : null));
 
+      const npLangHideHtml = safeType === 'language' ? (() => {
+        const hidden = Array.isArray(draftOpts.hideLangs) ? draftOpts.hideLangs : [];
+        const hiddenSet = new Set(hidden);
+        const options = COMMON_LANGUAGE_CODES
+          .filter(c => !hiddenSet.has(c))
+          .map(c => ({ code: c, name: getLanguageDisplayName(c, 'full') }))
+          .sort((a, b) => (a.code === 'en' ? -1 : (b.code === 'en' ? 1 : a.name.localeCompare(b.name))));
+        return `
+          <label class="cw-check-row" style="margin-top:9px"><input type="checkbox" data-toggle="hideIfUnknown" ${draftOpts.hideIfUnknown ? 'checked' : ''}><span>Hide if unknown</span></label>
+          <label class="cw-check-row" style="margin-top:6px"><input type="checkbox" data-toggle="hideIfInstrumental" ${draftOpts.hideIfInstrumental ? 'checked' : ''}><span>Hide if instrumental</span></label>
+          <div class="cw-inline-label" style="margin-top:8px">
+            <span class="cw-subhdr" style="margin:0">Hide Language</span>
+            <select class="cw-select" id="cw-np-hide-lang-add" style="flex:1;max-width:190px">
+              <option value="">${hidden.length ? 'Add language...' : 'None'}</option>
+              ${options.map(o => `<option value="${o.code}">${escapeHtml(o.name)}</option>`).join('')}
+            </select>
+          </div>
+          ${hidden.length ? `
+            <div class="cw-chips" style="margin-top:6px">
+              ${hidden.map(c => `<button type="button" class="cw-chip active" data-remove-hide-lang="${c}" title="Stop hiding ${escapeHtml(getLanguageDisplayName(c, 'full'))}">${escapeHtml(getLanguageDisplayName(c, 'full'))} ×</button>`).join('')}
+            </div>
+          ` : ''}
+        `;
+      })() : '';
+
       return `
         <div class="cw-section cw-bottom-sec">
           <div class="cw-inline-mods" style="margin-top:0;align-items:center">
@@ -21185,6 +22325,7 @@
             </div>
           ` : ''}
           ${smartHide ? `<label class="cw-check-row" style="margin-top:9px"><input type="checkbox" data-toggle="${smartHide.key}" ${draftOpts[smartHide.key] ? 'checked' : ''}><span>${smartHide.label}</span></label>` : ''}
+          ${npLangHideHtml}
         </div>
       `;
     };
@@ -21276,13 +22417,18 @@
           .cw-mini-btn{background:#1b1b1b;border:1px solid #383838;color:#b8b8b8;width:21px;height:20px;border-radius:4px;font-size:9px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
           .cw-mini-btn:hover:not(:disabled){color:#fff;border-color:#5a5a5a}
           .cw-mini-btn:disabled{opacity:.28;cursor:default}
-          .cw-sync-bar{padding:8px 14px;background:#1c1c1c;border-top:1px solid #2b2b2b;flex-shrink:0}
+          .cw-sync-bar{padding:8px 14px;background:#1c1c1c;border-top:1px solid #2b2b2b;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
           .cw-sync-bar .cw-check-row{font-size:11.5px;color:#c8c8c8;line-height:1.35}
-          .cw-ftr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#191919;border-top:1px solid #2e2e2e;flex-shrink:0}
+          .cw-ftr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#191919;border-top:1px solid #2e2e2e;flex-shrink:0;flex-wrap:wrap}
+          .cw-ftr-left{display:flex;align-items:center;gap:6px;min-width:0}
           .cw-ftr-right{display:flex;align-items:center;gap:6px}
-          .cw-btn{border:none;border-radius:16px;font-size:12px;font-weight:700;padding:6px 14px;cursor:pointer;transition:background .12s,color .12s}
+          .cw-btn{border:none;border-radius:16px;font-size:12px;font-weight:700;padding:6px 14px;cursor:pointer;transition:background .12s,color .12s,border-color .12s,opacity .12s;white-space:nowrap}
           .cw-btn-reset{background:transparent;color:#9a9a9a;padding:6px 8px;font-weight:600}
           .cw-btn-reset:hover{color:#fff;background:rgba(255,255,255,.07)}
+          .cw-btn-match{background:#252525;border:1px solid #383838;color:#cfcfcf;padding:5px 10px;font-size:11.5px;font-weight:600}
+          .cw-btn-match:hover:not(:disabled){color:#fff;background:#303030;border-color:#525252}
+          .cw-btn-match:disabled{opacity:.42;cursor:default}
+          .cw-btn-match.is-done{opacity:1;color:#1ed760;border-color:rgba(30,215,96,.45);background:rgba(30,215,96,.12)}
           .cw-btn-cancel{background:#2b2b2b;color:#dcdcdc}
           .cw-btn-cancel:hover{background:#383838;color:#fff}
           .cw-btn-save{background:#1ed760;color:#000}
@@ -21296,6 +22442,8 @@
           .sp-tm-score-txt.is-high{color:#fff;opacity:.85}
           .sp-tm-score-txt.is-low{opacity:.62}
           .sp-listened-icon{display:inline-block;vertical-align:middle}
+          .sp-lang-badge{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);font-size:.82em;font-weight:600;line-height:1.3;letter-spacing:.04em;color:inherit;vertical-align:middle;text-decoration:none}
+          .sp-lang-inst-icon{display:inline-block;width:1em;height:1em;vertical-align:-.15em;flex-shrink:0}
           @media (max-width:440px){.cw-grid-2{grid-template-columns:1fr}}
         </style>
         <div class="cw-panel" role="dialog" aria-labelledby="sp-cw-title">
@@ -21321,16 +22469,27 @@
             <div class="cw-section">${buildMiddleHtml()}</div>
             ${buildBottomHtml()}
           </div>
-          ${mode === 'ec' && syncViewsLabel ? `
+          ${(mode === 'ec' && syncViewsLabel) || syncSiblingLabel ? `
             <div class="cw-sync-bar">
-              <label class="cw-check-row">
-                <input type="checkbox" id="cw-apply-all-views" ${draftApplyAllViews ? 'checked' : ''}>
-                <span>Also apply to ${escapeHtml(EXTRA_COLUMN_TYPES[safeType]?.fullLabel || safeType)} in ${escapeHtml(syncViewsLabel)}</span>
-              </label>
+              ${mode === 'ec' && syncViewsLabel ? `
+                <label class="cw-check-row">
+                  <input type="checkbox" id="cw-apply-all-views" ${draftApplyAllViews ? 'checked' : ''}>
+                  <span>Also apply to ${escapeHtml(EXTRA_COLUMN_TYPES[safeType]?.fullLabel || safeType)} in ${escapeHtml(syncViewsLabel)}</span>
+                </label>
+              ` : ''}
+              ${syncSiblingLabel ? `
+                <label class="cw-check-row">
+                  <input type="checkbox" id="cw-apply-sibling" ${draftApplySibling ? 'checked' : ''}>
+                  <span>${escapeHtml(syncSiblingLabel)}</span>
+                </label>
+              ` : ''}
             </div>
           ` : ''}
           <div class="cw-ftr">
-            <button type="button" class="cw-btn cw-btn-reset" id="cw-reset-btn">Reset</button>
+            <div class="cw-ftr-left">
+              <button type="button" class="cw-btn cw-btn-reset" id="cw-reset-btn">Reset</button>
+              ${siblingMatch ? `<button type="button" class="cw-btn cw-btn-match" id="cw-match-sibling-btn"></button>` : ''}
+            </div>
             <div class="cw-ftr-right">
               <button type="button" class="cw-btn cw-btn-cancel" id="cw-cancel-btn">Cancel</button>
               <button type="button" class="cw-btn cw-btn-save" id="cw-save-btn">Save</button>
@@ -21340,8 +22499,13 @@
       `;
 
       renderPreviewChip();
+      syncMatchBtnState();
       const bodyEl = shadow.querySelector('.cw-body');
       if (bodyEl && prevScroll > 0) bodyEl.scrollTop = prevScroll;
+      if (host.style.visibility !== 'hidden') {
+        const r = host.getBoundingClientRect();
+        if (r.bottom > window.innerHeight - 10) host.style.top = `${Math.max(10, Math.round(window.innerHeight - r.height - 10))}px`;
+      }
 
       shadow.getElementById('cw-close-x')?.addEventListener('click', () => closeWin(false));
       shadow.getElementById('cw-cancel-btn')?.addEventListener('click', () => closeWin(false));
@@ -21351,11 +22515,30 @@
         if (typeof onSave === 'function') onSave(result);
       });
       shadow.getElementById('cw-reset-btn')?.addEventListener('click', () => {
+        clearMatchFeedback();
         draftOpts = getDefaultFormatOptions(safeType, mode);
         draftLabel = '';
         draftClickAction = mode === 'ec' ? getDefaultExtraColClickAction(safeType) : 'none';
         draftClickRequiresCtrl = false;
         renderAll(false);
+        emitPreview(false);
+      });
+      shadow.getElementById('cw-match-sibling-btn')?.addEventListener('click', () => {
+        if (!siblingMatch?.opts || isDraftMatchingSibling()) return;
+        const s = siblingMatch.opts;
+        draftOpts = normalizeFormatOptions(safeType, { ...draftOpts, order: s.order, sep: s.sep, yearLen: s.yearLen, zeroPad: s.zeroPad }, mode);
+        if (mode === 'ec') {
+          draftClickAction = siblingMatch.clickAction || getDefaultExtraColClickAction(safeType);
+          draftClickRequiresCtrl = draftClickAction !== 'none' && Boolean(siblingMatch.clickRequiresCtrl);
+        }
+        clearMatchFeedback();
+        matchFeedback = true;
+        matchFeedbackTimer = setTimeout(() => {
+          matchFeedback = false;
+          matchFeedbackTimer = null;
+          if (!isClosed) syncMatchBtnState();
+        }, 1200);
+        renderAll();
         emitPreview(false);
       });
 
@@ -21375,17 +22558,23 @@
 
       const clickSel = shadow.getElementById('cw-click-action');
       clickSel?.addEventListener('change', () => {
+        clearMatchFeedback();
         draftClickAction = clickSel.value;
         if (draftClickAction === 'none') draftClickRequiresCtrl = false;
         renderAll();
         emitPreview(false);
       });
       shadow.getElementById('cw-ctrl-click')?.addEventListener('change', (e) => {
+        clearMatchFeedback();
         draftClickRequiresCtrl = e.target.checked;
+        syncMatchBtnState();
         emitPreview(false);
       });
       shadow.getElementById('cw-apply-all-views')?.addEventListener('change', (e) => {
         draftApplyAllViews = e.target.checked;
+      });
+      shadow.getElementById('cw-apply-sibling')?.addEventListener('change', (e) => {
+        draftApplySibling = e.target.checked;
       });
 
       const npPref = shadow.getElementById('cw-np-prefix');
@@ -21423,6 +22612,7 @@
       shadow.querySelectorAll('[data-set]').forEach(btn => {
         btn.addEventListener('click', () => {
           if (btn.classList.contains('active')) return;
+          clearMatchFeedback();
           const key = btn.dataset.set;
           if (btn.dataset.bool !== undefined) draftOpts[key] = btn.dataset.bool === 'true';
           else draftOpts[key] = btn.dataset.val;
@@ -21442,6 +22632,25 @@
       shadow.querySelectorAll('[data-toggle]').forEach(chk => {
         chk.addEventListener('change', () => {
           draftOpts[chk.dataset.toggle] = chk.checked;
+          renderAll();
+          emitPreview(false);
+        });
+      });
+
+      shadow.getElementById('cw-np-hide-lang-add')?.addEventListener('change', (e) => {
+        const code = normalizeLanguageCode(e.target.value);
+        if (!code || IGNORED_LANGUAGE_CODES.has(code)) return;
+        const cur = Array.isArray(draftOpts.hideLangs) ? draftOpts.hideLangs : [];
+        if (!cur.includes(code) && cur.length < 15) {
+          draftOpts.hideLangs = [...cur, code];
+          renderAll();
+          emitPreview(false);
+        }
+      });
+      shadow.querySelectorAll('[data-remove-hide-lang]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const code = btn.dataset.removeHideLang;
+          draftOpts.hideLangs = (Array.isArray(draftOpts.hideLangs) ? draftOpts.hideLangs : []).filter(c => c !== code);
           renderAll();
           emitPreview(false);
         });
@@ -21776,6 +22985,8 @@
             .sp-tm-score-txt.is-high{color:#fff;opacity:.85}
             .sp-tm-score-txt.is-low{opacity:.62}
             .sp-listened-icon{display:inline-block;vertical-align:middle}
+            .sp-lang-badge{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);font-size:.82em;font-weight:600;line-height:1.3;letter-spacing:.04em;color:inherit;vertical-align:middle;text-decoration:none}
+            .sp-lang-inst-icon{display:inline-block;width:1em;height:1em;vertical-align:-.15em;flex-shrink:0}
             .switch{position:relative;display:inline-block;width:26px;height:15px;flex-shrink:0}
             .switch input{opacity:0;width:0;height:0;position:absolute}
             .sliderx{position:absolute;cursor:pointer;inset:0;background:#444;border-radius:20px;transition:background .18s}
@@ -21853,6 +23064,85 @@
         if (scopeTextEl && meta) scopeTextEl.textContent = meta.sub;
     };
 
+    const getSeededNpFormatOptions = (type, { sourceType = null, sourceOpts = null, excludeItem = null } = {}) => {
+        const def = getDefaultFormatOptions(type, 'np');
+        const sibDate = EXTRA_COL_DATE_SIBLING[type];
+        if (sibDate && sourceType === sibDate && sourceOpts) {
+            return normalizeFormatOptions(type, {
+                ...def,
+                order: sourceOpts.order,
+                sep: sourceOpts.sep,
+                yearLen: sourceOpts.yearLen,
+                zeroPad: sourceOpts.zeroPad,
+                wrap: sourceOpts.wrap,
+                prefix: sourceOpts.prefix,
+                suffix: sourceOpts.suffix
+            }, 'np');
+        }
+        if (sourceType && sourceType !== type && PERCENT_AUDIO_FEATURE_TYPES.has(type) && PERCENT_AUDIO_FEATURE_TYPES.has(sourceType) && sourceOpts) {
+            return normalizeFormatOptions(type, { ...def, style: sourceOpts.style, wrap: sourceOpts.wrap }, 'np');
+        }
+        const otherTab = activeTab === 'title' ? 'artist' : 'title';
+        const cands = [];
+        if (sourceType && sourceOpts) cands.push({ type: sourceType, opts: sourceOpts });
+        for (const secName of [activeTab, otherTab]) {
+            const list = localConfig[secName]?.items || [];
+            for (let i = list.length - 1; i >= 0; i--) {
+                const it = list[i];
+                if (!it || it === excludeItem) continue;
+                cands.push({ type: it.type, opts: getNpItemOpts(it) });
+            }
+        }
+        const same = cands.find(c => c.type === type && c.opts !== sourceOpts);
+        if (same) {
+            return normalizeFormatOptions(type, { ...same.opts, wrap: def.wrap, prefix: '', suffix: '' }, 'np');
+        }
+        if (sibDate) {
+            const src = cands.find(c => c.type === sibDate);
+            if (src) return normalizeFormatOptions(type, { ...def, order: src.opts.order, sep: src.opts.sep, yearLen: src.opts.yearLen, zeroPad: src.opts.zeroPad }, 'np');
+        }
+        if (PERCENT_AUDIO_FEATURE_TYPES.has(type)) {
+            const src = cands.find(c => c.type !== type && PERCENT_AUDIO_FEATURE_TYPES.has(c.type));
+            if (src) return normalizeFormatOptions(type, { ...def, style: src.opts.style }, 'np');
+        }
+        if (type === 'key') {
+            const src = cands.find(c => c.type === 'djInfo');
+            if (src) return normalizeFormatOptions('key', { ...def, notation: src.opts.keyNotation, accidental: src.opts.keyAccidental, minorStyle: src.opts.keyMinorStyle }, 'np');
+        }
+        if (type === 'tempo') {
+            const src = cands.find(c => c.type === 'djInfo');
+            if (src && src.opts.tempoStyle !== getDefaultFormatOptions('djInfo', 'np').tempoStyle) {
+                return normalizeFormatOptions('tempo', { ...def, style: src.opts.tempoStyle }, 'np');
+            }
+        }
+        if (type === 'djInfo') {
+            const merged = { ...def };
+            const keySrc = cands.find(c => c.type === 'key');
+            if (keySrc) {
+                merged.keyNotation = keySrc.opts.notation;
+                merged.keyAccidental = keySrc.opts.accidental;
+                merged.keyMinorStyle = keySrc.opts.minorStyle;
+            }
+            const tempoSrc = cands.find(c => c.type === 'tempo');
+            if (tempoSrc && tempoSrc.opts.style !== getDefaultFormatOptions('tempo', 'np').style && ['note', 'with_unit', 'raw'].includes(tempoSrc.opts.style)) {
+                merged.tempoStyle = tempoSrc.opts.style;
+            }
+            return normalizeFormatOptions('djInfo', merged, 'np');
+        }
+        if (EXTRA_COL_NUMBER_LOCALE_TYPES.has(type)) {
+            const numCands = cands.filter(c => c.type !== type && EXTRA_COL_NUMBER_LOCALE_TYPES.has(c.type));
+            if (numCands.length) {
+                const merged = { ...def };
+                const grpSrc = numCands.find(c => c.opts.groupSep !== 'comma');
+                if (grpSrc) merged.groupSep = grpSrc.opts.groupSep;
+                const unitSrc = numCands.find(c => c.opts.unitCase !== 'upper');
+                if (unitSrc) merged.unitCase = unitSrc.opts.unitCase;
+                return normalizeFormatOptions(type, merged, 'np');
+            }
+        }
+        return def;
+    };
+
     const addNewItem = () => {
         const cfg = localConfig[activeTab];
         const usedTypes = new Set(cfg.items.map(it => it.type));
@@ -21862,7 +23152,7 @@
             id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             type: nextType,
             separator: '•',
-            opts: getDefaultFormatOptions(nextType, 'np')
+            opts: getSeededNpFormatOptions(nextType)
         });
         if (!cfg.enabled) cfg.enabled = true;
         onInteraction();
@@ -21951,8 +23241,10 @@
                 closeCustomizeDataWindow('np-modal');
                 const it = localConfig[sec].items[idx];
                 if (!it) return;
+                const prevType = it.type;
+                const prevOpts = getNpItemOpts(it);
                 it.type = e.target.value;
-                it.opts = getDefaultFormatOptions(e.target.value, 'np');
+                it.opts = getSeededNpFormatOptions(e.target.value, { sourceType: prevType, sourceOpts: prevOpts, excludeItem: it });
                 delete it.format;
                 onInteraction();
                 const sampleEl = custBtn?.querySelector('.np-cust-sample');
@@ -21967,6 +23259,25 @@
                 const existingCw = document.getElementById('sort-play-customize-window');
                 if (existingCw && existingCw._triggerKey === tKey) return;
                 const origItem = JSON.parse(JSON.stringify(targetItem));
+                const sibType = EXTRA_COL_DATE_SIBLING[targetItem.type];
+                const sibEntries = sibType ? ['title', 'artist'].flatMap(s => (localConfig[s]?.items || []).filter(it => it !== targetItem && it.type === sibType).map(it => ({ sec: s, item: it }))) : [];
+                const primarySib = sibEntries.find(x => x.sec === sec) || sibEntries[0] || null;
+                const npSiblingMatch = primarySib ? {
+                    type: sibType,
+                    buttonLabel: sibType === 'releaseDate' ? 'Match Rel. Date' : 'Match True Date',
+                    fullLabel: EXTRA_COLUMN_TYPES[sibType].fullLabel,
+                    opts: getNpItemOpts(primarySib.item)
+                } : null;
+                const npSyncSiblingLabel = (() => {
+                    if (!sibType || !sibEntries.length) return '';
+                    const sibName = EXTRA_COLUMN_TYPES[sibType].fullLabel;
+                    const inTitle = sibEntries.some(x => x.sec === 'title');
+                    const inArtist = sibEntries.some(x => x.sec === 'artist');
+                    if (inTitle && inArtist) return `Also apply date format to ${sibName} (Title & Artist)`;
+                    const onlySec = inTitle ? 'title' : 'artist';
+                    if (onlySec === sec) return `Also apply date format to ${sibName}`;
+                    return `Also apply date format to ${sibName} (${onlySec === 'title' ? 'Track Title' : 'Artist Name'})`;
+                })();
                 const syncNpPreview = () => {
                     const liveItem = localConfig[sec]?.items?.[idx];
                     if (liveItem) {
@@ -21984,6 +23295,8 @@
                     mode: 'np',
                     type: targetItem.type,
                     opts: getNpItemOpts(targetItem),
+                    siblingMatch: npSiblingMatch,
+                    syncSiblingLabel: npSyncSiblingLabel,
                     anchorEl: custBtn,
                     preferSide: 'right',
                     owner: 'np-modal',
@@ -21994,13 +23307,27 @@
                         delete localConfig[sec].items[idx].format;
                         syncNpPreview();
                     },
-                    onSave: ({ opts }) => {
-                        if (!localConfig[sec]?.items?.[idx]) return;
-                        localConfig[sec].items[idx].opts = opts;
-                        delete localConfig[sec].items[idx].format;
+                    onSave: ({ opts, applyToSibling }) => {
+                        const liveItem = localConfig[sec]?.items?.[idx];
+                        if (!liveItem) return;
+                        liveItem.opts = opts;
+                        delete liveItem.format;
+                        if (applyToSibling && sibType) {
+                            const sharedDate = { order: opts.order, sep: opts.sep, yearLen: opts.yearLen, zeroPad: opts.zeroPad };
+                            for (const s of ['title', 'artist']) {
+                                for (const it of (localConfig[s]?.items || [])) {
+                                    if (it === liveItem || it.type !== sibType) continue;
+                                    it.opts = normalizeFormatOptions(sibType, { ...getNpItemOpts(it), ...sharedDate }, 'np');
+                                    delete it.format;
+                                }
+                            }
+                            onInteraction();
+                            renderList();
+                            return;
+                        }
                         onInteraction();
                         const sampleEl = custBtn.querySelector('.np-cust-sample');
-                        if (sampleEl && localConfig[sec].items[idx]) sampleEl.innerHTML = renderSampleHtml(localConfig[sec].items[idx]);
+                        if (sampleEl) sampleEl.innerHTML = renderSampleHtml(liveItem);
                     },
                     onCancel: (wasPreviewed) => {
                         if (!wasPreviewed || !localConfig[sec]?.items?.[idx]) return;
@@ -22454,6 +23781,8 @@
             .sp-tm-score-txt.is-high{color:#fff;opacity:.85}
             .sp-tm-score-txt.is-low{opacity:.62}
             .sp-listened-icon{display:inline-block;vertical-align:middle}
+            .sp-lang-badge{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);font-size:.82em;font-weight:600;line-height:1.3;letter-spacing:.04em;color:inherit;vertical-align:middle;text-decoration:none}
+            .sp-lang-inst-icon{display:inline-block;width:1em;height:1em;vertical-align:-.15em;flex-shrink:0}
             .ec-del-btn{background:transparent;border:none;color:#7e7e7e;width:24px;height:24px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:color .15s,background .15s}
             .ec-del-btn svg{width:14px;height:14px}
             .ec-del-btn:hover{color:#ff6b6b;background:rgba(255,107,107,.14)}
@@ -22885,6 +24214,8 @@
                     clickRequiresCtrl: colObj.clickRequiresCtrl
                 };
                 const otherViews = getOtherViewsWithExtraColumnType(ctxTab, colObj.type);
+                const siblingMatch = getExtraColumnSiblingMatchConfig(ctxTab, colObj.type, { excludeColId: colId });
+                const syncSiblingLabel = getExtraColumnSiblingSyncLabel(ctxTab, colObj.type, colId);
                 showDataCustomizeWindow({
                     mode: 'ec',
                     type: colObj.type,
@@ -22893,6 +24224,8 @@
                     clickAction: colObj.clickAction || getDefaultExtraColClickAction(colObj.type),
                     clickRequiresCtrl: Boolean(colObj.clickRequiresCtrl),
                     syncViewsLabel: otherViews.map(v => v.label).join(' & '),
+                    siblingMatch,
+                    syncSiblingLabel,
                     anchorEl: custBtn,
                     preferSide: 'right',
                     owner: 'ec-manager',
@@ -22913,6 +24246,12 @@
                                 for (const otherCtx of applyExtraColumnConfigToOtherViews(ctxTab, colObj.type, saved, true)) {
                                     clearUndoIfCtx(otherCtx);
                                     scheduleRefresh(otherCtx);
+                                }
+                            }
+                            if (saved.applyToSibling) {
+                                for (const sibCtx of applyExtraColumnStyleToSibling(colObj.type, saved, true)) {
+                                    clearUndoIfCtx(sibCtx);
+                                    scheduleRefresh(sibCtx);
                                 }
                             }
                         });
@@ -26517,9 +27856,15 @@
       modalContainer.querySelector = (sel) => shadowRoot.querySelector(sel);
       modalContainer.querySelectorAll = (sel) => shadowRoot.querySelectorAll(sel);
       
+      const cancelButtonHtml = cancelText
+        ? `<button id="cancelConfirm" class="sp-confirm-btn sp-confirm-btn-secondary">${cancelText}</button>`
+        : '';
+
       const neutralButtonHtml = neutralText
         ? `<button id="neutralAction" class="sp-confirm-btn sp-confirm-btn-secondary">${neutralText}</button>`
         : '';
+
+      const isSingleNotice = !cancelText && !neutralText && !checkboxLabel;
 
       const checkboxHtml = checkboxLabel 
         ? `<label style="color: #b3b3b3; font-size: 13px; display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; margin-top: 20px; margin-bottom: 5px;">
@@ -26551,7 +27896,7 @@
         </div>
         <div class="sp-confirm-footer">
             <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
-                <button id="cancelConfirm" class="sp-confirm-btn sp-confirm-btn-secondary">${cancelText}</button>
+                ${cancelButtonHtml}
                 ${neutralButtonHtml}
                 <button id="confirmAction" class="sp-confirm-btn sp-confirm-btn-primary">${confirmText}</button>
             </div>
@@ -26566,7 +27911,11 @@
           if (e.key === 'Escape') {
               e.preventDefault();
               e.stopPropagation();
-              closeModal('cancel');
+              closeModal(isSingleNotice ? 'confirm' : 'cancel');
+          } else if (isSingleNotice && e.key === 'Enter') {
+              e.preventDefault();
+              e.stopPropagation();
+              closeModal('confirm');
           }
       };
       document.addEventListener('keydown', onConfirmKeyDown, true);
@@ -26589,7 +27938,9 @@
       };
 
       modalContainer.querySelector("#confirmAction").addEventListener("click", () => closeModal('confirm'));
-      modalContainer.querySelector("#cancelConfirm").addEventListener("click", () => closeModal('cancel'));
+      if (cancelText) {
+        modalContainer.querySelector("#cancelConfirm")?.addEventListener("click", () => closeModal('cancel'));
+      }
       if (neutralText) {
         modalContainer.querySelector("#neutralAction").addEventListener("click", () => closeModal('neutral'));
       }
@@ -26597,6 +27948,7 @@
           if (e.target === overlay) {
               e.preventDefault();
               e.stopPropagation();
+              if (isSingleNotice) closeModal('confirm');
           }
       });
     });
@@ -26643,58 +27995,41 @@
       const normSrc = (typeof src === 'string' && src.startsWith('spotify:image:'))
           ? `https://i.scdn.co/image/${src.split(':')[2]}`
           : (typeof src === 'string' ? src : '');
-      const cacheKey = entityUri || normSrc;
-      const isRgbTuple = (v) => Array.isArray(v) && v.length === 3 && typeof v[0] === 'number' && typeof v[1] === 'number' && typeof v[2] === 'number';
+      const cacheKey = (normSrc && !normSrc.startsWith('spotify:')) ? normSrc : (entityUri || normSrc);
+      const isPlaceholderGray = (v) => Array.isArray(v) && v.length === 3 && v[0] === 127 && v[1] === 127 && v[2] === 127;
+      const isRgbTuple = (v) => Array.isArray(v) && v.length === 3 && typeof v[0] === 'number' && typeof v[1] === 'number' && typeof v[2] === 'number' && !isPlaceholderGray(v);
       if (cacheKey && dominantColorCache.has(cacheKey)) {
           const cached = dominantColorCache.get(cacheKey);
           if (Date.now() - cached.ts < CACHE_EXPIRE_MODAL_ASSETS) {
               return cached.data;
           }
       }
-      if (normSrc && dominantColorCache.has(normSrc)) {
-          const cached = dominantColorCache.get(normSrc);
-          if (Date.now() - cached.ts < CACHE_EXPIRE_MODAL_ASSETS) {
-              return cached.data;
-          }
-      }
 
-      const inFlightKey = cacheKey || normSrc;
+      const inFlightKey = cacheKey;
       if (inFlightKey && dominantColorInFlight.has(inFlightKey)) {
           return await dominantColorInFlight.get(inFlightKey);
       }
 
       const fetchPromise = (async () => {
-          const storeMemAndIdb = (finalColor) => {
+          const storeMemAndIdb = (finalColor, persistToIdb = true) => {
               const nowTs = Date.now();
               if (cacheKey) {
                   dominantColorCache.set(cacheKey, { ts: nowTs, data: finalColor });
-                  idb.set('palettes', cacheKey, finalColor);
-              }
-              if (normSrc && normSrc !== cacheKey) {
-                  dominantColorCache.set(normSrc, { ts: nowTs, data: finalColor });
-                  idb.set('palettes', normSrc, finalColor);
+                  if (persistToIdb && !isPlaceholderGray(finalColor)) {
+                      idb.set('palettes', cacheKey, finalColor);
+                  }
               }
           };
 
           if (cacheKey) {
               const saved = await idb.get('palettes', cacheKey, CACHE_EXPIRE_PALETTE).catch(() => null);
               if (isRgbTuple(saved)) {
-                  const nowTs = Date.now();
-                  dominantColorCache.set(cacheKey, { ts: nowTs, data: saved });
-                  if (normSrc) dominantColorCache.set(normSrc, { ts: nowTs, data: saved });
+                  dominantColorCache.set(cacheKey, { ts: Date.now(), data: saved });
                   return saved;
               }
           }
-          if (normSrc && normSrc !== cacheKey) {
-              const savedSrc = await idb.get('palettes', normSrc, CACHE_EXPIRE_PALETTE).catch(() => null);
-              if (isRgbTuple(savedSrc)) {
-                  const nowTs = Date.now();
-                  dominantColorCache.set(normSrc, { ts: nowTs, data: savedSrc });
-                  if (cacheKey) dominantColorCache.set(cacheKey, { ts: nowTs, data: savedSrc });
-                  return savedSrc;
-              }
-          }
 
+          let gqlReturnedPlaceholder = false;
           if (entityUri) {
               try {
                   let queryName, dataPath;
@@ -26723,9 +28058,13 @@
                           const r = parseInt(hex.substring(0, 2), 16);
                           const g = parseInt(hex.substring(2, 4), 16);
                           const b = parseInt(hex.substring(4, 6), 16);
-                          const finalColor = processFinalColor(r, g, b);
-                          storeMemAndIdb(finalColor);
-                          return finalColor;
+                          if (r === 127 && g === 127 && b === 127) {
+                              gqlReturnedPlaceholder = true;
+                          } else {
+                              const finalColor = processFinalColor(r, g, b);
+                              storeMemAndIdb(finalColor, true);
+                              return finalColor;
+                          }
                       }
                   }
               } catch (e) {
@@ -26753,7 +28092,7 @@
                       }
                       if (count === 0) return resolve([40, 40, 40]);
                       const finalColor = processFinalColor(Math.round(r/count), Math.round(g/count), Math.round(b/count));
-                      storeMemAndIdb(finalColor);
+                      storeMemAndIdb(finalColor, !gqlReturnedPlaceholder);
                       resolve(finalColor);
                   } catch (e) { resolve([40, 40, 40]); }
               };
@@ -28770,20 +30109,6 @@
           return raw;
       };
 
-      const formatLangName = (() => {
-          let dn = null;
-          try { if (typeof Intl !== 'undefined' && Intl.DisplayNames) dn = new Intl.DisplayNames(['en'], { type: 'language' }); } catch (_) {}
-          return (code) => {
-              if (!code) return '';
-              const clean = String(code).trim().toLowerCase();
-              try {
-                  const name = dn?.of(clean);
-                  if (name && name.toLowerCase() !== clean) return name;
-              } catch (_) {}
-              return clean.toUpperCase();
-          };
-      })();
-
       const ARCHETYPE_LABELS = {
           dark_intensity: 'Dark & Intense',
           euphoric: 'Upbeat & Euphoric',
@@ -29062,8 +30387,8 @@
           const pen = breakdown.penalties || {};
           if (pen.langCoherence != null && pen.langCoherence <= 0.985) {
               const pctDrop = Math.max(1, Math.round((1 - pen.langCoherence) * 100));
-              const tL = (pen.trackLangs || []).slice(0, 2).map(formatLangName).filter(Boolean).join('/');
-              const cL = (pen.coreLangs || []).slice(0, 2).map(formatLangName).filter(Boolean).join('/');
+              const tL = (pen.trackLangs || []).slice(0, 2).map(c => getLanguageDisplayName(c, 'full')).filter(Boolean).join('/');
+              const cL = (pen.coreLangs || []).slice(0, 2).map(c => getLanguageDisplayName(c, 'full')).filter(Boolean).join('/');
               const isSecondary = pen.langRelation === 'secondary';
               const langLabel = tL && cL
                   ? `${isSecondary ? 'Less common language' : 'Unfamiliar language'} (${tL} vs ${cL})`
@@ -30922,8 +32247,8 @@
               if (typesNeeded.has('playCount') && albumId) {
                   getTrackDetailsWithPlayCount(mockTrackObj).catch(() => {});
               }
-              if (typesNeeded.has('popularity') || typesNeeded.has('releaseType')) {
-                  fetchInternalTrackMetadata(trackId).catch(() => {});
+              if (typesNeeded.has('popularity') || typesNeeded.has('releaseType') || typesNeeded.has('language')) {
+                  fetchInternalTrackMetadata(trackId, { requireLanguage: typesNeeded.has('language') }).catch(() => {});
               }
               if (typesNeeded.has('artistMonthlyListeners')) {
                   const aUris = extractTrackArtistUris(mockTrackObj).filter(u => u && u !== VARIOUS_ARTISTS_URI);
@@ -31747,6 +33072,9 @@
           case 'releaseType':
               rawVal = dataObj.releaseType !== undefined ? dataObj.releaseType : dataObj;
               break;
+          case 'language':
+              rawVal = dataObj;
+              break;
           case 'key':
               rawVal = { key_raw: dataObj.key_raw, mode: dataObj.mode, camelot: dataObj.camelot };
               break;
@@ -31913,13 +33241,14 @@
                 }).then(d => dataContext.playCount = d));
             }
 
-            const trackMetaPromise = (typesNeeded.has('popularity') || typesNeeded.has('releaseType'))
+            const trackMetaPromise = (typesNeeded.has('popularity') || typesNeeded.has('releaseType') || typesNeeded.has('language'))
                 ? (async () => {
                     let cachedMeta = await idb.get('trackMetadata', trackId, CACHE_EXPIRE_METADATA);
                     const needPopFetch = typesNeeded.has('popularity') && (cachedMeta?.popularity === undefined || cachedMeta?.popularity === null);
                     const needRtFetch = typesNeeded.has('releaseType') && !cachedMeta?.albumType;
-                    if (needPopFetch || needRtFetch) {
-                        const meta = await fetchInternalTrackMetadata(trackId);
+                    const needLangFetch = typesNeeded.has('language') && !hasTrackLanguageData(cachedMeta);
+                    if (needPopFetch || needRtFetch || needLangFetch) {
+                        const meta = await fetchInternalTrackMetadata(trackId, { requireLanguage: needLangFetch });
                         if (meta) {
                             const formattedMeta = mergeTrackCacheData(cachedMeta, meta, Boolean(meta.albumType || meta.album?.album_type));
                             await idb.set('trackMetadata', trackId, formattedMeta);
@@ -31933,6 +33262,14 @@
                         const albType = cachedMeta?.albumType || null;
                         const albName = cachedMeta?.albumName || track.album?.name || track.metadata?.album_title || '';
                         dataContext.releaseType = albType ? { albumType: albType, albumName: albName, albumUri, albumId } : null;
+                    }
+                    if (typesNeeded.has('language') && hasTrackLanguageData(cachedMeta)) {
+                        const langObj = {
+                            languages: normalizeTrackLanguages(cachedMeta),
+                            ...(typeof cachedMeta.has_lyrics === 'boolean' ? { has_lyrics: cachedMeta.has_lyrics } : {})
+                        };
+                        setExtraColMem('languages', trackId, langObj);
+                        dataContext.language = langObj;
                     }
                     return cachedMeta;
                 })()
@@ -32145,7 +33482,9 @@
                 wrapper.style.transition = 'opacity 0.1s ease-in';
 
                 wrapper.addEventListener('mouseenter', () => {
-                    wrapper.querySelectorAll('.sort-play-np-value').forEach(el => el.style.textDecoration = 'underline');
+                    wrapper.querySelectorAll('.sort-play-np-value').forEach(el => {
+                        if (!el.querySelector('.sp-lang-badge,.sp-lang-inst-icon,.sp-listened-icon')) el.style.textDecoration = 'underline';
+                    });
                 });
                 wrapper.addEventListener('mouseleave', () => {
                     wrapper.querySelectorAll('.sort-play-np-value').forEach(el => el.style.textDecoration = 'none');
@@ -32582,6 +33921,150 @@
     return { sourceName, artistName };
   }
 
+  const AI_MODELS_CACHE_KEY = "ai_models_list_v1";
+  const AI_MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+  let cachedAiModelsState = null;
+  let inFlightAiModelsFetch = null;
+
+  function isPaidAiModel(modelId) {
+    return /(?:^|-)(?:pro|argon|carbon|neon|ultra|max)(?:-|$)/i.test(String(modelId || ''));
+  }
+
+  async function fetchAvailableAiModels(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && cachedAiModelsState?.source === 'live' && (now - cachedAiModelsState.ts) < AI_MODELS_CACHE_TTL_MS && cachedAiModelsState.models?.length) {
+      return cachedAiModelsState;
+    }
+    if (!forceRefresh) {
+      const idbCached = await idb.get('staticData', AI_MODELS_CACHE_KEY, AI_MODELS_CACHE_TTL_MS).catch(() => null);
+      if (Array.isArray(idbCached) && idbCached.length > 0) {
+        cachedAiModelsState = { models: idbCached, source: 'live', ts: now };
+        return cachedAiModelsState;
+      }
+    }
+    if (inFlightAiModelsFetch && !forceRefresh) return inFlightAiModelsFetch;
+
+    const run = (async () => {
+      try {
+        const customKey = (localStorage.getItem(STORAGE_KEY_GEMINI_API_KEY) || "").trim();
+        const excludedRe = /(?:^|-)(?:tts|image|vision|audio|live|transcribe|robotics|computer-use|customtools|embedding|veo|imagen|lyria|nano-banana|omni|exp-image)(?:-|$)/i;
+        const legacyRe = /^(?:gemini-(?:1|2)\.|gemma-(?:1|2|3)(?:-|\.)|gemini-pro-vision)/i;
+
+        if (customKey) {
+          try {
+            const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
+              headers: { "x-goog-api-key": customKey },
+              signal: AbortSignal.timeout(8000)
+            });
+            if (res.ok) {
+              const data = await res.json();
+              const raw = Array.isArray(data?.models) ? data.models : [];
+              const candidates = raw.filter(m => {
+                if (!Array.isArray(m?.supportedGenerationMethods) || !m.supportedGenerationMethods.includes('generateContent')) return false;
+                const id = String(m.name || '').replace(/^models\//, '').trim();
+                if (!/^(?:gemini|gemma)-/i.test(id) || legacyRe.test(id) || excludedRe.test(id)) return false;
+                if (Number(m.inputTokenLimit) > 0 && Number(m.inputTokenLimit) < 32768) return false;
+                return true;
+              });
+
+              const keptIds = new Set(candidates.map(m => String(m.name).replace(/^models\//, '').trim()));
+              const parsed = candidates.filter(m => {
+                const id = String(m.name).replace(/^models\//, '').trim();
+                if (id.endsWith('-preview') && keptIds.has(id.slice(0, -8))) return false;
+                const unversioned = id.match(/^gemini-([a-z]+)$/i);
+                if (unversioned && Array.from(keptIds).some(other => new RegExp(`^gemini-\\d+(?:\\.\\d+)?-${unversioned[1]}$`, 'i').test(other))) return false;
+                return true;
+              }).map(m => {
+                const id = String(m.name).replace(/^models\//, '').trim();
+                const label = String(m.displayName || id).trim();
+                return { id, label, requiresCustomKey: isPaidAiModel(id) };
+              });
+
+              if (parsed.length > 0) {
+                const rankTier = (id) => {
+                  if (/-flash-latest$/i.test(id)) return 100;
+                  if (/-flash-lite-latest$/i.test(id)) return 95;
+                  if (/-pro-latest$/i.test(id)) return 100;
+                  if (/-neon(?:-|$)/i.test(id)) return 40;
+                  if (/-carbon(?:-|$)/i.test(id)) return 35;
+                  if (/-argon(?:-|$)/i.test(id)) return 30;
+                  if (/-pro(?:-|$)/i.test(id)) return 25;
+                  if (/-hydrogen(?:-|$)/i.test(id)) return 40;
+                  if (/-helium(?:-|$)/i.test(id)) return 35;
+                  if (/-flash-lite(?:-|$)/i.test(id)) return 10;
+                  if (/-flash(?:-|$)/i.test(id)) return 20;
+                  return 15;
+                };
+                const parseVer = (id) => {
+                  const vm = id.match(/^(?:gemini|gemma)-(\d+)(?:\.(\d+))?/i);
+                  return vm ? [parseInt(vm[1], 10), parseInt(vm[2] || '0', 10)] : [0, 0];
+                };
+                const parseSizeB = (id) => {
+                  const sm = id.match(/-(\d+)b(?:-|$)/i);
+                  return sm ? parseInt(sm[1], 10) : 0;
+                };
+                parsed.sort((a, b) => {
+                  if (a.requiresCustomKey !== b.requiresCustomKey) return a.requiresCustomKey ? 1 : -1;
+                  const aLatest = a.id.endsWith('-latest') ? 1 : 0;
+                  const bLatest = b.id.endsWith('-latest') ? 1 : 0;
+                  if (aLatest !== bLatest) return bLatest - aLatest;
+                  const aGemma = a.id.startsWith('gemma-') ? 1 : 0;
+                  const bGemma = b.id.startsWith('gemma-') ? 1 : 0;
+                  if (aGemma !== bGemma) return aGemma - bGemma;
+                  const [aMaj, aMin] = parseVer(a.id);
+                  const [bMaj, bMin] = parseVer(b.id);
+                  if (aMaj !== bMaj) return bMaj - aMaj;
+                  if (aMin !== bMin) return bMin - aMin;
+                  const tierDiff = rankTier(b.id) - rankTier(a.id);
+                  if (tierDiff !== 0) return tierDiff;
+                  const aPrev = a.id.includes('-preview') ? 1 : 0;
+                  const bPrev = b.id.includes('-preview') ? 1 : 0;
+                  if (aPrev !== bPrev) return aPrev - bPrev;
+                  const sizeDiff = parseSizeB(b.id) - parseSizeB(a.id);
+                  if (sizeDiff !== 0) return sizeDiff;
+                  return a.id.localeCompare(b.id);
+                });
+
+                cachedAiModelsState = { models: parsed, source: 'live', ts: Date.now() };
+                idb.set('staticData', AI_MODELS_CACHE_KEY, parsed).catch(() => {});
+                return cachedAiModelsState;
+              }
+            }
+          } catch {}
+        }
+
+        try {
+          const proxyRes = await fetch(`${AI_PICK_PROXY_URL}/models${forceRefresh ? '?refresh=1' : ''}`, {
+            headers: { "X-Sort-Play-Access": "sp-ai-proxy-v1" },
+            signal: AbortSignal.timeout(8000)
+          });
+          if (proxyRes.ok) {
+            const proxyData = await proxyRes.json();
+            if (Array.isArray(proxyData?.models) && proxyData.models.length > 0) {
+              const source = proxyData.source === 'live' ? 'live' : 'fallback';
+              if (source === 'live') {
+                cachedAiModelsState = { models: proxyData.models, source: 'live', ts: Date.now() };
+                idb.set('staticData', AI_MODELS_CACHE_KEY, proxyData.models).catch(() => {});
+                return cachedAiModelsState;
+              }
+            }
+          }
+        } catch {}
+      } catch (e) {
+        console.warn("[Sort-Play] Failed to fetch available AI models:", e);
+      }
+      if (cachedAiModelsState?.models?.length) return cachedAiModelsState;
+      return { models: AI_MODELS, source: 'fallback', ts: Date.now() };
+    })();
+
+    inFlightAiModelsFetch = run;
+    try {
+      return await run;
+    } finally {
+      if (inFlightAiModelsFetch === run) inFlightAiModelsFetch = null;
+    }
+  }
+
   async function showAiPickModal(tracks, currentUri) {
     const existingOverlay = document.getElementById("sort-play-ai-pick-overlay");
     if (existingOverlay) {
@@ -32590,23 +34073,43 @@
     }
 
     const abortController = new AbortController();
-    
-    const userApiKey = (localStorage.getItem(STORAGE_KEY_GEMINI_API_KEY) || "").trim();
-    const isPaidKey = localStorage.getItem(STORAGE_KEY_GEMINI_IS_PAID) === "true";
-    const hasCustomKey = userApiKey.length > 0;
-    
-    const currentModelConfig = AI_MODELS.find(m => m.id === selectedAiModel);
-    if ((!hasCustomKey || !isPaidKey) && currentModelConfig && currentModelConfig.requiresCustomKey) {
+    let activeModels = cachedAiModelsState?.models?.length ? cachedAiModelsState.models : AI_MODELS;
+    const isArtistPage = URI.isArtist(currentUri);
+    const isAlbumPage = URI.isAlbum(currentUri);
+    const sourceLabel = isArtistPage ? "this artist's discography" : isAlbumPage ? "this album" : isLikedSongsPage(currentUri) ? "your Liked Songs" : isLocalFilesPage(currentUri) ? "your Local Files" : "this playlist";
+
+    const getKeyState = () => {
+        const key = (localStorage.getItem(STORAGE_KEY_GEMINI_API_KEY) || "").trim();
+        const isPaid = localStorage.getItem(STORAGE_KEY_GEMINI_IS_PAID) === "true";
+        return { hasCustomKey: key.length > 0, isPaidKey: key.length > 0 && isPaid };
+    };
+
+    const buildModelOptionsHtml = (models, isPaidKey, allowTempCurrent = false) => {
+        const list = Array.isArray(models) && models.length ? [...models] : [...AI_MODELS];
+        if (allowTempCurrent && selectedAiModel && !list.some(m => m.id === selectedAiModel)) {
+            list.unshift({ id: selectedAiModel, label: selectedAiModel, requiresCustomKey: isPaidAiModel(selectedAiModel) });
+        }
+        const freeModels = list.filter(m => !m.requiresCustomKey);
+        const paidModels = list.filter(m => m.requiresCustomKey);
+        const renderOpt = (m) => {
+            const sel = selectedAiModel === m.id ? " selected" : "";
+            const dis = (!isPaidKey && m.requiresCustomKey) ? " disabled" : "";
+            return `<option value="${escapeHtml(m.id, "")}"${sel}${dis}>${escapeHtml(m.label, m.id)}</option>`;
+        };
+        let html = '';
+        if (freeModels.length) html += `<optgroup label="Free / Standard"><legend>Free / Standard</legend>${freeModels.map(renderOpt).join('')}</optgroup>`;
+        if (paidModels.length) {
+            const paidLabel = isPaidKey ? 'Paid Tier' : 'Paid Key Required';
+            html += `<optgroup label="${paidLabel}"><legend>${paidLabel}</legend>${paidModels.map(renderOpt).join('')}</optgroup>`;
+        }
+        return html;
+    };
+
+    const initialKeyState = getKeyState();
+    if (!initialKeyState.isPaidKey && isPaidAiModel(selectedAiModel)) {
         selectedAiModel = DEFAULT_AI_MODEL;
         saveSettings();
     }
-
-    const aiModelOptionsHtml = AI_MODELS.map(model => {
-        const isSelected = selectedAiModel === model.id ? "selected" : "";
-        const isDisabled = (!isPaidKey && model.requiresCustomKey) ? "disabled" : "";
-        const labelSuffix = (!isPaidKey && model.requiresCustomKey) ? " (Paid Key Req.)" : "";
-        return `<option value="${model.id}" ${isSelected} ${isDisabled}>${model.label}${labelSuffix}</option>`;
-    }).join('');
 
     const overlay = document.createElement("div");
     overlay.id = "sort-play-ai-pick-overlay";
@@ -32639,167 +34142,190 @@
         border: 2px solid #282828;
         display: flex;
         flex-direction: column;
-        box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+        box-shadow: 0 16px 48px rgba(0,0,0,0.6);
     `;
 
     const shadowRoot = modalContainer.attachShadow({ mode: 'open' });
     modalContainer.querySelector = (sel) => shadowRoot.querySelector(sel);
     modalContainer.querySelectorAll = (sel) => shadowRoot.querySelectorAll(sel);
 
-shadowRoot.innerHTML = `
+    shadowRoot.innerHTML = `
       <style>
-        :host { font-family: 'SpotifyMixUI', sans-serif !important; color: #fff; display: flex; flex-direction: column; width: 100%; }
-        *, *::before, *::after { box-sizing: border-box; font-family: 'SpotifyMixUI', sans-serif !important; }
-        .setting-row::after { content: ""; display: table; clear: both; }
-        .setting-row { display: flex; padding: 5px 0; align-items: center; justify-content: space-between; width: auto; }
-        .setting-row .description { color: white; width: auto; flex-grow: 1; font-size: 15px; }
-        .setting-row .action { flex-shrink: 0; }
-        textarea { width: 100%; height: 150px; border-radius: 4px; border: 1px solid #282828; background: #282828; color: white; }
-        button:not(.sp-ai-close-btn):not(.icon-only-btn) { padding: 8px 18px; border-radius: 14px; border: none; cursor: pointer; background-color: #1ED760; color: black; font-weight: 600; font-size: 14px; transition: all 0.04s ease; }
-        #sendAiRequest { transition: transform 0.1s ease, background-color 0.2s ease; }
-        #sendAiRequest:hover { background-color: #3BE377; transform: scale(1.04); }
-        #sendAiRequest:active { transform: scale(1); }
-        .secondary-button { background-color: #282828; color: white; padding: 7px 35px; border: 1px solid #666; font-weight: 500; white-space: nowrap; min-width: 160px; text-align: center; }
-        .secondary-button:hover { border: 1px solid #939393; background-color: #333333; }
-        .secondary-button:disabled { color: #666; border-color: #666; cursor: not-allowed; }
-        .secondary-button:disabled:hover { border-color: #666; }
-        .switch { position: relative; display: inline-block; width: 40px; height: 24px; }
-        .switch input { opacity: 0; width: 0; height: 0; }
-        .sliderx { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #484848; border-radius: 24px; transition: .2s; }
-        .sliderx:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; border-radius: 50%; transition: .2s; }
-        input:checked + .sliderx { background-color: #1DB954; }
-        input:checked + .sliderx:before { transform: translateX(16px); }
-        select { padding: 8px; border-radius: 4px; border: 1px solid #666; background: #282828; color: white; width: 217px; cursor: pointer; }
-        select:hover { border: 1px solid #939393; }
-        select:focus { outline: none; border-color: #c7c7c7; }
-        .model-row { margin-bottom: 5px; }
-        .system-instruction { display: none; }
-        .system-instruction.visible { display: block; }
-        .system-instruction textarea { height: 150px; font-size: 14px; white-space: pre-wrap; word-wrap: break-word; overflow-wrap: break-word; max-width: 100%; padding: 15px; border-radius: 20px; }
-        .system-instruction textarea:focus { background: #323232; }
-        .button-row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-        .loader { border: 2px solid #f3f3f3; border-top: 2px solid #3498db; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; margin: 0 auto; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        .system-instruction textarea.fixed { background-color: #1a1a1a; color: #888; cursor: not-allowed; height: 87px; font-size: 13px; }
-        .system-instruction .instruction-label { color: white; display: block; margin-bottom: 12px; margin-top: 15px; font-weight: bold; }
-        .prompt-wrapper { display: flex; align-items: flex-start; border: 1px solid #282828; border-radius: 20px; padding: 10px; margin-bottom: 0px; background-color: #282828; align-items: center; }
-        .prompt-wrapper .textarea-container { flex-grow: 1; margin-right: 6px; padding: 3px; display: flex; align-items: center; }
-        .prompt-wrapper textarea { width: 100%; height: 20px; max-height: 136px; overflow-y: hidden; padding-left: 10px; padding-top: 0px; padding-bottom: 0px; padding-right: 10px; line-height: 20px; border-radius: 20px; resize: none; font-size: 15px; background-color: #282828; color: white; display: flex; align-items: center; border: none; margin-bottom: 0px; }
-        .prompt-wrapper textarea:focus { outline: none; background-color: #323232; }
-        .prompt-wrapper:has(textarea:focus) { background-color: #323232; }
-        .prompt-wrapper .button-container { display: flex; gap: 8px; align-items: center; white-space: nowrap; padding: 5px; }
-        .icon-only-btn { background: transparent; border: none; color: #b3b3b3; cursor: pointer; padding: 6px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: color 0.2s, background-color 0.2s; height: 32px; width: 32px; }
-        .icon-only-btn:hover { color: #fff; background-color: rgba(255, 255, 255, 0.1); }
-        .prompt-wrapper textarea::-webkit-scrollbar { width: 6px; }
-        .prompt-wrapper textarea::-webkit-scrollbar-track { background: #282828; border-radius: 20px; }
-        .prompt-wrapper textarea::-webkit-scrollbar-thumb { background-color: #1DB954; border-radius: 20px; border: 2px solid #282828; }
-        .settings-container { display: flex; gap: 15px; flex-direction: row-reverse; }
-        .settings-right-wrapper, .settings-left-wrapper { flex: 1; background-color: #282828; border-radius: 20px; padding: 25px; height: 170px; }
-        .settings-right-wrapper { display: flex; flex-direction: column; gap: 16px; }
-        .settings-left-wrapper { display: flex; flex-direction: column; gap: 0px; }
-        .settings-title { color: white; font-weight: bold; font-size: 14px; margin-bottom: 3px; }
-        .tooltip-container { position: relative; display: inline-block; }
-        .custom-tooltip { display: none; visibility: hidden; position: absolute; z-index: 1; background-color: #373737; color: white; padding: 8px 12px; border-radius: 4px; font-size: 14px; max-width: min(240px, 75vw); width: max-content; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); line-height: 1.4; word-wrap: break-word; }
-        .custom-tooltip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border-width: 5px; border-style: solid; border-color: #373737 transparent transparent transparent; }
-        .tooltip-container:hover .custom-tooltip { display: block; visibility: visible; }
-        .sp-ai-header { padding: 27px 32px 12px !important; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; border-bottom: 1px solid #282828; }
-        .sp-ai-title { margin: 0; }
-        .sp-ai-close-btn { background: transparent; border: 0; padding: 0; color: #b3b3b3; cursor: pointer; transition: color 0.2s ease; display: flex; align-items: center; justify-content: center; }
-        .sp-ai-close-btn:hover { color: #ffffff; background: transparent; }
-        .sp-ai-body { padding: 24px 32px; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: #555 transparent; }
-        .sp-ai-body::-webkit-scrollbar { width: 8px; }
-        .sp-ai-body::-webkit-scrollbar-thumb { background-color: #555; border-radius: 4px; border: 2px solid #181818; }
-        @media (max-width: 580px) {
-          .settings-container { flex-direction: column; }
-          .settings-right-wrapper, .settings-left-wrapper { height: auto; }
-          select { width: 100%; }
-          .secondary-button { min-width: 0; width: 100%; }
-        }
+        :host{font-family:'SpotifyMixUI',sans-serif!important;color:#fff;display:flex;flex-direction:column;width:100%}
+        *,*::before,*::after{box-sizing:border-box;font-family:'SpotifyMixUI',sans-serif!important}
+        @keyframes spAiSpin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+        .sp-ai-header{padding:20px 26px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-shrink:0;background:#181818;border-bottom:1px solid rgba(255,255,255,0.07)}
+        .sp-ai-title{margin:0;font-size:21px;font-weight:700;color:#fff;letter-spacing:-0.02em;line-height:1.2}
+        .sp-ai-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+        .sp-ai-key-pill{height:28px;padding:0 11px;border-radius:14px;border:1px solid rgba(255,255,255,0.11);background:rgba(255,255,255,0.06);color:#d0d0d0;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background-color .15s,border-color .15s,color .15s}
+        .sp-ai-key-pill svg{width:13px;height:13px;flex-shrink:0}
+        .sp-ai-key-pill:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);color:#fff}
+        .sp-ai-key-pill.is-paid{background:rgba(30,215,96,0.13);border-color:rgba(30,215,96,0.35);color:#1ed760}
+        .sp-ai-key-pill.is-paid:hover{background:rgba(30,215,96,0.2);border-color:rgba(30,215,96,0.55)}
+        .sp-ai-close-btn{width:32px;height:32px;border-radius:50%;background:transparent;border:0;padding:0;color:#b3b3b3;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:background-color .15s,color .15s}
+        .sp-ai-close-btn svg{width:16px;height:16px}
+        .sp-ai-close-btn:hover{background:rgba(255,255,255,0.09);color:#fff}
+        .sp-ai-body{padding:18px 26px 24px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;flex:1 1 auto;min-height:0;background:#131313;scrollbar-width:auto!important;scrollbar-color:auto!important}
+        .sp-ai-body::-webkit-scrollbar,.sp-ai-sys-textarea::-webkit-scrollbar,.sp-ai-prompt-textarea::-webkit-scrollbar{width:4px!important;height:4px!important;background-color:transparent!important}
+        .sp-ai-body::-webkit-scrollbar-button,.sp-ai-sys-textarea::-webkit-scrollbar-button,.sp-ai-prompt-textarea::-webkit-scrollbar-button{display:none!important}
+        .sp-ai-body::-webkit-scrollbar-thumb,.sp-ai-sys-textarea::-webkit-scrollbar-thumb,.sp-ai-prompt-textarea::-webkit-scrollbar-thumb{background-color:#2e2e2e!important;border-radius:20px!important}
+        .sp-ai-body::-webkit-scrollbar-thumb:hover,.sp-ai-sys-textarea::-webkit-scrollbar-thumb:hover,.sp-ai-prompt-textarea::-webkit-scrollbar-thumb:hover{background-color:#444!important}
+        .sp-ai-subtitle{margin:0;color:#a8a8a8;font-size:13.5px;font-weight:500;line-height:1.4}
+        .sp-ai-prompt-box{display:flex;align-items:flex-end;gap:8px;padding:10px 10px 10px 14px;border-radius:16px;background:#1a1a1a;border:1px solid rgba(255,255,255,0.09);transition:border-color .15s,background-color .15s}
+        .sp-ai-prompt-box:focus-within{border-color:rgba(30,215,96,0.55);background:#1f1f1f}
+        .sp-ai-prompt-textarea{flex:1;min-width:0;height:24px;min-height:24px;max-height:136px;margin:5px 0;padding:0;border:none;outline:none;resize:none;background:transparent;color:#fff;font-size:14.5px;line-height:24px;overflow-y:hidden}
+        .sp-ai-prompt-textarea::placeholder{color:#737373}
+        .sp-ai-prompt-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+        .sp-ai-icon-btn{width:34px;height:34px;border-radius:50%;background:transparent;border:none;color:#a8a8a8;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;transition:background-color .15s,color .15s}
+        .sp-ai-icon-btn svg{width:18px;height:18px}
+        .sp-ai-icon-btn:hover{background:rgba(255,255,255,0.09);color:#fff}
+        .sp-ai-btn{height:34px;padding:0 16px;border-radius:18px;border:none;cursor:pointer;font-weight:600;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s,transform .1s,opacity .15s}
+        .sp-ai-btn:disabled{opacity:0.5;cursor:not-allowed}
+        .sp-ai-btn-primary{background:#1ed760;color:#000;font-weight:700;padding:0 20px}
+        .sp-ai-btn-primary:hover:not(:disabled){background:#3be377}
+        .sp-ai-btn-primary:active:not(:disabled){transform:scale(0.98)}
+        .sp-ai-btn-secondary{background:transparent;color:#e6e6e6;border:1px solid rgba(255,255,255,0.11)}
+        .sp-ai-btn-secondary:hover:not(:disabled){background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.22);color:#fff}
+        .sp-ai-btn-secondary.is-active{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.24);color:#fff}
+        .sp-ai-btn-ghost{background:transparent;color:#a8a8a8;border:1px solid transparent;padding:0 12px}
+        .sp-ai-btn-ghost:hover:not(:disabled){background:rgba(255,255,255,0.07);color:#fff}
+        .sp-ai-btn-full{width:100%;height:36px;border-radius:10px;padding:0 12px;font-size:13px}
+        .sp-ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}
+        .sp-ai-card{background:#1a1a1a;border:1px solid rgba(255,255,255,0.065);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;min-width:0}
+        .sp-ai-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;min-height:24px}
+        .sp-ai-card-title{color:#c8c8c8;font-size:12.5px;font-weight:600;letter-spacing:0.01em;margin:0}
+        .sp-ai-mini-icon-btn{width:24px;height:24px;border-radius:50%;background:transparent;border:none;color:#8c8c8c;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;transition:background-color .15s,color .15s}
+        .sp-ai-mini-icon-btn svg{width:13px;height:13px}
+        .sp-ai-mini-icon-btn:hover:not(:disabled){background:rgba(255,255,255,0.09);color:#fff}
+        .sp-ai-mini-icon-btn.is-loading svg{animation:spAiSpin .85s linear infinite}
+        .sp-ai-model-controls{display:flex;flex-direction:column;gap:8px;flex:1;justify-content:center}
+        .sp-ai-select{appearance:none;-webkit-appearance:none;width:100%;height:36px;background-color:#202020;background-image:url("${selectDropdownIconSvgDataUri}");background-repeat:no-repeat;background-position:right 11px center;background-size:12px 12px;border:1px solid rgba(255,255,255,0.11);border-radius:10px;color:#f0f0f0;font-size:13px;font-weight:500;line-height:1;padding:0 30px 0 12px;cursor:pointer;outline:none;transition:background-color .15s,border-color .15s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .sp-ai-select:hover:not(:disabled){background-color:#262626;border-color:rgba(255,255,255,0.22)}
+        .sp-ai-select:focus-visible{border-color:#1ed760}
+        .sp-ai-select option{background:#222;color:#f0f0f0}
+        .sp-ai-select option:disabled{color:#777}
+        .sp-ai-select optgroup{background:#1c1c1c;color:#8c8c8c;font-weight:700}
+        @supports (appearance:base-select){.sp-ai-select,.sp-ai-select::picker(select){appearance:base-select}.sp-ai-select{background-image:none;height:36px;line-height:1;padding:1px 10px 0 12px;display:inline-flex;align-items:center;justify-content:space-between;gap:8px}.sp-ai-select::picker-icon{content:"";display:inline-block;width:12px;height:12px;margin-top:-1px;margin-left:auto;flex-shrink:0;background-color:#a6a6a6;-webkit-mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px;mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px}.sp-ai-select::picker(select){background:#242424;color:#f0f0f0;border:1px solid rgba(255,255,255,0.14);border-radius:12px;padding:8px 6px;box-shadow:0 12px 30px rgba(0,0,0,0.65);margin-block:5px;max-height:300px;overflow-y:auto;scrollbar-width:auto!important;scrollbar-color:auto!important}.sp-ai-select::picker(select)::-webkit-scrollbar{width:8px!important;background:transparent!important}.sp-ai-select::picker(select)::-webkit-scrollbar-button{display:none!important;height:0!important;width:0!important}.sp-ai-select::picker(select)::-webkit-scrollbar-track{background:transparent!important;margin:10px 0!important}.sp-ai-select::picker(select)::-webkit-scrollbar-thumb{background:#484848!important;border-radius:20px!important;border:2px solid transparent!important;background-clip:padding-box!important}.sp-ai-select::picker(select)::-webkit-scrollbar-thumb:hover{background:#666!important;border:2px solid transparent!important;background-clip:padding-box!important}.sp-ai-select optgroup{background:transparent;padding:0;margin:0}.sp-ai-select optgroup+optgroup{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08)}.sp-ai-select optgroup legend{display:block;color:#8e8e8e;font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;line-height:1.2;padding:4px 10px 7px;margin:0;user-select:none}.sp-ai-select option{background:transparent;display:flex;align-items:center;gap:8px;min-height:32px;padding:2px 10px 0;border-radius:8px;font-size:13px;font-weight:450;line-height:1.25;letter-spacing:normal;text-transform:none;color:#e6e6e6;cursor:pointer}.sp-ai-select option+option{margin-top:2px}.sp-ai-select option:hover:not(:disabled){background:rgba(255,255,255,0.09);color:#fff}.sp-ai-select option:checked{color:#1ed760;background:rgba(30,215,96,0.13);font-weight:500}.sp-ai-select option:disabled{color:#6a6a6a;cursor:not-allowed}.sp-ai-select option::checkmark{color:#1ed760;font-size:12px;line-height:1;margin-top:-1px}}
+        .sp-ai-toggles{display:flex;flex-direction:column;flex:1;justify-content:center}
+        .sp-ai-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:2px 0}
+        .sp-ai-toggle-row+.sp-ai-toggle-row{border-top:1px solid rgba(255,255,255,0.055);margin-top:4px;padding-top:8px}
+        .sp-ai-toggle-label-wrap{display:inline-flex;align-items:center;gap:5px;min-width:0}
+        .sp-ai-toggle-label{color:#e6e6e6;font-size:13.5px;font-weight:450;cursor:pointer;user-select:none}
+        .sp-ai-tip-wrap{position:relative;display:inline-flex;align-items:center}
+        .sp-ai-info-btn{background:transparent;border:none;padding:0;margin:0;width:18px;height:18px;color:#8a8a8a;cursor:help;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;transition:color .15s}
+        .sp-ai-info-btn svg{margin:0!important;width:14px;height:14px;color:currentColor;opacity:1}
+        .sp-ai-info-btn:hover,.sp-ai-info-btn:focus-visible{color:#fff;outline:none}
+        .sp-ai-tooltip{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(3px);width:max-content;max-width:210px;padding:8px 10px;border-radius:8px;background:#242424;border:1px solid rgba(255,255,255,0.12);color:#e6e6e6;font-size:12px;font-weight:400;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,0.55);pointer-events:none;opacity:0;visibility:hidden;z-index:20;transition:opacity .14s ease,transform .14s ease}
+        .sp-ai-tip-wrap:hover .sp-ai-tooltip,.sp-ai-tip-wrap:focus-within .sp-ai-tooltip{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+        .sp-ai-switch{position:relative;display:inline-block;width:38px;height:22px;flex-shrink:0}
+        .sp-ai-switch input{opacity:0;width:0;height:0}
+        .sp-ai-slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#3d3d3d;border-radius:22px;transition:.2s}
+        .sp-ai-slider:hover{background-color:#4c4c4c}
+        .sp-ai-slider:before{position:absolute;content:"";height:16px;width:16px;left:3px;bottom:3px;background-color:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,0.4);transition:.2s}
+        .sp-ai-switch input:checked+.sp-ai-slider{background-color:#1db954}
+        .sp-ai-switch input:checked+.sp-ai-slider:hover{background-color:#1ed760}
+        .sp-ai-switch input:checked+.sp-ai-slider:before{transform:translateX(16px)}
+        .sp-ai-sys-editor{display:none;flex-direction:column;gap:12px}
+        .sp-ai-sys-editor.visible{display:flex}
+        .sp-ai-sys-group{display:flex;flex-direction:column;gap:6px}
+        .sp-ai-sys-label{color:#c8c8c8;font-size:12.5px;font-weight:600}
+        .sp-ai-sys-textarea{width:100%;height:142px;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:#131313;color:#f0f0f0;font-size:13px;line-height:1.45;resize:none;outline:none;transition:border-color .15s,background-color .15s}
+        .sp-ai-sys-textarea:focus{border-color:#1ed760;background:#161616}
+        .sp-ai-sys-textarea.fixed{height:82px;background:#151515;border-color:rgba(255,255,255,0.06);color:#8a8a8a;font-size:12.5px;resize:none;cursor:default}
+        .sp-ai-sys-textarea.fixed:focus{border-color:rgba(255,255,255,0.06);background:#151515}
+        .sp-ai-sys-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px;flex-wrap:wrap}
+        .sp-ai-sys-actions-right{display:flex;align-items:center;gap:8px}
+        .loader{border:2px solid rgba(255,255,255,0.12);border-top:2px solid #1ed760;border-radius:50%;width:20px;height:20px;animation:spAiSpin 1s linear infinite;margin:0 auto}
+        @media (max-width:580px){.sp-ai-grid{grid-template-columns:1fr}.sp-ai-header{padding:18px 20px 14px}.sp-ai-body{padding:16px 20px 20px}}
       </style>
 
       <div class="sp-ai-header">
-          <h1 class="sp-ai-title"><span style='font-size: 26px; font-weight: 700; color: white;'>AI Pick</span></h1>
-          <button class="sp-ai-close-btn" id="closeAiPickModal" aria-label="Close">
+        <h1 class="sp-ai-title">AI Pick</h1>
+        <div class="sp-ai-header-actions">
+          <button type="button" id="aiKeyStatusBtn" class="sp-ai-key-pill" title="Manage Gemini API Key">
+            ${SETTINGS_SECTION_ICONS.credentials}
+            <span id="aiKeyStatusText"></span>
+          </button>
+          <button type="button" class="sp-ai-close-btn" id="closeAiPickModal" aria-label="Close">
             ${closeModalIcon20Svg}
           </button>
+        </div>
       </div>
 
       <div class="sp-ai-body">
-        <div style="display: flex; flex-direction: column; gap: 15px;">
-          <div style="color: white; font-weight: 500; font-size: 16px;">
-            Ask AI to pick tracks from this playlist
+        <p class="sp-ai-subtitle">Ask AI to pick tracks from ${sourceLabel}</p>
+
+        <div class="sp-ai-prompt-box">
+          <textarea id="aiPrompt" class="sort-play-ai-prompt sp-ai-prompt-textarea" rows="1" placeholder="Enter your request for the AI... (Ctrl+Enter to send)"></textarea>
+          <div class="sp-ai-prompt-actions">
+            <button type="button" id="promptLibraryBtn" class="sp-ai-icon-btn" title="Prompt Library & History" aria-label="Prompt Library & History">${libraryIconSVG}</button>
+            <button type="button" id="sendAiRequest" class="sp-ai-btn sp-ai-btn-primary">Send</button>
           </div>
-          
-          <div class="prompt-wrapper">
-            <div class="textarea-container">
-                <textarea id="aiPrompt" class="sort-play-ai-prompt" placeholder="Enter your request for the AI..."></textarea>
+        </div>
+
+        <div class="sp-ai-grid">
+          <div class="sp-ai-card">
+            <div class="sp-ai-card-head">
+              <label for="aiModel" class="sp-ai-card-title">AI Model</label>
+              <button type="button" id="refreshAiModelsBtn" class="sp-ai-mini-icon-btn" title="Refresh available models" aria-label="Refresh available models">${SETTINGS_SECTION_ICONS.updates}</button>
             </div>
-            <div class="button-container">
-              <button id="promptLibraryBtn" class="icon-only-btn" title="Prompt Library & History">${libraryIconSVG}</button>
-              <button id="sendAiRequest">Send</button>
+            <div class="sp-ai-model-controls">
+              <select id="aiModel" name="aiModel" class="sp-ai-select">
+                ${buildModelOptionsHtml(activeModels, initialKeyState.isPaidKey, true)}
+              </select>
+              <button type="button" id="editSystemInstruction" class="sp-ai-btn sp-ai-btn-secondary sp-ai-btn-full">Edit System Instruction</button>
             </div>
           </div>
-        
-          <div class="settings-container">
-            <div class="settings-right-wrapper">
-              <div class="settings-title">Include in AI Analysis:</div>
-              <div class="setting-row" id="includeSongStats">
-              <label class="description">
-              Song Statistics
-              <span class="tooltip-container">
-                  ${infoIconSvg}
-                  <span class="custom-tooltip">Includes popularity, play count, release date, danceability, energy, valence, and tempo.</span>
-              </span>
-          </label>
-                <div class="action">
-                  <label class="switch">
-                    <input type="checkbox" ${includeSongStats ? 'checked' : ''}>
-                    <span class="sliderx"></span>
-                  </label>
-                </div>
-              </div>
-              
-              <div class="setting-row" id="includeLyrics">
-                <label class="description">
-                  Song Lyrics
-                  <span class="tooltip-container">
-                      ${infoIconSvg}
-                      <span class="custom-tooltip">Retrieving lyrics slows down the process and is not recommended for big playlists.</span>
+
+          <div class="sp-ai-card">
+            <div class="sp-ai-card-head">
+              <div class="sp-ai-card-title">Include in AI Analysis</div>
+            </div>
+            <div class="sp-ai-toggles">
+              <div class="sp-ai-toggle-row" id="includeSongStats">
+                <div class="sp-ai-toggle-label-wrap">
+                  <label class="sp-ai-toggle-label" for="aiSongStatsCheckbox">Song Statistics</label>
+                  <span class="sp-ai-tip-wrap">
+                    <button type="button" class="sp-ai-info-btn" aria-label="About Song Statistics">${infoIconSvg}</button>
+                    <span class="sp-ai-tooltip" role="tooltip">Includes popularity, play count, release date, danceability, energy, valence, and tempo.</span>
                   </span>
-                </label>
-                <div class="action">
-                  <label class="switch">
-                    <input type="checkbox" ${includeLyrics ? 'checked' : ''}>
-                    <span class="sliderx"></span>
-                  </label>
                 </div>
+                <label class="sp-ai-switch">
+                  <input type="checkbox" id="aiSongStatsCheckbox" ${includeSongStats ? 'checked' : ''}>
+                  <span class="sp-ai-slider"></span>
+                </label>
               </div>
-            </div>
-        
-            <div class="settings-left-wrapper">
-              <div class="model-row">
-                <label style="color: white; display: block; margin-bottom: 9px; font-weight: bold; font-size: 14px;">AI Model:</label>
-                <select id="aiModel">
-                  ${aiModelOptionsHtml}
-                </select>
-              </div>
-              <div class="button-row">
-                <button id="editSystemInstruction" class="secondary-button">Edit System Instruction</button>
+              <div class="sp-ai-toggle-row" id="includeLyrics">
+                <div class="sp-ai-toggle-label-wrap">
+                  <label class="sp-ai-toggle-label" for="aiLyricsCheckbox">Song Lyrics</label>
+                  <span class="sp-ai-tip-wrap">
+                    <button type="button" class="sp-ai-info-btn" aria-label="About Song Lyrics">${infoIconSvg}</button>
+                    <span class="sp-ai-tooltip" role="tooltip">Retrieving lyrics slows down the process and is not recommended for big playlists.</span>
+                  </span>
+                </div>
+                <label class="sp-ai-switch">
+                  <input type="checkbox" id="aiLyricsCheckbox" ${includeLyrics ? 'checked' : ''}>
+                  <span class="sp-ai-slider"></span>
+                </label>
               </div>
             </div>
           </div>
-          
-          <div class="system-instruction" id="systemInstructionEditor">
-            <label class="instruction-label">User System Instruction:</label>
-            <textarea id="systemInstructionText">${escapeHtml(userSystemInstruction, "")}</textarea>
-            
-            <label class="instruction-label">Fixed System Instruction (Not Editable):</label>
-            <textarea class="fixed" readonly>${escapeHtml(FIXED_SYSTEM_INSTRUCTION, "")}</textarea>
-            
-            <div class="button-row">
-              <button id="saveSystemInstruction">Save</button>
-              <button id="resetSystemInstruction" class="secondary-button">Reset to Default</button>
-              <button id="cancelSystemInstruction" class="secondary-button">Cancel</button>
+        </div>
+
+        <div class="sp-ai-card sp-ai-sys-editor" id="systemInstructionEditor">
+          <div class="sp-ai-sys-group">
+            <label class="sp-ai-sys-label" for="systemInstructionText">User System Instruction</label>
+            <textarea id="systemInstructionText" class="sp-ai-sys-textarea">${escapeHtml(userSystemInstruction, "")}</textarea>
+          </div>
+          <div class="sp-ai-sys-group">
+            <label class="sp-ai-sys-label" for="fixedSystemInstructionText">Fixed System Instruction (Not Editable)</label>
+            <textarea id="fixedSystemInstructionText" class="sp-ai-sys-textarea fixed" readonly>${escapeHtml(FIXED_SYSTEM_INSTRUCTION, "")}</textarea>
+          </div>
+          <div class="sp-ai-sys-actions">
+            <button type="button" id="resetSystemInstruction" class="sp-ai-btn sp-ai-btn-ghost">Reset to Default</button>
+            <div class="sp-ai-sys-actions-right">
+              <button type="button" id="cancelSystemInstruction" class="sp-ai-btn sp-ai-btn-secondary">Cancel</button>
+              <button type="button" id="saveSystemInstruction" class="sp-ai-btn sp-ai-btn-primary">Save</button>
             </div>
           </div>
         </div>
@@ -32831,7 +34357,7 @@ shadowRoot.innerHTML = `
 
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-            if (document.getElementById("sort-play-confirmation-overlay") || document.getElementById("sort-play-prompt-library-overlay")) return;
+            if (document.getElementById("sort-play-confirmation-overlay") || document.getElementById("sort-play-prompt-library-overlay") || document.getElementById("sort-play-simple-input-overlay")) return;
             e.preventDefault();
             e.stopPropagation();
             closeModal();
@@ -32839,17 +34365,15 @@ shadowRoot.innerHTML = `
     }, { capture: true, signal: abortController.signal });
 
     modalContainer.querySelector("#closeAiPickModal").addEventListener("click", closeModal);
-    overlay.addEventListener("click", (e) => {
-        if (e.target === overlay) {
-            closeModal();
-        }
-    });
 
     preventDragCloseModal(abortController.signal);
 
-    const songStatsToggle = modalContainer.querySelector("#includeSongStats input");
-    const lyricsToggle = modalContainer.querySelector("#includeLyrics input");
+    const songStatsToggle = modalContainer.querySelector("#aiSongStatsCheckbox");
+    const lyricsToggle = modalContainer.querySelector("#aiLyricsCheckbox");
     const modelSelect = modalContainer.querySelector("#aiModel");
+    const refreshModelsBtn = modalContainer.querySelector("#refreshAiModelsBtn");
+    const keyStatusBtn = modalContainer.querySelector("#aiKeyStatusBtn");
+    const keyStatusText = modalContainer.querySelector("#aiKeyStatusText");
     
     const editButton = modalContainer.querySelector("#editSystemInstruction");
     const resetButton = modalContainer.querySelector("#resetSystemInstruction");
@@ -32860,19 +34384,77 @@ shadowRoot.innerHTML = `
   
     const aiPromptTextarea = modalContainer.querySelector("#aiPrompt");
     aiPromptTextarea.addEventListener("input", function() {
-      this.style.height = '20px';
-      
+      this.style.height = '24px';
       const scrollHeight = this.scrollHeight;
-      
-      if (scrollHeight > 20) {
-        const newHeight = Math.min(scrollHeight, 136);
-        this.style.height = newHeight + 'px';
+      if (scrollHeight > 24) {
+        this.style.height = Math.min(scrollHeight, 136) + 'px';
       }
-      
       this.style.overflowY = scrollHeight > 136 ? 'auto' : 'hidden';
     });
-    
+    aiPromptTextarea.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        sendButton.click();
+      }
+    });
     aiPromptTextarea.dispatchEvent(new Event('input'));
+
+    const syncKeyAndModelsUi = (models, isFinal = true) => {
+      if (isClosing || !overlay.isConnected) return;
+      const { hasCustomKey, isPaidKey } = getKeyState();
+      keyStatusText.textContent = hasCustomKey ? (isPaidKey ? "Paid Key" : "Free Key") : "Set API Key";
+      keyStatusBtn.classList.toggle("is-paid", isPaidKey);
+      keyStatusBtn.title = hasCustomKey
+        ? (isPaidKey ? "Verified Paid Gemini API Key (click to edit)" : "Free Gemini API Key (click to edit)")
+        : "Using shared AI Pick service (limited daily quota). Click to set your own free Gemini API key.";
+
+      activeModels = Array.isArray(models) && models.length ? models : AI_MODELS;
+      const prevModel = selectedAiModel;
+      const found = activeModels.find(m => m.id === selectedAiModel);
+      if (isFinal && (!found || (!isPaidKey && found.requiresCustomKey))) {
+        selectedAiModel = activeModels.find(m => !m.requiresCustomKey)?.id || DEFAULT_AI_MODEL;
+        if (selectedAiModel !== prevModel) saveSettings();
+      } else if (!isPaidKey && isPaidAiModel(selectedAiModel)) {
+        selectedAiModel = DEFAULT_AI_MODEL;
+        if (selectedAiModel !== prevModel) saveSettings();
+      }
+      modelSelect.innerHTML = buildModelOptionsHtml(activeModels, isPaidKey, !isFinal);
+      modelSelect.value = selectedAiModel;
+    };
+
+    const loadModels = async (forceRefresh = false, notify = false) => {
+      if (isClosing || !overlay.isConnected) return;
+      refreshModelsBtn.classList.add("is-loading");
+      refreshModelsBtn.disabled = true;
+      try {
+        const res = await fetchAvailableAiModels(forceRefresh);
+        if (isClosing || !overlay.isConnected) return;
+        syncKeyAndModelsUi(res.models, true);
+        if (notify) {
+          if (res.source === 'live') {
+            showNotification(`Loaded ${res.models.length} Gemini models`);
+          } else {
+            showNotification("Could not fetch live models. Using default list.", "warning");
+          }
+        }
+      } finally {
+        if (overlay.isConnected) {
+          refreshModelsBtn.classList.remove("is-loading");
+          refreshModelsBtn.disabled = false;
+        }
+      }
+    };
+
+    syncKeyAndModelsUi(activeModels, false);
+    loadModels(false, false);
+
+    overlay._syncGeminiKeyUi = () => {
+      syncKeyAndModelsUi(activeModels, false);
+      loadModels(true, false);
+    };
+
+    refreshModelsBtn.addEventListener("click", () => loadModels(true, true));
+    keyStatusBtn.addEventListener("click", () => showGeminiApiKeyModal());
 
     songStatsToggle.addEventListener("change", () => {
       includeSongStats = songStatsToggle.checked;
@@ -32888,10 +34470,17 @@ shadowRoot.innerHTML = `
       selectedAiModel = modelSelect.value;
       saveSettings();
     });
+
+    const setEditorOpen = (open) => {
+      editorDiv.classList.toggle("visible", open);
+      editButton.classList.toggle("is-active", open);
+      editButton.textContent = open ? "Hide System Instruction" : "Edit System Instruction";
+    };
   
     editButton.addEventListener("click", () => {
-      editorDiv.classList.add("visible");
-      editButton.disabled = true;
+      const opening = !editorDiv.classList.contains("visible");
+      if (!opening) textArea.value = userSystemInstruction;
+      setEditorOpen(opening);
     });
   
     resetButton.addEventListener("click", async () => {
@@ -32917,14 +34506,12 @@ shadowRoot.innerHTML = `
       }
       userSystemInstruction = newInstruction;
       saveSettings();
-      editorDiv.classList.remove("visible");
-      editButton.disabled = false;
+      setEditorOpen(false);
     });
     
     cancelButton.addEventListener("click", () => {
       textArea.value = userSystemInstruction;
-      editorDiv.classList.remove("visible");
-      editButton.disabled = false;
+      setEditorOpen(false);
     });
   
     const promptLibraryBtn = modalContainer.querySelector("#promptLibraryBtn");
@@ -32952,11 +34539,35 @@ shadowRoot.innerHTML = `
   
       closeModal();
 
-      startProcessing();
+      startProcessing("Fetching...");
 
       try {
+        let sourceTracks = Array.isArray(tracks) && tracks.length > 0 ? tracks : null;
+        if (!sourceTracks) {
+            if (URI.isPlaylistV1OrV2(currentUri)) {
+                sourceTracks = await getPlaylistTracks(currentUri.split(":")[2]);
+            } else if (URI.isArtist(currentUri)) {
+                sourceTracks = await getArtistTracks(currentUri, false, (msg) => setMainButtonProgress(msg));
+                if (sourceTracks && sourceTracks.length > 0) {
+                    sourceTracks = await processArtistPageTracks(sourceTracks, false, "aiPick");
+                }
+            } else if (isLikedSongsPage(currentUri)) {
+                sourceTracks = await getLikedSongs();
+            } else if (isLocalFilesPage(currentUri)) {
+                sourceTracks = await getLocalFilesTracks();
+            } else if (URI.isAlbum(currentUri)) {
+                sourceTracks = await getAlbumTracks(currentUri.split(":")[2]);
+            } else {
+                throw new Error("Invalid page for AI Pick");
+            }
+        }
+
+        if (!sourceTracks || sourceTracks.length === 0) {
+            throw new Error("No tracks found to analyze");
+        }
+
         const { convertedTracks, unconvertedCount } = await convertLocalTracksToSpotify(
-            tracks,
+            sourceTracks,
             (progress) => { setMainButtonProgress(progress); },
             'strict_remove'
         );
@@ -32970,8 +34581,7 @@ shadowRoot.innerHTML = `
             throw new Error('No tracks found to analyze after conversion');
         }
 
-        if (Ge_mini_Key_Pool.length === 0) await fetchGeminiKeys();
-        const userApiKey = localStorage.getItem(STORAGE_KEY_GEMINI_API_KEY) || Ge_mini_Key();
+        const userApiKey = (localStorage.getItem(STORAGE_KEY_GEMINI_API_KEY) || "").trim() || null;
   
         selectedAiModel = modelSelect.value; 
   
@@ -33063,10 +34673,8 @@ shadowRoot.innerHTML = `
 
       } catch (error) {
         console.error("Error handling AI pick:", error);
-        showNotification(
-          "An error occurred while processing the AI request.",
-          true
-        );
+        const userMsg = error?.userMessage || (error?.message && !/^Failed to fetch$/i.test(error.message) ? error.message : "An error occurred while processing the AI request.");
+        showNotification(userMsg, true, 7000);
     } finally {
         resetButtons();
       }
@@ -33537,6 +35145,9 @@ shadowRoot.innerHTML = `
     }
 
     let fullPrompt;
+    let prunedTracksPayload = [];
+    let resolvedUserSysInstr = DEFAULT_USER_SYSTEM_INSTRUCTION_v2;
+    const allowedTrackUris = new Set();
 
     try {
         if (tracksToProcess.length > 0) {
@@ -33602,8 +35213,8 @@ shadowRoot.innerHTML = `
         }
 
         const tracksWithStats = enrichedTracksCache.filter(track => track !== null);
-        const userSystemInstruction = localStorage.getItem(STORAGE_KEY_USER_SYSTEM_INSTRUCTION_v2) || DEFAULT_USER_SYSTEM_INSTRUCTION_v2;
-        const combinedSystemInstruction = `${userSystemInstruction}\n${FIXED_SYSTEM_INSTRUCTION}`;
+        resolvedUserSysInstr = localStorage.getItem(STORAGE_KEY_USER_SYSTEM_INSTRUCTION_v2) || DEFAULT_USER_SYSTEM_INSTRUCTION_v2;
+        const combinedSystemInstruction = `${resolvedUserSysInstr}\n${FIXED_SYSTEM_INSTRUCTION}`;
         const userRequestPayload = `\n\nUser Request: ${userPrompt}\n\nGIVE PICKED TRACK URI's`;
 
         const maxPromptSizeBytes = modelName.includes('pro')
@@ -33614,6 +35225,10 @@ shadowRoot.innerHTML = `
         if (notification) {
             showNotification(notification, 'warning');
         }
+        prunedTracksPayload = prunedTracks;
+        for (const t of prunedTracks) {
+            if (typeof t?.uri === "string") allowedTrackUris.add(t.uri);
+        }
         const trackDataPayload = `Playlist Tracks:\n${JSON.stringify(prunedTracks, null, 2)}`;
         fullPrompt = `${combinedSystemInstruction}\n\n${trackDataPayload}\n\n${userRequestPayload}`;
 
@@ -33622,70 +35237,188 @@ shadowRoot.innerHTML = `
         throw dataPrepError;
     }
 
-    let retries = 0;
-    let delay = initialDelay;
-    let currentApiKey = apiKey;
-    const usedKeys = new Set([currentApiKey]);
+    const makeAiError = (userMessage, rawCause = null) => {
+        const err = new Error(userMessage);
+        err.userMessage = userMessage;
+        if (rawCause) err.cause = rawCause;
+        return err;
+    };
 
-    while (retries < maxRetries) {
-        try {
-            const GoogleGenAI = await loadGoogleAI();
-            if (!GoogleGenAI) throw new Error('Failed to load Google AI SDK');
-            const ai = new GoogleGenAI({ apiKey: currentApiKey });
-
-            const result = await ai.models.generateContent({
-                model: modelName,
-                contents: fullPrompt,
-                safetySettings: [
-                    { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
-                    { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_NONE" },
-                    { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
-                    { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
-                    { category: "HARM_CATEGORY_CIVIC_INTEGRITY", threshold: "BLOCK_NONE" }
-                ]
-            });
-
-            if (result?.promptFeedback?.blockReason) {
-                throw new Error(`Blocked for ${result.promptFeedback.blockReason}`);
-            }
-
-            const responseText = result.text;
-            const uriRegex = /spotify:track:[a-zA-Z0-9]{22}/g;
-            let matches = responseText.match(uriRegex);
-
-            if (!matches) {
-                console.log("No Spotify track URIs found in AI response.");
-                return [];
-            }
-            
-            return [...new Set(matches)];
-
-        } catch (error) {
-            console.error(`Error during Gemini request (Attempt ${retries + 1}):`, error);
-
-            if (error.toString().includes('429')) {
-                console.log('[Sort-Play AI] Quota exceeded. Rotating to a new API key...');
-                if (Ge_mini_Key_Pool.length === 0) await fetchGeminiKeys();
-                let newKey;
-                if (usedKeys.size < Ge_mini_Key_Pool.length) {
-                    do { newKey = Ge_mini_Key(); } while (usedKeys.has(newKey));
-                } else {
-                    console.warn('[Sort-Play AI] All keys in the pool have been tried. Re-using a random key.');
-                    newKey = Ge_mini_Key(); 
+    const customKey = (apiKey || "").trim();
+    if (!customKey) {
+        setMainButtonProgress("AI Pick...");
+        const maxProxyAttempts = 2;
+        let lastProxyErr = null;
+        for (let attempt = 0; attempt < maxProxyAttempts; attempt++) {
+            try {
+                if (attempt > 0) setMainButtonProgress("AI Retry...");
+                const res = await fetch(`${AI_PICK_PROXY_URL}/pick`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Sort-Play-Access": "sp-ai-proxy-v1"
+                    },
+                    body: JSON.stringify({
+                        model: modelName,
+                        userPrompt,
+                        userSystemInstruction: resolvedUserSysInstr,
+                        tracks: prunedTracksPayload,
+                        allowFallback: true
+                    }),
+                    signal: AbortSignal.timeout(120000)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data?.ok) {
+                    if (data.fallbackUsed && data.modelUsed) {
+                        const usedLabel = cachedAiModelsState?.models?.find(m => m.id === data.modelUsed)?.label || data.modelUsed;
+                        showNotification(`Selected model was busy. Used ${usedLabel} instead.`, 'info');
+                    }
+                    return Array.isArray(data.uris) ? data.uris : [];
                 }
-                currentApiKey = newKey;
-                usedKeys.add(currentApiKey);
-                console.log(`[Sort-Play AI] Retrying with new key: ...${currentApiKey.slice(-4)}`);
+                const errMsg = data?.message || `Shared AI Pick failed (HTTP ${res.status}).`;
+                lastProxyErr = makeAiError(errMsg);
+                const shouldRetryProxy = (res.status === 502 || res.status === 504) && attempt + 1 < maxProxyAttempts;
+                if (shouldRetryProxy) {
+                    await new Promise(r => setTimeout(r, 1500));
+                    continue;
+                }
+                throw lastProxyErr;
+            } catch (err) {
+                if (err?.userMessage) throw err;
+                const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
+                lastProxyErr = makeAiError(
+                    isTimeout
+                        ? "AI Pick request timed out. Try a faster model (Flash-Lite), disable lyrics, or try a smaller playlist."
+                        : "Could not reach the shared AI Pick service. Check your connection or add your own Gemini API key.",
+                    err
+                );
+                if (!isTimeout && attempt + 1 < maxProxyAttempts) {
+                    await new Promise(r => setTimeout(r, 1500));
+                    continue;
+                }
+                throw lastProxyErr;
             }
+        }
+        throw lastProxyErr || makeAiError("Shared AI Pick request failed.");
+    }
 
-            if (retries === maxRetries - 1) {
-                throw new Error(`Failed to get a valid response from Gemini after ${maxRetries} retries.`);
-            }
-            retries++;
-            await new Promise(resolve => setTimeout(resolve, delay));
-            delay *= 2;
+    const classifyClientGeminiError = (error, targetModel) => {
+        const rawStr = String(error?.message || error || "");
+        let parsed = null;
+        try {
+            const jsonStart = rawStr.indexOf("{");
+            if (jsonStart >= 0) parsed = JSON.parse(rawStr.slice(jsonStart));
+        } catch {}
+        const apiErr = parsed?.error || {};
+        const status = Number(error?.status || error?.code || apiErr?.code || 0);
+        const errStatus = String(apiErr?.status || "");
+        const errMsg = String(apiErr?.message || rawStr);
+
+        if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+            return { retryable: true, tryFallback: true, message: "Gemini request timed out. Try a faster model (Flash-Lite) or disable lyrics." };
+        }
+        if (status === 400 && /user location is not supported/i.test(errMsg)) {
+            return { retryable: false, tryFallback: false, message: "Gemini API is not available in your region. Enable a VPN/proxy or clear your API key to use the shared service." };
+        }
+        if (status === 401 || status === 403 || errStatus === "PERMISSION_DENIED" || /api key not valid|api_key_invalid|permission denied/i.test(errMsg)) {
+            return { retryable: false, tryFallback: false, message: "Your Gemini API key is invalid or blocked (403). Check or update it in AI Pick." };
+        }
+        if (status === 404 || errStatus === "NOT_FOUND" || /no longer available|not found/i.test(errMsg)) {
+            return { retryable: false, tryFallback: true, message: `Model "${targetModel}" is no longer available. Click Refresh in AI Pick to update the model list.` };
+        }
+        if (status === 429 || errStatus === "RESOURCE_EXHAUSTED" || /\b429\b/.test(rawStr)) {
+            const isDailyOrZero = /limit:\s*0\b|PerDay|GenerateRequestsPerDay/i.test(rawStr);
+            return {
+                retryable: !isDailyOrZero,
+                tryFallback: true,
+                message: isDailyOrZero
+                    ? `Your Gemini API key hit its daily limit for ${targetModel}. Try Flash-Lite or wait for your quota to reset.`
+                    : `Your Gemini API key is temporarily rate-limited (429) on ${targetModel}. Please wait a moment and try again.`
+            };
+        }
+        if (status === 503 || status === 500 || status === 502 || status === 504 || errStatus === "UNAVAILABLE" || errStatus === "INTERNAL" || /\b503\b|high demand|overloaded/i.test(rawStr)) {
+            return { retryable: true, tryFallback: true, message: `Gemini (${targetModel}) is experiencing high demand (503). Please try again in a moment or pick another model.` };
+        }
+        if (/blocked for/i.test(errMsg)) {
+            return { retryable: false, tryFallback: false, message: `Gemini ${errMsg}. Try rephrasing your prompt.` };
+        }
+        return { retryable: false, tryFallback: false, message: `Gemini request failed: ${errMsg.split("\n")[0].slice(0, 180)}` };
+    };
+
+    const GoogleGenAI = await loadGoogleAI();
+    if (!GoogleGenAI) throw makeAiError("Failed to load Google AI SDK. Check your internet connection.");
+    const ai = new GoogleGenAI({ apiKey: customKey });
+
+    const modelsToTry = [modelName];
+    if (!isPaidAiModel(modelName)) {
+        for (const fb of ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite"]) {
+            if (!modelsToTry.includes(fb)) modelsToTry.push(fb);
+            if (modelsToTry.length >= 3) break;
         }
     }
+
+    let lastClassified = null;
+    for (let mIdx = 0; mIdx < modelsToTry.length; mIdx++) {
+        const activeModel = modelsToTry[mIdx];
+        const attemptsForModel = mIdx === 0 ? maxRetries : 2;
+        let waitMs = initialDelay;
+        let stopFallback = false;
+
+        if (mIdx > 0) setMainButtonProgress("Fallback...");
+        else setMainButtonProgress("AI Pick...");
+
+        for (let attempt = 0; attempt < attemptsForModel; attempt++) {
+            try {
+                if (attempt > 0) setMainButtonProgress("AI Retry...");
+                const result = await ai.models.generateContent({
+                    model: activeModel,
+                    contents: fullPrompt,
+                    safetySettings: [
+                        { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
+                        { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_NONE" },
+                        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
+                        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
+                        { category: "HARM_CATEGORY_CIVIC_INTEGRITY", threshold: "BLOCK_NONE" }
+                    ]
+                });
+
+                if (result?.promptFeedback?.blockReason) {
+                    throw makeAiError(`Gemini blocked this request (${result.promptFeedback.blockReason}). Try rephrasing your prompt.`);
+                }
+
+                const responseText = result.text || "";
+                const uriRegex = /spotify:track:[a-zA-Z0-9]{22}/g;
+                const rawMatches = responseText.match(uriRegex) || [];
+                const validMatches = rawMatches.filter(u => allowedTrackUris.size === 0 || allowedTrackUris.has(u));
+                const deduped = [...new Set(validMatches.length ? validMatches : rawMatches)];
+
+                if (mIdx > 0) {
+                    const usedLabel = cachedAiModelsState?.models?.find(m => m.id === activeModel)?.label || activeModel;
+                    showNotification(`Selected model was busy. Used ${usedLabel} instead.`, 'info');
+                }
+                return deduped;
+
+            } catch (error) {
+                console.error(`Error during Gemini request (${activeModel}, Attempt ${attempt + 1}):`, error);
+                if (error?.userMessage) throw error;
+
+                const classified = classifyClientGeminiError(error, activeModel);
+                lastClassified = classified;
+
+                if (classified.retryable && attempt + 1 < attemptsForModel) {
+                    const jitter = Math.floor(Math.random() * 450);
+                    await new Promise(resolve => setTimeout(resolve, waitMs + jitter));
+                    waitMs = Math.min(4000, waitMs * 2);
+                    continue;
+                }
+                if (!classified.tryFallback) stopFallback = true;
+                break;
+            }
+        }
+        if (stopFallback) break;
+    }
+
+    throw makeAiError(lastClassified?.message || "Failed to get a valid response from Gemini. Please try again.");
   }
 
   function showGeminiApiKeyModal() {
@@ -33701,7 +35434,7 @@ shadowRoot.innerHTML = `
 
             if (apiKey) {
                 try {
-                    const proModelId = AI_MODELS.find(m => m.requiresCustomKey)?.id;
+                    const proModelId = AI_MODELS.find(m => m.requiresCustomKey)?.id || "gemini-pro-latest";
                     if (proModelId) {
                         const GoogleGenAI = await loadGoogleAI();
                         const ai = new GoogleGenAI({ apiKey: apiKey });
@@ -33721,8 +35454,11 @@ shadowRoot.innerHTML = `
                 localStorage.removeItem(STORAGE_KEY_GEMINI_IS_PAID);
                 showNotification("Gemini API key cleared.");
             }
+            cachedAiModelsState = null;
+            idb.del('staticData', AI_MODELS_CACHE_KEY).catch(() => {});
             closeModal();
             document.getElementById("sort-play-settings-overlay")?._syncSettingsMeta?.();
+            document.getElementById("sort-play-ai-pick-overlay")?._syncGeminiKeyUi?.();
         }
     });
   }
@@ -35364,7 +37100,7 @@ shadowRoot.innerHTML = `
 
         const spotifyTrackUris = tracks.filter(t => t.uri && t.uri.startsWith("spotify:track:")).map(t => t.uri);
         const coreMetaPromise = spotifyTrackUris.length > 0
-            ? fetchCoreMetadataBatch(spotifyTrackUris, { onProgress: (p) => updateFetchProgress('core', wCore, p) })
+            ? fetchCoreMetadataBatch(spotifyTrackUris, { requireLanguage: true, onProgress: (p) => updateFetchProgress('core', wCore, p) })
                 .catch(() => new Map())
                 .finally(() => updateFetchProgress('core', wCore, 100))
             : (updateFetchProgress('core', wCore, 100), Promise.resolve(new Map()));
@@ -35401,6 +37137,7 @@ shadowRoot.innerHTML = `
         }
 
         const [
+            coreMetaMap,
             refreshedTracks,
             tracksWithPlays,
             tracksWithPop,
@@ -35409,6 +37146,7 @@ shadowRoot.innerHTML = `
             persTracks,
             globTracks
         ] = await Promise.all([
+            coreMetaPromise,
             refreshedTracksPromise,
             playsPromise,
             popPromise,
@@ -35417,6 +37155,21 @@ shadowRoot.innerHTML = `
             persPromise,
             globPromise
         ]);
+
+        let fallbackMetaMap = null;
+        if (spotifyTrackUris.length > 0 && idb.getMany) {
+            const missingCoreIds = [...new Set(
+                spotifyTrackUris
+                    .filter(u => !coreMetaMap.has(u))
+                    .map(u => u.split(':')[2])
+                    .filter(Boolean)
+            )];
+            if (missingCoreIds.length > 0) {
+                try {
+                    fallbackMetaMap = await idb.getMany('trackMetadata', missingCoreIds, CACHE_EXPIRE_METADATA);
+                } catch {}
+            }
+        }
 
         const playCountMap = new Map(tracksWithPlays.map(t => [t.uri, t])); 
         const popMap = new Map(tracksWithPop.map(t => [t.uri, { popularity: t.popularity, explicit: t.explicit, albumName: t.albumName }]));
@@ -35469,11 +37222,25 @@ shadowRoot.innerHTML = `
             finalTrack.personalScrobbles = persMap.get(uri) ?? null;
             finalTrack.scrobbles = globMap.get(uri) ?? null;
 
+            const coreMeta = coreMetaMap.get(uri) || (trackId && fallbackMetaMap ? fallbackMetaMap.get(trackId) : null) || null;
+            const langSource = coreMeta && hasTrackLanguageData(coreMeta)
+                ? coreMeta
+                : (hasTrackLanguageData(originalTrack) ? originalTrack : null);
+            if (langSource) {
+                const normLangs = normalizeTrackLanguages(langSource);
+                finalTrack.languages = normLangs;
+                finalTrack.language = normLangs[0] || null;
+            }
+            const hasLyricsVal = typeof coreMeta?.has_lyrics === "boolean"
+                ? coreMeta.has_lyrics
+                : (typeof originalTrack.has_lyrics === "boolean" ? originalTrack.has_lyrics : undefined);
+            if (hasLyricsVal !== undefined) finalTrack.has_lyrics = hasLyricsVal;
+
             return finalTrack;
         });
 
         setMainButtonProgress("Opening...");
-        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 15)));
+        await new Promise(resolve => setTimeout(resolve, 15));
 
         await showCustomFilterModal(tracksWithFeatures, currentUri, { fetchPop, fetchPers, fetchGlob });
 
@@ -35841,7 +37608,7 @@ shadowRoot.innerHTML = `
       title: isLikedSongs ? `Unlike ${itemTypeName}?` : `Remove ${itemTypeName}?`,
       description: isLikedSongs
         ? `Are you sure you want to unlike ${chosenTracks.length} ${itemTypeName.toLowerCase()} from your Liked Songs?`
-        : `Are you sure you want to remove ${chosenTracks.length} ${itemTypeName.toLowerCase()} from "${sourceName}"?`,
+        : `Are you sure you want to remove ${chosenTracks.length} ${itemTypeName.toLowerCase()} from "${escapeHtml(sourceName)}"?`,
       confirmText: isLikedSongs ? "Unlike" : "Remove",
       cancelText: "Cancel",
       checkboxLabel: "Create a backup playlist of these tracks first",
@@ -35857,27 +37624,39 @@ shadowRoot.innerHTML = `
     localStorage.setItem(storageKeyBackup, result.checked ? "true" : "false");
 
     try {
+      let backedUp = false;
+      const backupName = `${sourceName} ${backupSuffix}`;
       if (result.checked) {
-        try {
-          const backupName = `${sourceName} ${backupSuffix}`;
-          const newPlaylist = await createPlaylist(backupName, `Archived ${itemTypeName.toLowerCase()} from ${sourceName}. Created by Sort-Play.`);
-          await addTracksToPlaylist(newPlaylist.id, chosenTracks.map(t => t.uri));
-          await addPlaylistToLibrary(newPlaylist.uri);
-        } catch (e) {
-          console.warn("[Sort-Play] Auto-backup failed before removal:", e);
+        const backupUris = chosenTracks.map(t => t.uri).filter(u => u && !isLocalTrackUri(u));
+        if (backupUris.length > 0) {
+          try {
+            const newPlaylist = await createPlaylist(backupName, `Archived ${itemTypeName.toLowerCase()} from ${sourceName}. Created by Sort-Play.`);
+            await addTracksToPlaylist(newPlaylist.id, backupUris);
+            await addPlaylistToLibrary(newPlaylist.uri);
+            backedUp = true;
+          } catch (e) {
+            console.warn("[Sort-Play] Auto-backup failed before removal:", e);
+          }
         }
         startProcessing(actionLabel);
       }
 
+      const backupNote = backedUp ? ` (Backed up to "${backupName}")` : "";
+
       if (isLikedSongs) {
         const toUnlike = chosenTracks.map(t => t.uri).filter(u => typeof u === "string" && u.startsWith("spotify:track:"));
-        if (toUnlike.length > 0) {
-          await unlikeTracksFromLibrary(toUnlike, (p) => { setMainButtonProgress(p); });
+        if (toUnlike.length === 0) {
+          showNotification("No Spotify tracks selected to unlike.", "warning");
+          return;
         }
-        const notifText = result.checked 
-          ? `Unliked ${chosenTracks.length} ${itemTypeName.toLowerCase()} from Liked Songs (Backed up to "${sourceName} ${backupSuffix}").`
-          : `Unliked ${chosenTracks.length} ${itemTypeName.toLowerCase()} from Liked Songs.`;
-        showNotification(notifText);
+        const { unlikedCount = 0, failedCount = 0 } = await unlikeTracksFromLibrary(toUnlike, (p) => { setMainButtonProgress(p); });
+        if (failedCount > 0 && unlikedCount === 0) {
+          showNotification(`Failed to unlike ${itemTypeName.toLowerCase()} from Liked Songs${backupNote}.`, true);
+        } else if (failedCount > 0) {
+          showNotification(`Unliked ${unlikedCount} ${itemTypeName.toLowerCase()} from Liked Songs, ${failedCount} failed${backupNote}.`, "warning");
+        } else {
+          showNotification(`Unliked ${unlikedCount} ${itemTypeName.toLowerCase()} from Liked Songs${backupNote}.`);
+        }
       } else {
         const toRemove = chosenTracks
           .filter(t => t.uid)
@@ -35890,10 +37669,7 @@ shadowRoot.innerHTML = `
           }
         }
 
-        const notifText = result.checked 
-          ? `Removed ${chosenTracks.length} ${itemTypeName.toLowerCase()} from "${sourceName}" (Backed up to "${sourceName} ${backupSuffix}").`
-          : `Removed ${chosenTracks.length} ${itemTypeName.toLowerCase()} from "${sourceName}".`;
-        showNotification(notifText);
+        showNotification(`Removed ${chosenTracks.length} ${itemTypeName.toLowerCase()} from "${sourceName}"${backupNote}.`);
       }
     } catch (err) {
       console.error("[Sort-Play] Removal failed:", err);
@@ -36257,6 +38033,1604 @@ shadowRoot.innerHTML = `
         updateActionState();
     });
   }
+
+  async function handleLanguageFilter() {
+    const currentUri = getCurrentUri();
+    if (!currentUri) {
+        showNotification("Please select a playlist, album, or artist first.", "warning");
+        return;
+    }
+
+    if (isLocalFilesPage(currentUri)) {
+        showNotification("Language metadata is only available for Spotify catalogue tracks.", "warning");
+        return;
+    }
+
+    startProcessing("Loading...");
+
+    try {
+        let tracks = [];
+        let isOwnedPlaylist = false;
+
+        if (URI.isPlaylistV1OrV2(currentUri)) {
+            const playlistId = currentUri.split(":")[2];
+            tracks = await getPlaylistTracks(playlistId);
+            try {
+                const [user, playlistMetadata] = await Promise.all([
+                    Spicetify.Platform.UserAPI.getUser(),
+                    Spicetify.Platform.PlaylistAPI.getMetadata(currentUri)
+                ]);
+                const userId = user?.username || user?.id;
+                const ownerUri = playlistMetadata?.owner?.uri || "";
+                const ownerUsername = playlistMetadata?.owner?.username || playlistMetadata?.owner?.id;
+                const isOwner = Boolean(userId && (ownerUsername === userId || ownerUri.includes(userId)));
+                if (isOwner || playlistMetadata?.canEdit || playlistMetadata?.canModify) {
+                    isOwnedPlaylist = true;
+                }
+            } catch (e) {}
+        } else if (URI.isArtist(currentUri)) {
+            tracks = await getArtistTracks(currentUri, false, (msg) => { setMainButtonProgress(msg); });
+            if (tracks?.length) tracks = await processArtistPageTracks(tracks);
+        } else if (isLikedSongsPage(currentUri)) {
+            tracks = await getLikedSongs();
+        } else if (URI.isAlbum(currentUri)) {
+            tracks = await getAlbumTracks(currentUri.split(":")[2]);
+        } else {
+            throw new Error("Unsupported view type for language filter.");
+        }
+
+        if (!tracks || tracks.length === 0) {
+            showNotification("No tracks found to filter by language.", "warning");
+            return;
+        }
+
+        await enrichTracksWithLanguage(tracks, {
+            mutate: true,
+            onProgress: (p) => setMainButtonProgress(`Lang ${p}%`)
+        });
+
+        const { sourceName, artistName } = await fetchCleanSourceNameAndArtist(currentUri);
+        resetButtons();
+        await showLanguageFilterModal({
+            tracks,
+            currentUri,
+            sourceName: sourceName || "Playlist",
+            artistName: artistName || "",
+            isOwnedPlaylist
+        });
+    } catch (err) {
+        console.error("[Sort-Play] Language filter failed:", err);
+        showNotification(err.message || "Failed to load track languages.", true);
+    } finally {
+        resetButtons();
+    }
+  }
+
+  function showLanguageFilterModal({ tracks, currentUri, sourceName, artistName = "", isOwnedPlaylist = false }) {
+    return new Promise((resolve) => {
+        const existingOverlay = document.getElementById("sort-play-language-filter-overlay");
+        if (existingOverlay) {
+            existingOverlay._cleanup?.();
+            existingOverlay.remove();
+        }
+
+        const overlay = document.createElement("div");
+        overlay.id = "sort-play-language-filter-overlay";
+        overlay.className = "sort-play-font-scope";
+        overlay.style.cssText = `position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 3000; display: flex; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.2s ease;`;
+
+        const modalContainer = document.createElement("div");
+        modalContainer.className = "sort-play-language-filter-modal sort-play-modal-container sort-play-font-scope";
+        modalContainer.style.cssText = `box-sizing: border-box !important; position: relative !important; z-index: 2003; width: min(1150px, 95vw) !important; max-width: 1150px !important; min-width: min(340px, 95vw) !important; height: min(760px, 90vh) !important; max-height: 90vh !important; flex-shrink: 0 !important; display: flex; flex-direction: column; border-radius: 30px; overflow: hidden; background-color: #181818 !important; color: var(--spice-text, #ffffff); border: 1px solid #282828; box-shadow: 0 20px 50px rgba(0,0,0,0.6);`;
+
+        const shadowRoot = modalContainer.attachShadow({ mode: "open" });
+        const abortController = new AbortController();
+
+        const isLikedSongs = isLikedSongsPage(currentUri);
+        const totalTracks = tracks.length;
+        const agg = aggregateTrackLanguages(tracks, { includeTracks: false, pinUnknownLast: true });
+        const buckets = agg.buckets.map(b => {
+            const langInfo = getLanguageInfo(b.code);
+            return {
+                ...b,
+                langInfo,
+                searchKey: `${b.label} ${b.shortLabel} ${b.code} ${langInfo.nativeName || ""} ${langInfo.region || ""} ${langInfo.family || ""}`.toLowerCase()
+            };
+        });
+        const bucketOrderMap = new Map(buckets.map((b, i) => [b.code, i]));
+        const bucketByCode = new Map(buckets.map(b => [b.code, b]));
+
+        const items = tracks.map((track, idx) => {
+            const info = getAuditTrackInfo(track);
+            const resolved = resolveTrackLanguage(track);
+            const primaryCode = resolved.primary || LANGUAGE_CODE_UNKNOWN;
+            const langLabel = formatTrackLanguage(resolved, { style: "full", maxLangs: 2 });
+            return {
+                rowIdx: idx,
+                track,
+                info,
+                resolved,
+                primaryCode,
+                filterKeys: resolved.filterKeys,
+                langLabel,
+                searchHay: `${info.title} ${info.artist} ${info.album} ${langLabel}`.toLowerCase()
+            };
+        });
+
+        const includedLangs = new Set();
+        const excludedLangs = new Set();
+        const manualOverrides = new Map();
+        const tabScrollPositions = { kept: 0, excluded: 0 };
+
+        let activeTab = "kept";
+        let langSearchQuery = "";
+        let trackSearchQuery = "";
+        let currentTabItems = [];
+        let lastClickedRowPos = -1;
+        let isDraggingCheckboxes = false;
+        let dragTargetState = false;
+        let lastDraggedPos = -1;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let hasDragMoved = false;
+        let scrollTicking = false;
+        let currentlyPlayingUri = Spicetify.Player.data?.item?.uri || null;
+        let searchDebounceTimer = null;
+        let tipTimer = null;
+
+        const topVocalBucket = buckets.find(b => b.kind === "language") || null;
+        const showExcludeTopBtn = Boolean(topVocalBucket && topVocalBucket.pct >= 50 && buckets.length > 1);
+        const showVocalOnlyBtn = agg.instrumentalCount > 0 && agg.instrumentalCount < totalTracks;
+        const showHideUnknownBtn = agg.unknownCount > 0 && agg.unknownCount < totalTracks;
+
+        const computeRuleKept = (item) => {
+            if (excludedLangs.size > 0 && item.filterKeys.some(k => excludedLangs.has(k))) return false;
+            if (includedLangs.size > 0 && !item.filterKeys.some(k => includedLangs.has(k))) return false;
+            return true;
+        };
+
+        const isItemKept = (item) => (
+            manualOverrides.has(item.rowIdx) ? manualOverrides.get(item.rowIdx) : computeRuleKept(item)
+        );
+
+        const formatBucketPct = (b) => {
+            if (!b.count || !totalTracks) return "0%";
+            if (b.pct < 0.5) return "<1%";
+            return `${Math.round(b.pct)}%`;
+        };
+
+        const quickHelpersHtml = (showExcludeTopBtn || showVocalOnlyBtn || showHideUnknownBtn) ? `
+            <div class="sp-lf-helpers" id="langHelpers">
+                ${showExcludeTopBtn ? `<button class="sp-lf-helper-btn" id="helperExcludeTop" data-code="${topVocalBucket.code}" title="Exclude ${escapeHtml(topVocalBucket.label)} tracks">Exclude ${escapeHtml(topVocalBucket.label)}</button>` : ""}
+                ${showVocalOnlyBtn ? `<button class="sp-lf-helper-btn" id="helperVocalOnly" data-code="${LANGUAGE_CODE_INSTRUMENTAL}" title="Exclude instrumental tracks">Vocal Only</button>` : ""}
+                ${showHideUnknownBtn ? `<button class="sp-lf-helper-btn" id="helperHideUnknown" data-code="${LANGUAGE_CODE_UNKNOWN}" title="Exclude untagged tracks">Hide Unknown</button>` : ""}
+            </div>
+        ` : "";
+
+        const sortOptionsHtml = `
+            <option value="default">Original Order</option>
+            <option value="language">Group by Language</option>
+            <option value="playCount">Play Count</option>
+            <option value="popularity">Popularity</option>
+            <option value="artistMonthlyListeners">Monthly Listeners</option>
+            <option value="releaseDate">Release Date</option>
+            <option value="trueReleaseDate">True Release Date</option>
+            <option value="shuffle">Shuffle</option>
+            <option value="scrobbles">Scrobbles</option>
+            <option value="personalScrobbles">My Scrobbles</option>
+        `;
+
+        shadowRoot.innerHTML = `
+            <style>
+                :host { font-family: 'SpotifyMixUI', sans-serif !important; color: #fff; display: flex; flex-direction: column; width: 100%; height: 100%; }
+                *, *::before, *::after { box-sizing: border-box; font-family: 'SpotifyMixUI', sans-serif !important; }
+                .sp-lf-header { display: flex; justify-content: space-between; align-items: center; padding: 22px 28px 14px; border-bottom: 1px solid #282828; flex-shrink: 0; gap: 12px; }
+                .sp-lf-header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+                .sp-lf-title { margin: 0; font-size: 23px; font-weight: 700; color: #ffffff; white-space: nowrap; }
+                .sp-lf-source-pill { font-size: 12px; color: #a7a7a7; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+                .sp-lf-info-btn { display: inline-flex; align-items: center; justify-content: center; background: transparent; border: none; padding: 2px; color: #888; cursor: help; flex-shrink: 0; transition: color 0.15s ease; }
+                .sp-lf-info-btn:hover { color: #ffffff; }
+                .sp-lf-info-btn svg { margin: 0 !important; width: 15px; height: 15px; opacity: 1 !important; color: inherit !important; }
+                .sp-lf-close-btn { background: transparent; border: 0; padding: 0; color: #b3b3b3; cursor: pointer; transition: color 0.2s ease; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+                .sp-lf-close-btn:hover { color: #ffffff; }
+                .sp-lf-body { padding: 14px 24px 12px; flex: 1; display: flex; gap: 14px; min-height: 0; overflow: hidden; }
+                .sp-lf-left-pane { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; background-color: #222222; border: 1px solid #2e2e2e; border-radius: 8px; overflow: hidden; }
+                .sp-lf-left-top { padding: 10px 12px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); background-color: rgba(255,255,255,0.02); display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+                .sp-lf-left-head-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+                .sp-lf-left-heading { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #b3b3b3; display: flex; align-items: center; gap: 6px; }
+                .sp-lf-left-count { font-size: 11px; font-weight: 700; color: #ffffff; background: rgba(255,255,255,0.1); padding: 1px 6px; border-radius: 9px; font-variant-numeric: tabular-nums; }
+                .sp-lf-clear-btn { background: transparent; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; color: #b3b3b3; font-size: 11px; font-weight: 600; padding: 2px 8px; cursor: pointer; transition: all 0.15s ease; }
+                .sp-lf-clear-btn:hover:not(:disabled) { background: rgba(255,255,255,0.1); color: #ffffff; border-color: rgba(255,255,255,0.25); }
+                .sp-lf-clear-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+                .sp-lf-search-wrap { position: relative; display: flex; align-items: center; }
+                .sp-lf-search-icon { position: absolute; left: 10px; color: #888; pointer-events: none; display: flex; align-items: center; }
+                .sp-lf-search-icon svg { width: 13px; height: 13px; }
+                .sp-lf-search-input { width: 100%; height: 32px; background: #181818; border: 1px solid #383838; border-radius: 16px; color: #ffffff; padding: 0 28px 0 30px; font-size: 12.5px; outline: none; transition: border-color 0.2s ease; }
+                .sp-lf-search-input:focus { border-color: #1ed760; }
+                .sp-lf-search-clear { position: absolute; right: 8px; background: transparent; border: none; color: #888; font-size: 15px; line-height: 1; cursor: pointer; padding: 2px 4px; display: none; }
+                .sp-lf-search-clear:hover { color: #ffffff; }
+                .sp-lf-helpers { display: flex; flex-wrap: wrap; gap: 6px; }
+                .sp-lf-helper-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: #d4d4d4; font-size: 11px; font-weight: 600; padding: 3px 9px; cursor: pointer; transition: all 0.15s ease; white-space: nowrap; }
+                .sp-lf-helper-btn:hover { background: rgba(255,255,255,0.12); color: #ffffff; border-color: rgba(255,255,255,0.22); }
+                .sp-lf-helper-btn.is-active { background: rgba(241, 94, 108, 0.18); border-color: rgba(241, 94, 108, 0.5); color: #ff9b9b; }
+                .sp-lf-left-hint { font-size: 11px; color: #888; line-height: 1.3; user-select: none; }
+                .sp-lf-lang-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 3px; scrollbar-width: thin; scrollbar-color: #535353 transparent; }
+                .sp-lf-lang-list::-webkit-scrollbar { width: 6px; }
+                .sp-lf-lang-list::-webkit-scrollbar-track { background: transparent; }
+                .sp-lf-lang-list::-webkit-scrollbar-thumb { background-color: #535353; border-radius: 4px; }
+                .sp-lf-lang-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 4px 6px; flex-shrink: 0; }
+                .sp-lf-lang-row { position: relative; display: flex; align-items: stretch; justify-content: space-between; gap: 8px; padding: 0 8px 0 10px; border-radius: 6px; border: 1px solid transparent; background: rgba(255,255,255,0.02); cursor: pointer; user-select: none; overflow: hidden; flex-shrink: 0; transition: border-color 0.14s ease, background-color 0.14s ease; }
+                .sp-lf-lang-row:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.1); }
+                .sp-lf-lang-row.is-included { background: rgba(30, 215, 96, 0.11); border-color: rgba(30, 215, 96, 0.48); }
+                .sp-lf-lang-row.is-excluded { background: rgba(241, 94, 108, 0.11); border-color: rgba(241, 94, 108, 0.48); }
+                .sp-lf-lang-bar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255,255,255,0.045); pointer-events: none; z-index: 0; transition: background-color 0.15s ease; }
+                .sp-lf-lang-row.is-included .sp-lf-lang-bar { background: rgba(30, 215, 96, 0.14); }
+                .sp-lf-lang-row.is-excluded .sp-lf-lang-bar { background: rgba(241, 94, 108, 0.14); }
+                .sp-lf-lang-left { position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; padding: 7px 0; }
+                .sp-lf-lang-state { width: 14px; height: 14px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.18); color: transparent; transition: all 0.14s ease; }
+                .sp-lf-lang-row.is-included .sp-lf-lang-state { background: #1ed760; border-color: #1ed760; color: #000000; }
+                .sp-lf-lang-row.is-excluded .sp-lf-lang-state { background: #f15e6c; border-color: #f15e6c; color: #ffffff; }
+                .sp-lf-lang-name { font-size: 13px; font-weight: 500; color: #f0f0f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+                .sp-lf-lang-row.is-unknown .sp-lf-lang-name { color: #b3b3b3; }
+                .sp-lf-lang-row.is-excluded .sp-lf-lang-name { color: #ff9b9b; }
+                .sp-lf-lang-row.is-included .sp-lf-lang-name { color: #8ef2b2; }
+                .sp-lf-lang-inst-ico { display: inline-flex; align-items: center; color: #b3b3b3; flex-shrink: 0; }
+                .sp-lf-lang-inst-ico svg { width: 12px; height: 12px; fill: currentColor; }
+                .sp-lf-lang-right { position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; flex-shrink: 0; padding: 7px 0; }
+                .sp-lf-lang-meta { display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+                .sp-lf-lang-cnt { font-size: 12px; font-weight: 600; color: #d8d8d8; }
+                .sp-lf-lang-pct { font-size: 11px; color: #8c8c8c; min-width: 28px; text-align: right; }
+                .sp-lf-exc-btn { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.22); color: #999; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 11px; font-weight: 700; line-height: 1; padding: 0; transition: all 0.14s ease; flex-shrink: 0; }
+                .sp-lf-exc-btn:hover { background: rgba(233, 20, 41, 0.25); border-color: rgba(241, 94, 108, 0.6); color: #ff9b9b; }
+                .sp-lf-lang-row.is-excluded .sp-lf-exc-btn { background: #e91429; border-color: #f15e6c; color: #ffffff; }
+                .sp-lf-lang-row.is-excluded .sp-lf-exc-btn:hover { background: #f15e6c; }
+                .sp-lf-right-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+                .sp-lf-right-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0; }
+                .tabs-wrapper { display: inline-flex; align-items: center; gap: 2px; background-color: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; box-sizing: border-box; height: 34px; }
+                .tab-btn { background: transparent; border: none; color: #b3b3b3; padding: 0 15px; border-radius: 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 0.18s ease, color 0.18s ease; display: inline-flex; align-items: center; gap: 6px; height: 100%; white-space: nowrap; user-select: none; }
+                .tab-btn:not(.active):hover { color: #ffffff; }
+                .tab-btn.active { background-color: #ffffff; color: #000000; }
+                .tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; font-weight: 700; border-radius: 9px; background-color: rgba(255,255,255,0.12); color: #ffffff; font-variant-numeric: tabular-nums; transition: background-color 0.18s ease, color 0.18s ease; }
+                .tab-btn.active .tab-badge { background-color: rgba(0,0,0,0.15); color: #000000; }
+                .tab-btn:not(.active) .tab-badge.has-excluded { background-color: rgba(241, 94, 108, 0.25); color: #ff9b9b; }
+                .sp-lf-track-search-wrap { position: relative; display: flex; align-items: center; width: 230px; }
+                .sp-lf-track-search { width: 100%; height: 34px; background: #222222; border: 1px solid #383838; border-radius: 20px; color: #ffffff; padding: 0 28px 0 30px; font-size: 13px; outline: none; transition: border-color 0.2s ease; }
+                .sp-lf-track-search:focus { border-color: #1ed760; }
+                .sp-lf-chips-bar { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; height: 32px; padding: 0 8px; background: rgba(255,255,255,0.025); border: 1px solid #2e2e2e; border-radius: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex-shrink: 0; }
+                .sp-lf-chips-bar::-webkit-scrollbar { display: none; }
+                .sp-lf-chips-empty { color: #777777; font-size: 12px; white-space: nowrap; user-select: none; padding: 0 2px; }
+                .sp-lf-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 9px; border-radius: 11px; font-size: 11.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent; user-select: none; white-space: nowrap; flex-shrink: 0; transition: filter 0.14s ease; }
+                .sp-lf-chip:hover { filter: brightness(1.15); }
+                .sp-lf-chip.is-inc { background: rgba(30, 215, 96, 0.16); border-color: rgba(30, 215, 96, 0.45); color: #7ef0a6; }
+                .sp-lf-chip.is-exc { background: rgba(233, 20, 41, 0.18); border-color: rgba(241, 94, 108, 0.45); color: #ff9b9b; }
+                .sp-lf-chip.is-manual { background: rgba(232, 160, 57, 0.16); border-color: rgba(232, 160, 57, 0.42); color: #f0b865; }
+                .sp-lf-chip-x { font-size: 13px; line-height: 1; opacity: 0.8; }
+                .sp-lf-track-frame { display: flex; flex-direction: column; flex: 1; min-height: 0; background-color: #222222; border: 1px solid #2e2e2e; border-radius: 8px; overflow: hidden; }
+                .table-header-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 8px 17px; border-bottom: 1px solid rgba(255,255,255,0.06); background-color: rgba(255,255,255,0.02); flex-shrink: 0; box-sizing: border-box; }
+                .list-container { flex: 1; overflow-y: auto; padding: 4px 6px; min-height: 0; scrollbar-width: thin; scrollbar-color: #535353 transparent; position: relative; }
+                .list-container::-webkit-scrollbar { width: 8px; }
+                .list-container::-webkit-scrollbar-track { background: transparent; }
+                .list-container::-webkit-scrollbar-thumb { background-color: #535353; border-radius: 4px; }
+                .sp-lf-virtual-wrap { position: relative; width: 100%; min-height: 100%; contain: layout; }
+                .track-row { position: absolute; left: 0; width: 100%; height: 48px; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 6px; border-bottom: 1px solid rgba(255,255,255,0.03); user-select: none; cursor: default; transition: background-color 0.12s ease, opacity 0.15s ease; }
+                .track-row:hover { background-color: rgba(255,255,255,0.05); }
+                .track-row.is-pending-move { opacity: 0.56; }
+                .track-row.is-pending-move:hover { opacity: 0.78; }
+                .track-row.is-active .track-title { color: #1ed760; }
+                .sp-checkbox-hitbox { display: flex; align-items: center; justify-content: center; width: 34px; height: 44px; margin: -6px -4px -6px -8px; cursor: pointer; flex-shrink: 0; }
+                .sp-checkbox { accent-color: #1db954; width: 16px; height: 16px; cursor: pointer; margin: 0; flex-shrink: 0; }
+                .track-cover-btn { position: relative; width: 34px; height: 34px; border-radius: 4px; border: none; padding: 0; background: transparent; cursor: pointer; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+                .main-image-container { width: 34px; height: 34px; min-width: 34px; min-height: 34px; border-radius: 4px; background-color: #282828; position: relative; aspect-ratio: 1 / 1; flex-shrink: 0; }
+                .main-image-image2 { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transition: opacity 0.25s ease; object-fit: cover; border-radius: 4px; }
+                .track-play-overlay { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; opacity: 0; border-radius: 4px; color: #ffffff; pointer-events: none; z-index: 2; }
+                .track-play-overlay svg { width: 14px; height: 14px; fill: currentColor; }
+                .track-row:hover .track-play-overlay { opacity: 1; }
+                .track-row.is-playing .track-play-overlay { color: #1ed760; }
+                .track-text-wrapper { flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; padding-right: 10px; min-width: 0; }
+                .track-title { color: #ffffff; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+                .track-explicit-tag { background: rgba(255,255,255,0.2); color: #fff; font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 2px; height: 13px; line-height: 12px; flex-shrink: 0; }
+                .track-artist-line { display: flex; font-size: 12px; color: #b3b3b3; min-width: 0; margin-top: 2px; }
+                .track-artist-names { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+                .track-album-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; max-width: 52%; }
+                .sp-lf-row-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+                .sp-lf-move-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.4px; white-space: nowrap; }
+                .sp-lf-move-badge.to-excluded { background: rgba(241, 94, 108, 0.16); color: #f15e6c; border: 1px solid rgba(241, 94, 108, 0.35); }
+                .sp-lf-move-badge.to-kept { background: rgba(30, 215, 96, 0.16); color: #1ed760; border: 1px solid rgba(30, 215, 96, 0.35); }
+                .sp-lf-lang-pill { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 4px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); color: #d8d8d8; max-width: 122px; width: 118px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; transition: filter 0.14s ease, border-color 0.14s ease; }
+                .sp-lf-lang-pill:hover { filter: brightness(1.18); border-color: rgba(255,255,255,0.28); }
+                .sp-lf-lang-pill.is-inc { background: rgba(30, 215, 96, 0.14); border-color: rgba(30, 215, 96, 0.35); color: #8ef2b2; }
+                .sp-lf-lang-pill.is-exc { background: rgba(241, 94, 108, 0.14); border-color: rgba(241, 94, 108, 0.35); color: #ff9b9b; }
+                .sp-lf-lang-pill.is-unknown { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.07); color: #8c8c8c; }
+                .sp-lf-lang-pill svg { width: 11px; height: 11px; fill: currentColor; flex-shrink: 0; }
+                .sp-lf-dur-col { width: 52px; text-align: center; color: #b3b3b3; font-size: 12.5px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+                .row-menu-btn { background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; color: #b3b3b3; padding: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 5px; width: 28px; height: 28px; transition: all 0.15s ease; }
+                .row-menu-btn:hover, .row-menu-btn.is-active { color: white; background-color: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.25); }
+                .row-menu-btn svg, .row-menu-btn svg * { width: 14px; height: 14px; fill: currentColor; }
+                .sp-row-menu { position: absolute; z-index: 9999; background: #282828; border: 1px solid #383838; border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); display: flex; flex-direction: column; min-width: 165px; backdrop-filter: blur(8px); }
+                .sp-row-menu-item { background: transparent; border: none; color: #e0e0e0; font-size: 12.5px; font-weight: 500; padding: 7px 10px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 8px; text-align: left; width: 100%; transition: background-color 0.15s, color 0.15s; }
+                .sp-row-menu-item:hover { background-color: rgba(255,255,255,0.1); color: #ffffff; }
+                .sp-row-menu-item svg { width: 14px; height: 14px; flex-shrink: 0; }
+                .sp-lf-stat-group { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 7px; padding: 4px 10px; height: 30px; box-sizing: border-box; flex-shrink: 0; user-select: none; }
+                .sp-lf-stat-chip { display: flex; align-items: baseline; gap: 5px; font-size: 13px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+                .sp-lf-stat-label { font-size: 10px; text-transform: uppercase; color: #888888; letter-spacing: 0.5px; font-weight: 700; }
+                .sp-lf-stat-divider { width: 1px; height: 12px; background: rgba(255,255,255,0.1); }
+                .sp-mini-player-right-slot { max-width: calc(50% - 215px); }
+                .sp-lf-footer { padding: 13px 24px; border-top: 1px solid #282828; flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; row-gap: 10px; background-color: #181818; }
+                .sp-lf-sort-wrap { display: flex; align-items: center; gap: 8px; }
+                .sp-lf-sort-label { font-size: 12px; font-weight: 600; color: #b3b3b3; white-space: nowrap; }
+                .sp-lf-sort-select { appearance: none; -webkit-appearance: none; padding: 6px 28px 6px 11px; border-radius: 16px; border: 1px solid #3e3e3e; background: #262626 url("${selectDropdownIconSvgDataUri}") no-repeat right 9px center / 13px 13px; color: #ffffff; font-size: 12.5px; font-weight: 500; cursor: pointer; outline: none; transition: border-color 0.15s ease, background-color 0.15s ease; }
+                .sp-lf-sort-select:hover, .sp-lf-sort-select:focus { border-color: #5b5b5b; background-color: #2e2e2e; }
+                .sp-lf-sort-select option { background: #282828; color: #ffffff; }
+                .sp-lf-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+                .sp-lf-btn { padding: 8px 16px; border-radius: 20px; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.3px; border: none; cursor: pointer; transition: background-color 0.2s, transform 0.1s; white-space: nowrap; }
+                .sp-lf-btn:active { transform: scale(0.97); }
+                .sp-lf-btn-primary { background-color: #1ED760; color: #000000; }
+                .sp-lf-btn-primary:hover { background-color: #3BE377; }
+                .sp-lf-btn-danger { background-color: #e91429; color: #ffffff; }
+                .sp-lf-btn-danger:hover { background-color: #f15e6c; }
+                .sp-lf-btn-secondary { background-color: #333333; color: #ffffff; }
+                .sp-lf-btn-secondary:hover { background-color: #444444; }
+                .sp-lf-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+                .sp-lf-empty { text-align: center; padding: 38px 14px; color: #888888; font-size: 13.5px; }
+                .sp-lf-tooltip { position: fixed; background-color: #242424; color: #ffffff; padding: 8px 11px; border-radius: 8px; font-size: 12px; font-weight: 400; line-height: 1.4; max-width: 295px; box-shadow: 0 8px 24px rgba(0,0,0,0.65); border: 1px solid #3c3c3c; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.12s ease; z-index: 99999; }
+                .sp-lf-tooltip.visible { opacity: 1; visibility: visible; }
+                .sp-lf-tip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 3px; }
+                .sp-lf-tip-title { font-size: 13px; font-weight: 700; color: #ffffff; display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; flex-wrap: wrap; }
+                .sp-lf-tip-native { font-size: 11.5px; font-weight: 500; color: #a7a7a7; }
+                .sp-lf-tip-code { font-size: 10px; font-weight: 700; color: #d8d8d8; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; padding: 1px 5px; letter-spacing: 0.4px; flex-shrink: 0; }
+                .sp-lf-tip-meta { font-size: 11px; font-weight: 600; color: #1ed760; margin-bottom: 4px; }
+                .sp-lf-tip-meta.is-muted { color: #a7a7a7; }
+                .sp-lf-tip-note { font-size: 11.5px; color: #d4d4d4; line-height: 1.4; }
+                .sp-lf-tip-foot { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 11px; color: #9a9a9a; }
+                @media (max-width: 950px) { .sp-lf-stat-label { display: none; } }
+                @media (max-width: 820px) {
+                    .sp-lf-body { flex-direction: column; }
+                    .sp-lf-left-pane { width: 100%; max-height: 215px; }
+                    .sp-lf-track-search-wrap { width: 100%; max-width: 240px; }
+                }
+            </style>
+
+            <div class="sp-lf-header">
+                <div class="sp-lf-header-left">
+                    <h1 class="sp-lf-title">Language Filter</h1>
+                    <span class="sp-lf-source-pill" title="${escapeHtml(sourceName)}">${escapeHtml(sourceName)}</span>
+                    <button id="langInfoBtn" class="sp-lf-info-btn" type="button" aria-label="Language metadata info">${infoIconSvg}</button>
+                </div>
+                <button id="closeModalX" aria-label="Close" class="sp-lf-close-btn">${closeModalIcon18Svg}</button>
+            </div>
+
+            <div class="sp-lf-body">
+                <div class="sp-lf-left-pane">
+                    <div class="sp-lf-left-top">
+                        <div class="sp-lf-left-head-row">
+                            <span class="sp-lf-left-heading">Languages <span class="sp-lf-left-count">${buckets.length}</span></span>
+                            <button id="clearFiltersBtn" class="sp-lf-clear-btn" disabled>Clear</button>
+                        </div>
+                        <div class="sp-lf-search-wrap">
+                            <span class="sp-lf-search-icon">${searchIconSvg}</span>
+                            <input type="text" id="langSearchInput" class="sp-lf-search-input" placeholder="Search languages or regions...">
+                            <button id="langSearchClear" class="sp-lf-search-clear" type="button" aria-label="Clear search">&times;</button>
+                        </div>
+                        ${quickHelpersHtml}
+                        <div class="sp-lf-left-hint">Click to include, right-click or &times; to exclude</div>
+                    </div>
+                    <div class="sp-lf-lang-list" id="langList"></div>
+                </div>
+
+                <div class="sp-lf-right-pane">
+                    <div class="sp-lf-right-toolbar">
+                        <div class="tabs-wrapper">
+                            <button class="tab-btn active" id="tabKeptBtn" data-tab="kept">
+                                <span>Kept</span>
+                                <span class="tab-badge" id="tabKeptBadge">${totalTracks}</span>
+                            </button>
+                            <button class="tab-btn" id="tabExcludedBtn" data-tab="excluded">
+                                <span>Excluded</span>
+                                <span class="tab-badge" id="tabExcludedBadge">0</span>
+                            </button>
+                        </div>
+                        <div class="sp-lf-track-search-wrap">
+                            <span class="sp-lf-search-icon">${searchIconSvg}</span>
+                            <input type="text" id="trackSearchInput" class="sp-lf-track-search" placeholder="Filter tracks, artists...">
+                            <button id="trackSearchClear" class="sp-lf-search-clear" type="button" aria-label="Clear search">&times;</button>
+                        </div>
+                    </div>
+
+                    <div class="sp-lf-chips-bar" id="activeChipsBar"></div>
+
+                    <div class="sp-lf-track-frame">
+                        <div class="table-header-row" id="tableHeaderRow">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <input type="checkbox" id="selectAllVisibleCheckbox" class="sp-checkbox" checked>
+                                <span id="selectAllVisibleLabel" style="color: #ffffff; font-size: 13px; font-weight: 500;">Keep Visible (${totalTracks})</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0;">
+                                <span style="font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; width: 118px; text-align: center;">Language</span>
+                                <span style="font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; width: 52px; text-align: center;">Duration</span>
+                                <div style="width: 28px;"></div>
+                            </div>
+                        </div>
+                        <div class="list-container" id="listContainer"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="miniPlayerSlot" style="flex-shrink: 0;"></div>
+
+            <div class="sp-lf-footer">
+                <div class="sp-lf-sort-wrap">
+                    <label class="sp-lf-sort-label" for="lfSortSelect">Sort Order</label>
+                    <select id="lfSortSelect" class="sp-lf-sort-select">${sortOptionsHtml}</select>
+                </div>
+                <div class="sp-lf-actions">
+                    <button id="closeModalBtn" class="sp-lf-btn sp-lf-btn-secondary">Close</button>
+                    <button id="queueBtn" class="sp-lf-btn sp-lf-btn-secondary">Add to Queue</button>
+                    ${(isOwnedPlaylist || isLikedSongs) ? `<button id="directModifyBtn" class="sp-lf-btn sp-lf-btn-danger" disabled>${isLikedSongs ? "Unlike Excluded (0)" : "Remove Excluded (0)"}</button>` : ""}
+                    <button id="createBtn" class="sp-lf-btn sp-lf-btn-primary">Create Playlist (${totalTracks})</button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+        overlay.appendChild(modalContainer);
+        requestAnimationFrame(() => { overlay.style.opacity = "1"; });
+
+        const langListEl = shadowRoot.querySelector("#langList");
+        const langSearchInput = shadowRoot.querySelector("#langSearchInput");
+        const langSearchClear = shadowRoot.querySelector("#langSearchClear");
+        const clearFiltersBtn = shadowRoot.querySelector("#clearFiltersBtn");
+        const helperExcludeTop = shadowRoot.querySelector("#helperExcludeTop");
+        const helperVocalOnly = shadowRoot.querySelector("#helperVocalOnly");
+        const helperHideUnknown = shadowRoot.querySelector("#helperHideUnknown");
+        const tabKeptBtn = shadowRoot.querySelector("#tabKeptBtn");
+        const tabExcludedBtn = shadowRoot.querySelector("#tabExcludedBtn");
+        const tabKeptBadge = shadowRoot.querySelector("#tabKeptBadge");
+        const tabExcludedBadge = shadowRoot.querySelector("#tabExcludedBadge");
+        const trackSearchInput = shadowRoot.querySelector("#trackSearchInput");
+        const trackSearchClear = shadowRoot.querySelector("#trackSearchClear");
+        const activeChipsBar = shadowRoot.querySelector("#activeChipsBar");
+        const tableHeaderRow = shadowRoot.querySelector("#tableHeaderRow");
+        const selectAllVisibleCheckbox = shadowRoot.querySelector("#selectAllVisibleCheckbox");
+        const selectAllVisibleLabel = shadowRoot.querySelector("#selectAllVisibleLabel");
+        const listContainer = shadowRoot.querySelector("#listContainer");
+        const sortSelect = shadowRoot.querySelector("#lfSortSelect");
+        const queueBtn = shadowRoot.querySelector("#queueBtn");
+        const directModifyBtn = shadowRoot.querySelector("#directModifyBtn");
+        const createBtn = shadowRoot.querySelector("#createBtn");
+        const langInfoBtn = shadowRoot.querySelector("#langInfoBtn");
+
+        const floatTooltip = document.createElement("div");
+        floatTooltip.className = "sp-lf-tooltip";
+        shadowRoot.appendChild(floatTooltip);
+        let activeTipTarget = null;
+        let pendingTipTarget = null;
+        let hoverSuppressScroll = false;
+        let lastPointerX = -1;
+        let lastPointerY = -1;
+        let scrollPointerX = -1;
+        let scrollPointerY = -1;
+
+        const buildLangHoverCardHtml = (code, extraCtx = {}) => {
+            const info = getLanguageInfo(code);
+            const metaText = [info.region, info.family].filter(Boolean).join(" · ");
+            const noteText = extraCtx.isLocal
+                ? "Local audio file (no Spotify language metadata)."
+                : info.note;
+            let footHtml = "";
+            if (extraCtx.bucket) {
+                const b = extraCtx.bucket;
+                const pctStr = b.pct < 0.1 && b.count > 0 ? "<0.1%" : `${b.pct.toFixed(1)}%`;
+                footHtml = `<div class="sp-lf-tip-foot">${b.count.toLocaleString()} ${b.count === 1 ? "track" : "tracks"} (${pctStr})</div>`;
+            } else if (extraCtx.pillHint) {
+                footHtml = `<div class="sp-lf-tip-foot">Click to include, right-click to exclude</div>`;
+            }
+            return `
+                <div class="sp-lf-tip-head">
+                    <span class="sp-lf-tip-title"><span>${escapeHtml(info.name)}</span>${info.nativeName ? `<bdi class="sp-lf-tip-native">${escapeHtml(info.nativeName)}</bdi>` : ""}</span>
+                    <span class="sp-lf-tip-code">${escapeHtml(info.codeLabel)}</span>
+                </div>
+                ${metaText ? `<div class="sp-lf-tip-meta${info.isSpecial ? " is-muted" : ""}">${escapeHtml(metaText)}</div>` : ""}
+                ${noteText ? `<div class="sp-lf-tip-note">${escapeHtml(noteText)}</div>` : ""}
+                ${footHtml}
+            `;
+        };
+
+        const showFloatTooltip = (targetEl, content, { isHtml = false, placement = "auto" } = {}) => {
+            if (!targetEl || !targetEl.isConnected) return;
+            activeTipTarget = targetEl;
+            if (isHtml) floatTooltip.innerHTML = content;
+            else floatTooltip.textContent = content;
+            floatTooltip.style.transform = "none";
+            const rect = targetEl.getBoundingClientRect();
+            const tipW = floatTooltip.offsetWidth || 260;
+            const tipH = floatTooltip.offsetHeight || 72;
+            const pad = 12;
+
+            if (placement === "right" && rect.right + 10 + tipW <= window.innerWidth - pad) {
+                const top = Math.max(pad, Math.min(window.innerHeight - tipH - pad, rect.top + (rect.height - tipH) / 2));
+                floatTooltip.style.left = `${Math.round(rect.right + 10)}px`;
+                floatTooltip.style.top = `${Math.round(top)}px`;
+            } else {
+                const left = Math.max(pad, Math.min(window.innerWidth - tipW - pad, rect.left + (rect.width - tipW) / 2));
+                const aboveTop = rect.top - tipH - 8;
+                const top = aboveTop >= pad ? aboveTop : Math.min(window.innerHeight - tipH - pad, rect.bottom + 8);
+                floatTooltip.style.left = `${Math.round(left)}px`;
+                floatTooltip.style.top = `${Math.round(top)}px`;
+            }
+            floatTooltip.classList.add("visible");
+        };
+
+        const scheduleFloatTooltip = (targetEl, content, opts = {}) => {
+            clearTimeout(tipTimer);
+            pendingTipTarget = targetEl;
+            const initialDelay = opts.delayMs ?? 500;
+            const switchDelay = opts.switchDelayMs ?? 220;
+            const delayMs = floatTooltip.classList.contains("visible") ? switchDelay : initialDelay;
+            tipTimer = setTimeout(() => {
+                tipTimer = null;
+                pendingTipTarget = null;
+                if (targetEl && targetEl.isConnected) showFloatTooltip(targetEl, content, opts);
+            }, delayMs);
+        };
+
+        const hideFloatTooltip = () => {
+            clearTimeout(tipTimer);
+            tipTimer = null;
+            pendingTipTarget = null;
+            activeTipTarget = null;
+            floatTooltip.classList.remove("visible");
+        };
+
+        const suppressTooltipsFromScroll = () => {
+            hideFloatTooltip();
+            hoverSuppressScroll = true;
+            scrollPointerX = lastPointerX;
+            scrollPointerY = lastPointerY;
+        };
+
+        langInfoBtn?.addEventListener("mouseenter", () => {
+            showFloatTooltip(langInfoBtn, "Uses Spotify's track language metadata. A small number of tracks may be untagged or occasionally mislabeled.");
+        });
+        langInfoBtn?.addEventListener("mouseleave", hideFloatTooltip);
+        langInfoBtn?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (floatTooltip.classList.contains("visible") && activeTipTarget === langInfoBtn) hideFloatTooltip();
+            else showFloatTooltip(langInfoBtn, "Uses Spotify's track language metadata. A small number of tracks may be untagged or occasionally mislabeled.");
+        });
+
+        const statGroup = document.createElement("div");
+        statGroup.className = "sp-lf-stat-group";
+        statGroup.innerHTML = `
+            <div class="sp-lf-stat-chip" title="Total tracks loaded"><span class="sp-lf-stat-label">Total</span><span id="statTotal" style="color: #ffffff;">${totalTracks}</span></div>
+            <div class="sp-lf-stat-divider"></div>
+            <div class="sp-lf-stat-chip" title="Excluded tracks"><span class="sp-lf-stat-label">Excluded</span><span id="statExcluded" style="color: #f15e6c;">0</span></div>
+            <div class="sp-lf-stat-divider"></div>
+            <div class="sp-lf-stat-chip" title="Kept tracks"><span class="sp-lf-stat-label">Kept</span><span id="statKept" style="color: #1ED760;">${totalTracks}</span></div>
+        `;
+        const statExcludedEl = statGroup.querySelector("#statExcluded");
+        const statKeptEl = statGroup.querySelector("#statKept");
+
+        function updatePlaybackIcons() {
+            const isPlaying = Spicetify.Player?.isPlaying ? Spicetify.Player.isPlaying() : false;
+            listContainer.querySelectorAll(".track-row").forEach(row => {
+                const uri = row.dataset.trackUri;
+                const isCurrent = Boolean(uri && uri === currentlyPlayingUri);
+                const showPause = isCurrent && isPlaying;
+                row.classList.toggle("is-active", isCurrent);
+                row.classList.toggle("is-playing", showPause);
+                const playOv = row.querySelector(".track-play-overlay");
+                if (playOv) playOv.innerHTML = showPause ? pauseIconSvg : playIconSvg;
+            });
+        }
+
+        function onPlayerStateChange() {
+            const item = Spicetify.Player.data?.item;
+            if (item?.uri) currentlyPlayingUri = item.uri;
+            updatePlaybackIcons();
+        }
+
+        Spicetify.Player.addEventListener("onplaypause", onPlayerStateChange);
+        Spicetify.Player.addEventListener("songchange", onPlayerStateChange);
+
+        const miniPlayer = createMiniPlayerController({
+            root: shadowRoot,
+            rightSlotContent: statGroup,
+            signal: abortController.signal,
+            onTrackChange: (uri) => {
+                currentlyPlayingUri = uri;
+                updatePlaybackIcons();
+            }
+        });
+        shadowRoot.querySelector("#miniPlayerSlot").appendChild(miniPlayer.element);
+
+        const { close: closeRowMenu, open: openRowMenu, isOpen: isRowMenuOpen } = createTrackRowMenu(
+            shadowRoot,
+            modalContainer,
+            () => shadowRoot.querySelector("#miniPlayerSlot")?.offsetHeight || 0
+        );
+
+        const imgObserver = createTrackImageObserver(listContainer, 34);
+        const ROW_HEIGHT = 48;
+        const renderedRowsMap = new Map();
+
+        const getCounts = () => {
+            let kept = 0;
+            for (let i = 0; i < items.length; i++) {
+                if (isItemKept(items[i])) kept++;
+            }
+            return { kept, excluded: items.length - kept };
+        };
+
+        const renderLanguageList = () => {
+            const q = langSearchQuery.trim().toLowerCase();
+            const filteredBuckets = q
+                ? buckets.filter(b => b.searchKey.includes(q))
+                : buckets;
+
+            if (filteredBuckets.length === 0) {
+                langListEl.innerHTML = `<div class="sp-lf-empty" style="padding: 24px 10px;">No languages match "${escapeHtml(langSearchQuery)}".</div>`;
+                return;
+            }
+
+            let html = "";
+            for (let i = 0; i < filteredBuckets.length; i++) {
+                const b = filteredBuckets[i];
+                if (b.kind === "unknown" && i > 0) {
+                    html += `<div class="sp-lf-lang-divider"></div>`;
+                }
+                const isInc = includedLangs.has(b.code);
+                const isExc = excludedLangs.has(b.code);
+                const rowClasses = [
+                    "sp-lf-lang-row",
+                    isInc ? "is-included" : "",
+                    isExc ? "is-excluded" : "",
+                    b.kind === "unknown" ? "is-unknown" : ""
+                ].filter(Boolean).join(" ");
+                const stateGlyph = isInc ? "✓" : (isExc ? "−" : "");
+                const instIco = b.kind === "instrumental" ? `<span class="sp-lf-lang-inst-ico">${spLangInstIconSvg}</span>` : "";
+                const barW = Math.max(2, Math.min(100, b.pct)).toFixed(1);
+                html += `
+                    <div class="${rowClasses}" data-code="${escapeHtml(b.code)}">
+                        <div class="sp-lf-lang-bar" style="width: ${barW}%;"></div>
+                        <div class="sp-lf-lang-left">
+                            <span class="sp-lf-lang-state">${stateGlyph}</span>
+                            <span class="sp-lf-lang-name">${instIco}<span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(b.label)}</span></span>
+                        </div>
+                        <div class="sp-lf-lang-right">
+                            <span class="sp-lf-lang-meta">
+                                <span class="sp-lf-lang-cnt">${b.count.toLocaleString()}</span>
+                                <span class="sp-lf-lang-pct">${formatBucketPct(b)}</span>
+                            </span>
+                            <button class="sp-lf-exc-btn" type="button" data-code="${escapeHtml(b.code)}" title="${isExc ? `Stop excluding ${escapeHtml(b.label)}` : `Exclude ${escapeHtml(b.label)}`}">&times;</button>
+                        </div>
+                    </div>
+                `;
+            }
+            langListEl.innerHTML = html;
+        };
+
+        const syncHelperButtons = () => {
+            if (helperExcludeTop) helperExcludeTop.classList.toggle("is-active", excludedLangs.has(topVocalBucket.code));
+            if (helperVocalOnly) helperVocalOnly.classList.toggle("is-active", excludedLangs.has(LANGUAGE_CODE_INSTRUMENTAL));
+            if (helperHideUnknown) helperHideUnknown.classList.toggle("is-active", excludedLangs.has(LANGUAGE_CODE_UNKNOWN));
+        };
+
+        const renderActiveChips = () => {
+            const parts = [];
+            includedLangs.forEach(code => {
+                parts.push(`<button class="sp-lf-chip is-inc" type="button" data-chip-type="inc" data-code="${escapeHtml(code)}" title="Click to remove filter">+ ${escapeHtml(getLanguageDisplayName(code, "full"))} <span class="sp-lf-chip-x">&times;</span></button>`);
+            });
+            excludedLangs.forEach(code => {
+                parts.push(`<button class="sp-lf-chip is-exc" type="button" data-chip-type="exc" data-code="${escapeHtml(code)}" title="Click to remove filter">- ${escapeHtml(getLanguageDisplayName(code, "full"))} <span class="sp-lf-chip-x">&times;</span></button>`);
+            });
+            if (manualOverrides.size > 0) {
+                parts.push(`<button class="sp-lf-chip is-manual" type="button" data-chip-type="manual" title="Click to clear manual track overrides">${manualOverrides.size} manual <span class="sp-lf-chip-x">&times;</span></button>`);
+            }
+            activeChipsBar.innerHTML = parts.length > 0
+                ? parts.join("")
+                : `<span class="sp-lf-chips-empty">No active filters. Select languages on the left or uncheck tracks below.</span>`;
+        };
+
+        const updateHeaderScrollbarPadding = () => {
+            if (tableHeaderRow && listContainer) {
+                const sbw = listContainer.offsetWidth - listContainer.clientWidth;
+                tableHeaderRow.style.paddingRight = `${16 + sbw}px`;
+            }
+        };
+
+        const updateSelectAllVisibleState = () => {
+            const totalVis = currentTabItems.length;
+            if (totalVis === 0) {
+                selectAllVisibleCheckbox.checked = false;
+                selectAllVisibleCheckbox.indeterminate = false;
+                selectAllVisibleCheckbox.disabled = true;
+                selectAllVisibleLabel.textContent = "Keep Visible (0)";
+                return;
+            }
+            let keptVis = 0;
+            for (let i = 0; i < totalVis; i++) {
+                if (isItemKept(currentTabItems[i])) keptVis++;
+            }
+            selectAllVisibleCheckbox.disabled = false;
+            selectAllVisibleCheckbox.checked = keptVis === totalVis;
+            selectAllVisibleCheckbox.indeterminate = keptVis > 0 && keptVis < totalVis;
+            selectAllVisibleLabel.textContent = keptVis === totalVis
+                ? `Keep Visible (${totalVis})`
+                : `Keep Visible (${keptVis}/${totalVis})`;
+        };
+
+        const updateSummaryAndFooter = () => {
+            const { kept, excluded } = getCounts();
+            const sortType = sortSelect.value;
+            const hasActiveState = includedLangs.size > 0 || excludedLangs.size > 0 || manualOverrides.size > 0;
+
+            tabKeptBadge.textContent = kept;
+            tabExcludedBadge.textContent = excluded;
+            tabExcludedBadge.classList.toggle("has-excluded", excluded > 0);
+            statKeptEl.textContent = kept;
+            statExcludedEl.textContent = excluded;
+            clearFiltersBtn.disabled = !hasActiveState;
+
+            queueBtn.disabled = kept === 0;
+            createBtn.disabled = kept === 0;
+            createBtn.textContent = `Create Playlist (${kept})`;
+
+            if (directModifyBtn) {
+                if (isOwnedPlaylist) {
+                    directModifyBtn.style.display = "";
+                    if (sortType === "default") {
+                        directModifyBtn.className = "sp-lf-btn sp-lf-btn-danger";
+                        directModifyBtn.textContent = `Remove Excluded (${excluded})`;
+                        directModifyBtn.disabled = excluded === 0;
+                    } else {
+                        directModifyBtn.className = "sp-lf-btn sp-lf-btn-secondary";
+                        directModifyBtn.textContent = `Modify Current (${kept})`;
+                        directModifyBtn.disabled = kept === 0;
+                    }
+                } else if (isLikedSongs) {
+                    if (sortType === "default") {
+                        directModifyBtn.style.display = "";
+                        directModifyBtn.className = "sp-lf-btn sp-lf-btn-danger";
+                        directModifyBtn.textContent = `Unlike Excluded (${excluded})`;
+                        directModifyBtn.disabled = excluded === 0;
+                    } else {
+                        directModifyBtn.style.display = "none";
+                    }
+                }
+            }
+
+            syncHelperButtons();
+            renderActiveChips();
+            updateSelectAllVisibleState();
+        };
+
+        const buildTrackRowHtml = (item, pos) => {
+            const { info, resolved, langLabel } = item;
+            const keptNow = isItemKept(item);
+            const pendingMove = (activeTab === "kept" && !keptNow) || (activeTab === "excluded" && keptNow);
+            const isPlaying = Spicetify.Player?.isPlaying ? Spicetify.Player.isPlaying() : false;
+            const isCurrent = Boolean(info.uri && info.uri === currentlyPlayingUri);
+            const showPause = isCurrent && isPlaying;
+
+            const isMatchedInc = includedLangs.size > 0 && item.filterKeys.some(k => includedLangs.has(k));
+            const isMatchedExc = excludedLangs.size > 0 && item.filterKeys.some(k => excludedLangs.has(k));
+            const pillClass = isMatchedExc
+                ? "sp-lf-lang-pill is-exc"
+                : (isMatchedInc
+                    ? "sp-lf-lang-pill is-inc"
+                    : (resolved.isUnknown ? "sp-lf-lang-pill is-unknown" : "sp-lf-lang-pill"));
+            const pillInstIco = resolved.isInstrumental ? spLangInstIconSvg : "";
+            const pendingBadgeHtml = pendingMove
+                ? `<span class="sp-lf-move-badge ${keptNow ? "to-kept" : "to-excluded"}">${keptNow ? "Kept" : "Excluded"}</span>`
+                : "";
+
+            return `
+                <div class="track-row ${pendingMove ? "is-pending-move" : ""} ${isCurrent ? "is-active" : ""} ${showPause ? "is-playing" : ""}" data-row-idx="${item.rowIdx}" data-pos="${pos}" data-track-uri="${escapeHtml(info.uri)}" style="top: ${pos * ROW_HEIGHT}px;">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex-grow: 1;">
+                        <label class="sp-checkbox-hitbox" title="${keptNow ? "Uncheck to exclude this track" : "Check to keep this track"}">
+                            <input type="checkbox" class="sp-checkbox row-checkbox" data-row-idx="${item.rowIdx}" data-pos="${pos}" ${keptNow ? "checked" : ""}>
+                        </label>
+                        <button class="track-cover-btn" type="button" data-track-uri="${escapeHtml(info.uri)}" data-track-title="${escapeHtml(info.title)}" data-track-artist="${escapeHtml(info.artist)}" title="Play preview">
+                            <div class="main-image-container">
+                                <img aria-hidden="false" draggable="false" loading="eager" src="${info.coverUrl}" alt="" class="main-image-image2 main-trackList-rowImage track-cover" width="34" height="34" style="opacity: ${info.needsCoverLoad ? "0" : "1"};" data-track-uri="${escapeHtml(info.uri)}" onerror="this.src='${FALLBACK_COVER_URI}'; this.style.opacity='1';">
+                            </div>
+                            <div class="track-play-overlay">${showPause ? pauseIconSvg : playIconSvg}</div>
+                        </button>
+                        <div class="track-text-wrapper">
+                            <span class="track-title" title="${escapeHtml(info.title)}">
+                                <span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(info.title)}</span>
+                                ${info.isExplicit ? `<span class="track-explicit-tag">E</span>` : ""}
+                            </span>
+                            <div class="track-artist-line" title="${escapeHtml(info.artist)} • ${escapeHtml(info.album)}">
+                                <span class="track-artist-names">${escapeHtml(info.artist)}</span>
+                                <span class="track-album-name"><span style="margin: 0 4px;">•</span>${escapeHtml(info.album)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sp-lf-row-right">
+                        ${pendingBadgeHtml}
+                        <span class="${pillClass}" data-lang-code="${escapeHtml(item.primaryCode)}" data-is-local="${info.isLocal ? "1" : "0"}">${pillInstIco}<span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(langLabel)}</span></span>
+                        <span class="sp-lf-dur-col">${info.duration}</span>
+                        <button class="row-menu-btn" type="button" data-title="${escapeHtml(info.title)}" data-artist="${escapeHtml(info.artist)}" data-track-link="${escapeHtml(info.trackLink)}" data-album-link="${escapeHtml(info.albumLink)}" title="More options">${threeDotsSvg}</button>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderVisibleRows = () => {
+            const virtualWrap = listContainer.querySelector("#virtualWrap");
+            if (!virtualWrap || currentTabItems.length === 0) return;
+
+            const scrollTop = listContainer.scrollTop;
+            const clientHeight = listContainer.clientHeight || 480;
+            const buffer = 768;
+            const startIdx = Math.max(0, Math.floor((scrollTop - buffer) / ROW_HEIGHT));
+            const endIdx = Math.min(currentTabItems.length - 1, Math.ceil((scrollTop + clientHeight + buffer) / ROW_HEIGHT));
+
+            for (const [pos, rowEl] of renderedRowsMap.entries()) {
+                if (pos < startIdx || pos > endIdx) {
+                    const img = rowEl.querySelector("img.track-cover[data-track-uri]");
+                    if (img) imgObserver.unobserve(img);
+                    rowEl.remove();
+                    renderedRowsMap.delete(pos);
+                }
+            }
+
+            for (let pos = startIdx; pos <= endIdx; pos++) {
+                if (!renderedRowsMap.has(pos)) {
+                    virtualWrap.insertAdjacentHTML("beforeend", buildTrackRowHtml(currentTabItems[pos], pos));
+                    const rowEl = virtualWrap.lastElementChild;
+                    renderedRowsMap.set(pos, rowEl);
+                    const img = rowEl.querySelector("img.track-cover[data-track-uri]");
+                    if (img && img.style.opacity === "0") imgObserver.observe(img);
+                }
+            }
+        };
+
+        const patchVisibleRowState = (pos, item) => {
+            const rowEl = renderedRowsMap.get(pos);
+            if (!rowEl) return;
+            const keptNow = isItemKept(item);
+            const pendingMove = (activeTab === "kept" && !keptNow) || (activeTab === "excluded" && keptNow);
+            rowEl.classList.toggle("is-pending-move", pendingMove);
+            const cb = rowEl.querySelector(".row-checkbox");
+            if (cb) cb.checked = keptNow;
+            const hitbox = rowEl.querySelector(".sp-checkbox-hitbox");
+            if (hitbox) hitbox.title = keptNow ? "Uncheck to exclude this track" : "Check to keep this track";
+            const rightEl = rowEl.querySelector(".sp-lf-row-right");
+            if (rightEl) {
+                const oldBadge = rightEl.querySelector(".sp-lf-move-badge");
+                if (pendingMove) {
+                    if (oldBadge) {
+                        oldBadge.className = `sp-lf-move-badge ${keptNow ? "to-kept" : "to-excluded"}`;
+                        oldBadge.textContent = keptNow ? "Kept" : "Excluded";
+                    } else {
+                        rightEl.insertAdjacentHTML("afterbegin", `<span class="sp-lf-move-badge ${keptNow ? "to-kept" : "to-excluded"}">${keptNow ? "Kept" : "Excluded"}</span>`);
+                    }
+                } else if (oldBadge) {
+                    oldBadge.remove();
+                }
+            }
+        };
+
+        const rebuildTrackList = (resetScroll = false) => {
+            const q = trackSearchQuery.trim().toLowerCase();
+            currentTabItems = items.filter(item => {
+                const kept = isItemKept(item);
+                if (activeTab === "kept" ? !kept : kept) return false;
+                if (q && !item.searchHay.includes(q)) return false;
+                return true;
+            });
+            lastClickedRowPos = -1;
+
+            for (const rowEl of renderedRowsMap.values()) {
+                const img = rowEl.querySelector("img.track-cover[data-track-uri]");
+                if (img) imgObserver.unobserve(img);
+            }
+            renderedRowsMap.clear();
+
+            if (currentTabItems.length === 0) {
+                const emptyText = q
+                    ? `No ${activeTab} tracks match "${escapeHtml(trackSearchQuery)}".`
+                    : (activeTab === "excluded"
+                        ? "No tracks excluded yet. Select a language to include or click X on any language to exclude it."
+                        : "No tracks match the current language filter.");
+                listContainer.innerHTML = `<div class="sp-lf-empty">${emptyText}</div>`;
+                updateHeaderScrollbarPadding();
+                updateSummaryAndFooter();
+                return;
+            }
+
+            let virtualWrap = listContainer.querySelector("#virtualWrap");
+            if (!virtualWrap) {
+                listContainer.innerHTML = `<div class="sp-lf-virtual-wrap" id="virtualWrap"></div>`;
+                virtualWrap = listContainer.querySelector("#virtualWrap");
+            } else {
+                virtualWrap.innerHTML = "";
+            }
+            const totalHeight = currentTabItems.length * ROW_HEIGHT;
+            virtualWrap.style.height = `${totalHeight}px`;
+
+            if (resetScroll) {
+                tabScrollPositions[activeTab] = 0;
+                listContainer.scrollTop = 0;
+            } else {
+                const maxScroll = Math.max(0, totalHeight - (listContainer.clientHeight || 480));
+                listContainer.scrollTop = Math.min(tabScrollPositions[activeTab] || 0, maxScroll);
+            }
+
+            renderVisibleRows();
+            updateHeaderScrollbarPadding();
+            requestAnimationFrame(updateHeaderScrollbarPadding);
+            updateSummaryAndFooter();
+        };
+
+        const toggleIncludeLanguage = (code) => {
+            if (includedLangs.has(code)) {
+                includedLangs.delete(code);
+            } else {
+                excludedLangs.delete(code);
+                includedLangs.add(code);
+            }
+            renderLanguageList();
+            rebuildTrackList(true);
+        };
+
+        const toggleExcludeLanguage = (code) => {
+            if (excludedLangs.has(code)) {
+                excludedLangs.delete(code);
+            } else {
+                includedLangs.delete(code);
+                excludedLangs.add(code);
+            }
+            renderLanguageList();
+            rebuildTrackList(true);
+        };
+
+        const setManualKeepForItem = (item, shouldKeep) => {
+            const ruleDefault = computeRuleKept(item);
+            if (shouldKeep === ruleDefault) manualOverrides.delete(item.rowIdx);
+            else manualOverrides.set(item.rowIdx, shouldKeep);
+        };
+
+        const tryHoverLangRow = (target) => {
+            const leftZone = target?.closest?.(".sp-lf-lang-left");
+            if (!leftZone) {
+                if (activeTipTarget?.classList?.contains("sp-lf-lang-row") || pendingTipTarget?.classList?.contains("sp-lf-lang-row")) hideFloatTooltip();
+                return;
+            }
+            const row = leftZone.closest(".sp-lf-lang-row");
+            if (!row || row === activeTipTarget || row === pendingTipTarget) return;
+            const b = bucketByCode.get(row.dataset.code);
+            if (!b) return;
+            scheduleFloatTooltip(row, buildLangHoverCardHtml(b.code, { bucket: b }), { isHtml: true, placement: "right", delayMs: 500, switchDelayMs: 220 });
+        };
+
+        const tryHoverTrackPill = (target) => {
+            if (isDraggingCheckboxes) return;
+            const pill = target?.closest?.(".sp-lf-lang-pill");
+            if (!pill) {
+                if (activeTipTarget?.classList?.contains("sp-lf-lang-pill") || pendingTipTarget?.classList?.contains("sp-lf-lang-pill")) hideFloatTooltip();
+                return;
+            }
+            if (pill === activeTipTarget || pill === pendingTipTarget) return;
+            const code = pill.dataset.langCode;
+            if (!code) return;
+            scheduleFloatTooltip(pill, buildLangHoverCardHtml(code, { isLocal: pill.dataset.isLocal === "1", pillHint: true }), { isHtml: true, placement: "auto", delayMs: 450, switchDelayMs: 200 });
+        };
+
+        shadowRoot.addEventListener("mousemove", (e) => {
+            lastPointerX = e.clientX;
+            lastPointerY = e.clientY;
+            if (hoverSuppressScroll) {
+                if (scrollPointerX !== -1 && Math.hypot(e.clientX - scrollPointerX, e.clientY - scrollPointerY) < 4) return;
+                hoverSuppressScroll = false;
+                if (langListEl.contains(e.target)) tryHoverLangRow(e.target);
+                else if (listContainer.contains(e.target)) tryHoverTrackPill(e.target);
+            }
+        }, { passive: true });
+
+        langListEl.addEventListener("mouseover", (e) => {
+            if (!hoverSuppressScroll) tryHoverLangRow(e.target);
+        });
+        langListEl.addEventListener("mouseleave", hideFloatTooltip);
+        langListEl.addEventListener("wheel", suppressTooltipsFromScroll, { passive: true });
+        langListEl.addEventListener("scroll", suppressTooltipsFromScroll, { passive: true });
+        langListEl.addEventListener("mousedown", hideFloatTooltip);
+
+        langListEl.addEventListener("click", (e) => {
+            closeRowMenu();
+            hideFloatTooltip();
+            const excBtn = e.target.closest(".sp-lf-exc-btn");
+            if (excBtn) {
+                e.stopPropagation();
+                toggleExcludeLanguage(excBtn.dataset.code);
+                return;
+            }
+            const row = e.target.closest(".sp-lf-lang-row");
+            if (row) toggleIncludeLanguage(row.dataset.code);
+        });
+
+        langListEl.addEventListener("contextmenu", (e) => {
+            const row = e.target.closest(".sp-lf-lang-row");
+            if (!row) return;
+            e.preventDefault();
+            e.stopPropagation();
+            closeRowMenu();
+            toggleExcludeLanguage(row.dataset.code);
+        });
+
+        [helperExcludeTop, helperVocalOnly, helperHideUnknown].forEach(btn => {
+            btn?.addEventListener("click", () => {
+                closeRowMenu();
+                toggleExcludeLanguage(btn.dataset.code);
+            });
+        });
+
+        clearFiltersBtn.addEventListener("click", () => {
+            closeRowMenu();
+            includedLangs.clear();
+            excludedLangs.clear();
+            manualOverrides.clear();
+            renderLanguageList();
+            rebuildTrackList(true);
+        });
+
+        activeChipsBar.addEventListener("wheel", (e) => {
+            if (activeChipsBar.scrollWidth > activeChipsBar.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                activeChipsBar.scrollLeft += e.deltaY;
+            }
+        }, { passive: false });
+
+        activeChipsBar.addEventListener("click", (e) => {
+            const chip = e.target.closest(".sp-lf-chip");
+            if (!chip) return;
+            closeRowMenu();
+            const type = chip.dataset.chipType;
+            if (type === "inc") includedLangs.delete(chip.dataset.code);
+            else if (type === "exc") excludedLangs.delete(chip.dataset.code);
+            else if (type === "manual") manualOverrides.clear();
+            renderLanguageList();
+            rebuildTrackList(true);
+        });
+
+        langSearchInput.addEventListener("input", () => {
+            langSearchQuery = langSearchInput.value;
+            langSearchClear.style.display = langSearchQuery ? "block" : "none";
+            renderLanguageList();
+        });
+        langSearchClear.addEventListener("click", () => {
+            langSearchInput.value = "";
+            langSearchQuery = "";
+            langSearchClear.style.display = "none";
+            renderLanguageList();
+            langSearchInput.focus();
+        });
+
+        trackSearchInput.addEventListener("input", () => {
+            trackSearchQuery = trackSearchInput.value;
+            trackSearchClear.style.display = trackSearchQuery ? "block" : "none";
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => rebuildTrackList(true), 120);
+        });
+        trackSearchClear.addEventListener("click", () => {
+            trackSearchInput.value = "";
+            trackSearchQuery = "";
+            trackSearchClear.style.display = "none";
+            clearTimeout(searchDebounceTimer);
+            rebuildTrackList(true);
+            trackSearchInput.focus();
+        });
+
+        const switchTab = (nextTab) => {
+            if (activeTab === nextTab) return;
+            closeRowMenu();
+            tabScrollPositions[activeTab] = listContainer.scrollTop;
+            activeTab = nextTab;
+            tabKeptBtn.classList.toggle("active", activeTab === "kept");
+            tabExcludedBtn.classList.toggle("active", activeTab === "excluded");
+            rebuildTrackList(false);
+        };
+        tabKeptBtn.addEventListener("click", () => switchTab("kept"));
+        tabExcludedBtn.addEventListener("click", () => switchTab("excluded"));
+
+        selectAllVisibleCheckbox.addEventListener("change", (e) => {
+            closeRowMenu();
+            const shouldKeep = e.target.checked;
+            for (let pos = 0; pos < currentTabItems.length; pos++) {
+                setManualKeepForItem(currentTabItems[pos], shouldKeep);
+                patchVisibleRowState(pos, currentTabItems[pos]);
+            }
+            updateSummaryAndFooter();
+        });
+
+        listContainer.addEventListener("wheel", suppressTooltipsFromScroll, { passive: true });
+        listContainer.addEventListener("scroll", () => {
+            closeRowMenu();
+            suppressTooltipsFromScroll();
+            tabScrollPositions[activeTab] = listContainer.scrollTop;
+            if (!scrollTicking) {
+                requestAnimationFrame(() => {
+                    renderVisibleRows();
+                    scrollTicking = false;
+                });
+                scrollTicking = true;
+            }
+        }, { passive: true });
+
+        const stopDragCheckboxes = () => {
+            isDraggingCheckboxes = false;
+            hasDragMoved = false;
+            lastDraggedPos = -1;
+        };
+        window.addEventListener("mouseup", stopDragCheckboxes, { signal: abortController.signal });
+        window.addEventListener("blur", stopDragCheckboxes, { signal: abortController.signal });
+
+        listContainer.addEventListener("mouseover", (e) => {
+            if (!hoverSuppressScroll) tryHoverTrackPill(e.target);
+        });
+        listContainer.addEventListener("mouseleave", () => {
+            if (activeTipTarget?.classList?.contains("sp-lf-lang-pill") || pendingTipTarget?.classList?.contains("sp-lf-lang-pill")) hideFloatTooltip();
+        });
+
+        listContainer.addEventListener("mousedown", (e) => {
+            hideFloatTooltip();
+            if (e.button !== 0) return;
+            const hitbox = e.target.closest(".sp-checkbox-hitbox");
+            if (!hitbox) return;
+            const cb = hitbox.querySelector(".row-checkbox");
+            if (!cb) return;
+            const pos = parseInt(cb.dataset.pos, 10);
+            if (Number.isNaN(pos) || !currentTabItems[pos]) return;
+            e.preventDefault();
+            closeRowMenu();
+            const targetState = !isItemKept(currentTabItems[pos]);
+            dragTargetState = targetState;
+            isDraggingCheckboxes = true;
+            hasDragMoved = false;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            lastDraggedPos = pos;
+            if (e.shiftKey && lastClickedRowPos !== -1 && lastClickedRowPos !== pos) {
+                const lo = Math.min(lastClickedRowPos, pos);
+                const hi = Math.max(lastClickedRowPos, pos);
+                for (let i = lo; i <= hi; i++) {
+                    setManualKeepForItem(currentTabItems[i], targetState);
+                    patchVisibleRowState(i, currentTabItems[i]);
+                }
+            } else {
+                setManualKeepForItem(currentTabItems[pos], targetState);
+                patchVisibleRowState(pos, currentTabItems[pos]);
+            }
+            lastClickedRowPos = pos;
+            updateSummaryAndFooter();
+        });
+
+        listContainer.addEventListener("mousemove", (e) => {
+            if (!isDraggingCheckboxes) return;
+            if ((e.buttons & 1) === 0) {
+                stopDragCheckboxes();
+                return;
+            }
+            if (!hasDragMoved) {
+                if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) < 4) return;
+                hasDragMoved = true;
+            }
+            const hitbox = e.target.closest(".sp-checkbox-hitbox");
+            if (!hitbox) return;
+            const cb = hitbox.querySelector(".row-checkbox");
+            if (!cb) return;
+            const pos = parseInt(cb.dataset.pos, 10);
+            if (Number.isNaN(pos) || pos === lastDraggedPos || !currentTabItems[pos]) return;
+            const lo = lastDraggedPos !== -1 ? Math.min(lastDraggedPos, pos) : pos;
+            const hi = lastDraggedPos !== -1 ? Math.max(lastDraggedPos, pos) : pos;
+            let changed = false;
+            for (let i = lo; i <= hi; i++) {
+                if (currentTabItems[i] && isItemKept(currentTabItems[i]) !== dragTargetState) {
+                    setManualKeepForItem(currentTabItems[i], dragTargetState);
+                    patchVisibleRowState(i, currentTabItems[i]);
+                    changed = true;
+                }
+            }
+            lastDraggedPos = pos;
+            lastClickedRowPos = pos;
+            if (changed) updateSummaryAndFooter();
+        });
+
+        listContainer.addEventListener("change", (e) => {
+            if (!e.target.classList.contains("row-checkbox")) return;
+            const pos = parseInt(e.target.dataset.pos, 10);
+            if (Number.isNaN(pos) || !currentTabItems[pos]) return;
+            setManualKeepForItem(currentTabItems[pos], e.target.checked);
+            patchVisibleRowState(pos, currentTabItems[pos]);
+            lastClickedRowPos = pos;
+            updateSummaryAndFooter();
+        });
+
+        listContainer.addEventListener("contextmenu", (e) => {
+            const langPill = e.target.closest(".sp-lf-lang-pill");
+            if (!langPill || !langPill.dataset.langCode) return;
+            e.preventDefault();
+            e.stopPropagation();
+            closeRowMenu();
+            toggleExcludeLanguage(langPill.dataset.langCode);
+        });
+
+        listContainer.addEventListener("click", (e) => {
+            const hitbox = e.target.closest(".sp-checkbox-hitbox");
+            if (hitbox && e.detail > 0) {
+                e.preventDefault();
+                return;
+            }
+
+            const langPill = e.target.closest(".sp-lf-lang-pill");
+            if (langPill && langPill.dataset.langCode) {
+                e.stopPropagation();
+                closeRowMenu();
+                toggleIncludeLanguage(langPill.dataset.langCode);
+                return;
+            }
+
+            const coverBtn = e.target.closest(".track-cover-btn");
+            if (coverBtn) {
+                closeRowMenu();
+                const uri = coverBtn.dataset.trackUri;
+                if (!uri) return;
+                if (currentlyPlayingUri === uri && Spicetify.Player.isPlaying()) {
+                    Spicetify.Player.pause();
+                } else if (currentlyPlayingUri === uri && !Spicetify.Player.isPlaying()) {
+                    Spicetify.Player.play();
+                } else {
+                    const title = coverBtn.dataset.trackTitle || "";
+                    const artist = coverBtn.dataset.trackArtist || "";
+                    const img = coverBtn.querySelector(".track-cover")?.src || null;
+                    miniPlayer.playTrack(uri, { uri, name: title, songTitle: title, artistName: artist, allArtists: artist, images: img ? [{ url: img }] : [] });
+                }
+                return;
+            }
+
+            const rowMenuBtn = e.target.closest(".row-menu-btn");
+            if (rowMenuBtn) {
+                openRowMenu(rowMenuBtn);
+                return;
+            }
+            closeRowMenu();
+        });
+
+        listContainer.addEventListener("dblclick", (e) => {
+            if (e.target.closest(".sp-checkbox-hitbox, .row-checkbox, .row-menu-btn, .sp-lf-lang-pill")) return;
+            const row = e.target.closest(".track-row");
+            if (!row) return;
+            e.preventDefault();
+            window.getSelection()?.removeAllRanges();
+            const uri = row.dataset.trackUri;
+            if (!uri) return;
+            if (currentlyPlayingUri === uri && Spicetify.Player.isPlaying()) {
+                Spicetify.Player.pause();
+            } else if (currentlyPlayingUri === uri && !Spicetify.Player.isPlaying()) {
+                Spicetify.Player.play();
+            } else {
+                const coverBtn = row.querySelector(".track-cover-btn");
+                const title = coverBtn?.dataset.trackTitle || "";
+                const artist = coverBtn?.dataset.trackArtist || "";
+                const img = row.querySelector(".track-cover")?.src || null;
+                miniPlayer.playTrack(uri, { uri, name: title, songTitle: title, artistName: artist, allArtists: artist, images: img ? [{ url: img }] : [] });
+            }
+        });
+
+        sortSelect.addEventListener("change", () => {
+            closeRowMenu();
+            updateSummaryAndFooter();
+        });
+
+        shadowRoot.addEventListener("click", (e) => {
+            if (!e.target.closest(".row-menu-btn, .sp-row-menu")) closeRowMenu();
+            if (!e.target.closest("#langInfoBtn")) hideFloatTooltip();
+        });
+
+        const onResize = () => {
+            updateHeaderScrollbarPadding();
+            renderVisibleRows();
+        };
+        window.addEventListener("resize", onResize, { passive: true });
+
+        let isClosing = false;
+        const cleanup = () => {
+            closeRowMenu();
+            hideFloatTooltip();
+            abortController.abort();
+            clearTimeout(searchDebounceTimer);
+            miniPlayer.destroy();
+            imgObserver.disconnect();
+            window.removeEventListener("resize", onResize);
+            Spicetify.Player.removeEventListener("onplaypause", onPlayerStateChange);
+            Spicetify.Player.removeEventListener("songchange", onPlayerStateChange);
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+        overlay._cleanup = cleanup;
+
+        const closeModal = (skipResolve = false) => {
+            if (isClosing) return;
+            isClosing = true;
+            cleanup();
+            overlay.style.pointerEvents = "none";
+            overlay.style.opacity = "0";
+            setTimeout(() => {
+                overlay.remove();
+                if (!skipResolve) resolve();
+            }, 200);
+        };
+
+        const handleKeyDown = (e) => {
+            if (e.key === "Escape") {
+                if (isRowMenuOpen()) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    closeRowMenu();
+                    return;
+                }
+                if (document.getElementById("sort-play-confirmation-overlay")) return;
+                e.preventDefault();
+                closeModal();
+            }
+        };
+        window.addEventListener("keydown", handleKeyDown);
+
+        shadowRoot.querySelector("#closeModalX").addEventListener("click", () => closeModal());
+        shadowRoot.querySelector("#closeModalBtn").addEventListener("click", () => closeModal());
+        overlay.addEventListener("click", (e) => {
+            if (e.target === overlay) {
+                closeRowMenu();
+                hideFloatTooltip();
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        });
+
+        const buildPlaylistNameAndDescription = (sortType) => {
+            const incLabels = Array.from(includedLangs).map(c => getLanguageDisplayName(c, "full"));
+            const excLabels = Array.from(excludedLangs).map(c => getLanguageDisplayName(c, "full"));
+
+            let suffix = "Language Filter";
+            if (incLabels.length > 0 && excLabels.length === 0) {
+                suffix = incLabels.length <= 3 ? incLabels.join(", ") : `${incLabels.slice(0, 2).join(", ")} +${incLabels.length - 2}`;
+            } else if (excLabels.length > 0 && incLabels.length === 0) {
+                suffix = excLabels.length <= 2 ? `No ${excLabels.join(", ")}` : `No ${excLabels[0]} +${excLabels.length - 1}`;
+            } else if (incLabels.length === 0 && excLabels.length === 0 && sortType === "language") {
+                suffix = "By Language";
+            }
+
+            const playlistName = `${sourceName} (${suffix})`;
+            const descParts = [];
+            if (incLabels.length > 0) descParts.push(`Included: ${incLabels.join(", ")}`);
+            if (excLabels.length > 0) descParts.push(`Excluded: ${excLabels.join(", ")}`);
+            if (manualOverrides.size > 0) descParts.push(`${manualOverrides.size} manual adjustments`);
+            if (sortType === "language") descParts.push("Grouped by language");
+
+            let baseDesc = URI.isAlbum(currentUri) && artistName
+                ? `Tracks from ${sourceName} by ${artistName} filtered by language`
+                : `Filtered from ${sourceName} by language`;
+            let fullDesc = descParts.length > 0 ? `${baseDesc} (${descParts.join("; ")}). Created by Sort-Play.` : `${baseDesc}. Created by Sort-Play.`;
+            if (fullDesc.length > 295) fullDesc = `${fullDesc.slice(0, 273)}... Created by Sort-Play.`;
+            return { playlistName, playlistDescription: fullDesc };
+        };
+
+        const sortKeptTracks = async (keptItems, sortType) => {
+            const rawTracks = keptItems.map(it => it.track);
+            if (sortType === "default") return rawTracks;
+            if (sortType === "shuffle") return shuffleArray([...rawTracks]);
+            if (sortType === "language") {
+                return [...keptItems]
+                    .sort((a, b) => {
+                        const ordA = bucketOrderMap.has(a.primaryCode) ? bucketOrderMap.get(a.primaryCode) : 99999;
+                        const ordB = bucketOrderMap.has(b.primaryCode) ? bucketOrderMap.get(b.primaryCode) : 99999;
+                        if (ordA !== ordB) return ordA - ordB;
+                        return a.rowIdx - b.rowIdx;
+                    })
+                    .map(it => it.track);
+            }
+            if (sortType === "artistMonthlyListeners") {
+                const enriched = await enrichTracksWithArtistMonthlyListeners(rawTracks, p => setMainButtonProgress(`${Math.floor(p * 0.9)}%`));
+                return applyStandardSort(enriched, sortType);
+            }
+            if (sortType === "playCount") {
+                const enriched = await enrichTracksWithPlayCounts(rawTracks, p => setMainButtonProgress(`${Math.floor(p * 0.9)}%`));
+                return applyStandardSort(enriched, sortType);
+            }
+            if (sortType === "popularity") {
+                const enriched = await fetchPopularityForMultipleTracks(rawTracks, p => setMainButtonProgress(`${Math.floor(p * 0.9)}%`));
+                return applyStandardSort(enriched, sortType);
+            }
+            if (sortType === "releaseDate") {
+                const enriched = await processReleaseDatesConcurrently(rawTracks, p => setMainButtonProgress(`${Math.floor(p * 0.9)}%`), getTrackDetailsWithReleaseDate);
+                return applyStandardSort(enriched, sortType);
+            }
+            if (sortType === "trueReleaseDate") {
+                const enriched = await processTrueReleaseDatesConcurrently(rawTracks, p => setMainButtonProgress(`${Math.floor(p * 0.9)}%`));
+                return applyStandardSort(enriched, sortType);
+            }
+            if (sortType === "scrobbles" || sortType === "personalScrobbles") {
+                const enriched = await handleScrobblesSorting(rawTracks, sortType, p => setMainButtonProgress(`${Math.floor(p * 0.9)}%`));
+                if (sortType === "personalScrobbles" && !enriched.some(t => typeof t.personalScrobbles === "number" && t.personalScrobbles > 0)) {
+                    throw new Error("No personal scrobbles found for any kept tracks.");
+                }
+                return applyStandardSort(enriched, sortType);
+            }
+            return rawTracks;
+        };
+
+        const runOutputAction = async (actionType) => {
+            const sortType = sortSelect.value;
+            if (sortType === "personalScrobbles" && !loadLastFmUsername()) {
+                showNotification("Please set your Last.fm username in Settings to sort by My Scrobbles.", "warning");
+                return;
+            }
+
+            const keptItems = items.filter(isItemKept);
+            const excludedItems = items.filter(it => !isItemKept(it));
+
+            if (actionType === "remove_direct") {
+                if (excludedItems.length === 0) return;
+                const defaultBackup = localStorage.getItem(STORAGE_KEY_BACKUP_LANGUAGE_ON_REMOVE) === "true";
+                const excCount = excludedItems.length;
+                const keptCount = keptItems.length;
+                const result = await showConfirmationModal({
+                    title: isLikedSongs ? `Unlike ${excCount} Tracks?` : `Remove ${excCount} Tracks?`,
+                    description: isLikedSongs
+                        ? `Are you sure you want to unlike ${excCount} excluded ${excCount === 1 ? "track" : "tracks"} from your Liked Songs (${keptCount} will remain)?`
+                        : `Remove ${excCount} excluded ${excCount === 1 ? "track" : "tracks"} from "${escapeHtml(sourceName)}" (${keptCount} will remain)? Date Added is preserved for kept tracks.`,
+                    confirmText: isLikedSongs ? "Unlike" : "Remove",
+                    cancelText: "Cancel",
+                    checkboxLabel: "Create a backup playlist of removed tracks first",
+                    checkboxChecked: defaultBackup
+                });
+                if (result.action !== "confirm") return;
+
+                localStorage.setItem(STORAGE_KEY_BACKUP_LANGUAGE_ON_REMOVE, result.checked ? "true" : "false");
+                closeModal(true);
+
+                const excludedTracks = excludedItems.map(it => it.track);
+                const actionLabel = isLikedSongs ? "Unliking..." : "Removing...";
+                startProcessing(result.checked ? "Backing up..." : actionLabel);
+
+                try {
+                    let backedUp = false;
+                    const backupName = `${sourceName} (Removed Languages)`;
+                    if (result.checked) {
+                        const backupUris = excludedTracks.map(t => t.uri).filter(u => u && !isLocalTrackUri(u));
+                        if (backupUris.length > 0) {
+                            try {
+                                const bp = await createPlaylist(backupName, `Backup of tracks removed from ${sourceName} by Language Filter. Created by Sort-Play.`);
+                                await addTracksToPlaylist(bp.id, backupUris);
+                                await addPlaylistToLibrary(bp.uri);
+                                backedUp = true;
+                            } catch (e) {
+                                console.warn("[Sort-Play] Language filter backup failed:", e);
+                            }
+                        }
+                        startProcessing(actionLabel);
+                    }
+
+                    const backupNote = backedUp ? ` (Backed up to "${backupName}")` : "";
+
+                    if (isLikedSongs) {
+                        const toUnlike = excludedTracks.map(t => t.uri).filter(u => typeof u === "string" && u.startsWith("spotify:track:"));
+                        if (toUnlike.length === 0) {
+                            showNotification("No Spotify tracks selected to unlike.", "warning");
+                            return;
+                        }
+                        const { unlikedCount = 0, failedCount = 0 } = await unlikeTracksFromLibrary(toUnlike, p => setMainButtonProgress(p));
+                        if (failedCount > 0 && unlikedCount === 0) {
+                            showNotification(`Failed to unlike tracks from Liked Songs${backupNote}.`, true);
+                        } else if (failedCount > 0) {
+                            showNotification(`Unliked ${unlikedCount} ${unlikedCount === 1 ? "track" : "tracks"} from Liked Songs, ${failedCount} failed${backupNote}.`, "warning");
+                        } else {
+                            showNotification(`Unliked ${unlikedCount} ${unlikedCount === 1 ? "track" : "tracks"} from Liked Songs${backupNote}.`);
+                        }
+                    } else {
+                        const withUid = excludedTracks.filter(t => t.uid).map(t => ({ uri: t.uri, uid: t.uid }));
+                        if (withUid.length === excludedTracks.length && withUid.length > 0) {
+                            await removeTracksFromPlaylist(currentUri, withUid);
+                            if (typeof Spicetify.Platform.PlaylistAPI.resync === "function") {
+                                await Spicetify.Platform.PlaylistAPI.resync(currentUri);
+                            }
+                        } else {
+                            const keptUris = keptItems.map(it => it.track.uri).filter(u => u && !isLocalTrackUri(u));
+                            await replacePlaylistTracks(currentUri.split(":")[2], keptUris);
+                        }
+                        showNotification(`Removed ${excCount} ${excCount === 1 ? "track" : "tracks"} from "${sourceName}"${backupNote}.`);
+                    }
+                } catch (err) {
+                    console.error("[Sort-Play] Language removal failed:", err);
+                    showNotification(isLikedSongs ? "Failed to unlike excluded tracks." : "Failed to remove excluded tracks.", true);
+                } finally {
+                    resetButtons();
+                    resolve();
+                }
+                return;
+            }
+
+            if (keptItems.length === 0) {
+                showNotification("No kept tracks to process.", "warning");
+                return;
+            }
+
+            if (actionType === "modify") {
+                const choice = await showConfirmationModal({
+                    title: "Modify Current Playlist?",
+                    description: `Replace all tracks in "${escapeHtml(sourceName)}" with ${keptItems.length} filtered and sorted tracks? This resets Date Added for all tracks in the playlist.`,
+                    confirmText: "Modify Current",
+                    cancelText: "Cancel",
+                    neutralText: "Create New"
+                });
+                if (choice === "cancel") return;
+                if (choice === "neutral") actionType = "create";
+            }
+
+            const { playlistName, playlistDescription } = buildPlaylistNameAndDescription(sortType);
+            closeModal(true);
+            startProcessing(sortType === "default" ? "Saving..." : "Sorting...");
+
+            try {
+                const sortedTracks = await sortKeptTracks(keptItems, sortType);
+
+                if (actionType === "queue") {
+                    await setQueueFromTracks(sortedTracks, currentUri, sortType === "shuffle" ? "shuffle" : "default", { usedVibeAndFlow: false });
+                    return;
+                }
+
+                const spotifyUris = sortedTracks.map(t => t.uri).filter(u => u && !isLocalTrackUri(u));
+                const skippedLocals = sortedTracks.length - spotifyUris.length;
+                if (spotifyUris.length === 0) {
+                    showNotification("No Spotify tracks remain after excluding local files.", "warning");
+                    return;
+                }
+                if (spotifyUris.length > 10000) {
+                    showNotification("Playlist exceeded 10,000 tracks. Truncating to 10,000.", "warning");
+                    spotifyUris.length = 10000;
+                }
+
+                if (actionType === "modify") {
+                    const playlistId = currentUri.split(":")[2];
+                    setMainButtonProgress("Saving...");
+                    await replacePlaylistTracks(playlistId, spotifyUris);
+                    if (typeof Spicetify.Platform.PlaylistAPI.resync === "function") {
+                        try { await Spicetify.Platform.PlaylistAPI.resync(currentUri); } catch (_) {}
+                    }
+                    showNotification(`Updated "${sourceName}" with ${spotifyUris.length} tracks.${skippedLocals > 0 ? ` (${skippedLocals} local skipped)` : ""}`);
+                } else {
+                    setMainButtonProgress("Creating...");
+                    const newPlaylist = await createPlaylist(playlistName, playlistDescription);
+                    setMainButtonProgress("Saving...");
+                    await addTracksToPlaylist(newPlaylist.id, spotifyUris);
+                    await addPlaylistToLibrary(newPlaylist.uri);
+                    showNotification(`Created "${playlistName}" with ${spotifyUris.length} tracks.${skippedLocals > 0 ? ` (${skippedLocals} local skipped)` : ""}`);
+                    if (openPlaylistAfterSortEnabled) {
+                        await navigateToPlaylist(newPlaylist);
+                    }
+                }
+            } catch (err) {
+                console.error("[Sort-Play] Language filter action failed:", err);
+                showNotification(err.message || "Failed to apply language filter.", true);
+            } finally {
+                resetButtons();
+                resolve();
+            }
+        };
+
+        queueBtn.addEventListener("click", () => runOutputAction("queue"));
+        createBtn.addEventListener("click", () => runOutputAction("create"));
+        directModifyBtn?.addEventListener("click", () => {
+            const sortType = sortSelect.value;
+            if (sortType === "default") runOutputAction("remove_direct");
+            else if (isOwnedPlaylist) runOutputAction("modify");
+        });
+
+        renderLanguageList();
+        rebuildTrackList(true);
+    });
+  }
   
   function getBigramDiceSimilarity(str1, str2) {
       const s1 = (str1 || "").replace(/\s+/g, "").toLowerCase();
@@ -36565,7 +39939,9 @@ shadowRoot.innerHTML = `
           }
       }
 
-      return { score: totalScore, reason };
+      const isAlternateVersion = Boolean((cTag && (!kTag || cTag !== kTag)) || (!cTag && kTag));
+      const altVersionTag = isAlternateVersion ? (versionLabel || kTag || null) : null;
+      return { score: totalScore, reason, isAlternateVersion, altVersionTag };
   }
 
   function calculateConfidentSuspicionScore(keeper, candidate) {
@@ -36939,6 +40315,8 @@ shadowRoot.innerHTML = `
                     const scoreObj = calculatePossibleDuplicateScore(targetFamily.keeper, pd);
                     pd._possibleScore = scoreObj.score;
                     pd._possibleReason = scoreObj.reason;
+                    pd._isAlternateVersion = scoreObj.isAlternateVersion;
+                    pd._altVersionTag = scoreObj.altVersionTag;
                 });
             }
 
@@ -36949,6 +40327,8 @@ shadowRoot.innerHTML = `
                 const scoreObj = calculatePossibleDuplicateScore(targetFamily.keeper, targetCandidate);
                 targetCandidate._possibleScore = scoreObj.score;
                 targetCandidate._possibleReason = scoreObj.reason;
+                targetCandidate._isAlternateVersion = scoreObj.isAlternateVersion;
+                targetCandidate._altVersionTag = scoreObj.altVersionTag;
                 targetFamily.possibleDuplicates.push(targetCandidate);
                 trackToFamilyMap.set(targetCandidate._instanceId, targetFamily);
             }
@@ -37089,7 +40469,12 @@ shadowRoot.innerHTML = `
         const totalPossibleCount = allFamilies.reduce((sum, f) => sum + f.possibleDuplicates.length, 0);
 
         if (totalConfidentCount === 0 && totalPossibleCount === 0) {
-            showNotification(isLocalFilesPage(currentUri) ? "No duplicate tracks found in Local Files!" : "No duplicate tracks found in this playlist!");
+            const emptyCtx = isLikedSongsPage(currentUri)
+                ? "Liked Songs"
+                : (isLocalFilesPage(currentUri)
+                    ? "Local Files"
+                    : (URI.isAlbum(currentUri) ? "this album" : (URI.isArtist(currentUri) ? "this artist" : "this playlist")));
+            showNotification(`No duplicate tracks found in ${emptyCtx}!`);
             return;
         }
 
@@ -37158,10 +40543,16 @@ shadowRoot.innerHTML = `
 
         let activeTab = totalConfidentCount > 0 ? 'confident' : 'possible';
         let searchQuery = "";
+        let hideAlternateVersions = false;
         let currentlyPlayingUri = Spicetify.Player.data?.item?.uri || null;
         const tabScrollPositions = { confident: 0, possible: 0 };
 
         const isLikedSongs = isLikedSongsPage(currentUri);
+        const sourceContextLabel = isLikedSongs
+            ? "Liked Songs"
+            : (isLocalFilesPage(currentUri)
+                ? "Local Files"
+                : (URI.isAlbum(currentUri) ? "this album" : (URI.isArtist(currentUri) ? "this artist" : "this playlist")));
         const canModifyDirectly = isOwnedPlaylist || isLikedSongs;
         const selectedSet = new Set();
         familiesState.forEach(f => {
@@ -37169,15 +40560,23 @@ shadowRoot.innerHTML = `
         });
         let isDraggingCheckboxes = false;
         let dragTargetState = false;
-        let lastDraggedInstanceId = null;
+        let lastClickedCandidatePos = -1;
+        let lastDraggedCandidatePos = -1;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let hasDragMoved = false;
+        let currentCandidateIds = [];
+        const candidateIndexMap = new Map();
 
         shadowRoot.innerHTML = `
             <style>
                 :host { font-family: 'SpotifyMixUI', sans-serif !important; color: #fff; display: flex; flex-direction: column; width: 100%; height: 100%; }
                 *, *::before, *::after { box-sizing: border-box; font-family: 'SpotifyMixUI', sans-serif !important; }
-                .sp-da-header { display: flex; justify-content: space-between; align-items: center; padding: 24px 32px 12px !important; border-bottom: 1px solid #282828; flex-shrink: 0; }
-                .sp-da-title { margin: 0; }
-                .sp-da-close-btn { background: transparent; border: 0; padding: 0; color: #b3b3b3; cursor: pointer; transition: color 0.2s ease; display: flex; align-items: center; justify-content: center; }
+                .sp-da-header { display: flex; justify-content: space-between; align-items: center; padding: 24px 32px 12px !important; border-bottom: 1px solid #282828; flex-shrink: 0; gap: 12px; }
+                .sp-da-header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+                .sp-da-title { margin: 0; white-space: nowrap; }
+                .sp-da-source-pill { font-size: 12px; color: #a7a7a7; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+                .sp-da-close-btn { background: transparent; border: 0; padding: 0; color: #b3b3b3; cursor: pointer; transition: color 0.2s ease; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
                 .sp-da-close-btn:hover { color: #ffffff; }
                 .sp-da-body { padding: 15px 24px 8px !important; overflow-y: auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
                 .sp-da-footer { padding: 14px 24px !important; border-top: 1px solid #282828; flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; row-gap: 10px; background-color: #181818; }
@@ -37196,8 +40595,20 @@ shadowRoot.innerHTML = `
                 .tab-btn.is-disabled { opacity: 0.38; cursor: not-allowed; }
                 .tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; font-weight: 700; border-radius: 9px; background-color: rgba(255,255,255,0.12); color: #ffffff; font-variant-numeric: tabular-nums; cursor: help; transition: background-color 0.18s ease, color 0.18s ease; }
                 .tab-btn.active .tab-badge { background-color: rgba(0,0,0,0.15); color: #000000; }
-                .search-input { background: #222222; border: 1px solid #383838; border-radius: 20px; color: #ffffff; padding: 0 14px; font-size: 13px; width: 220px; height: 34px; box-sizing: border-box; outline: none; transition: border-color 0.2s ease; }
+                .sp-da-toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+                .sp-da-filter-chip { height: 34px; padding: 0 11px 0 13px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: #d4d4d4; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease; }
+                .sp-da-filter-chip:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.24); color: #ffffff; }
+                .sp-da-filter-chip.is-active { background: rgba(30,215,96,0.16); border-color: rgba(30,215,96,0.48); color: #8ef2b2; }
+                .sp-da-filter-chip.is-active:hover { background: rgba(30,215,96,0.24); border-color: rgba(30,215,96,0.62); color: #b5f7cd; }
+                .sp-da-chip-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; font-weight: 700; border-radius: 9px; background-color: rgba(255,255,255,0.12); color: #ffffff; font-variant-numeric: tabular-nums; transition: background-color 0.16s ease, color 0.16s ease; }
+                .sp-da-filter-chip.is-active .sp-da-chip-badge { background-color: rgba(30,215,96,0.28); color: #c7f9da; }
+                .sp-da-search-wrap { position: relative; display: flex; align-items: center; width: 230px; }
+                .sp-da-search-icon { position: absolute; left: 10px; color: #888; pointer-events: none; display: flex; align-items: center; }
+                .sp-da-search-icon svg { width: 13px; height: 13px; }
+                .search-input { background: #222222; border: 1px solid #383838; border-radius: 20px; color: #ffffff; padding: 0 28px 0 30px; font-size: 13px; width: 100%; height: 34px; box-sizing: border-box; outline: none; transition: border-color 0.2s ease; }
                 .search-input:focus { border-color: #1ed760; }
+                .sp-da-search-clear { position: absolute; right: 8px; background: transparent; border: none; color: #888; font-size: 15px; line-height: 1; cursor: pointer; padding: 2px 4px; display: none; }
+                .sp-da-search-clear:hover { color: #ffffff; }
                 .tab-subtitle { font-size: 12px; color: #a0a0a0; margin: 0 0 13px 4px; line-height: 1.4; display: none; }
                 .sp-da-unified-frame { display: flex; flex-direction: column; flex: 1; min-height: 180px; background-color: #222222; border: 1px solid #2e2e2e; border-radius: 8px; overflow: hidden; position: relative; }
                 .table-header-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 17px; border-bottom: 1px solid rgba(255,255,255,0.06); background-color: rgba(255,255,255,0.02); margin-bottom: 0; flex-shrink: 0; box-sizing: border-box; }
@@ -37224,7 +40635,7 @@ shadowRoot.innerHTML = `
                 .ghost-lock-icon { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: #b3b3b3; cursor: help; flex-shrink: 0; opacity: 0.7; transition: opacity 0.2s ease; }
                 .ghost-lock-icon:hover { opacity: 1; }
                 .ghost-lock-icon svg { width: 16px; height: 16px; pointer-events: none; }
-                .sp-lock-tooltip { position: fixed; background-color: #282828; color: #ffffff; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.5); border: 1px solid #383838; pointer-events: none; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity 0.1s ease; z-index: 99999; }
+                .sp-lock-tooltip { position: fixed; background-color: #282828; color: #ffffff; padding: 5px 9px; border-radius: 5px; font-size: 11px; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.5); border: 1px solid #383838; pointer-events: none; max-width: min(360px, 90vw); white-space: normal; text-align: center; line-height: 1.35; opacity: 0; visibility: hidden; transition: opacity 0.1s ease; z-index: 99999; }
                 .sp-lock-tooltip.visible { opacity: 1; visibility: visible; }
                 .jump-exact-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; color: #b3b3b3; font-size: 11px; padding: 2px 8px; cursor: pointer; transition: all 0.15s ease; white-space: nowrap; }
                 .jump-exact-btn:hover { background: rgba(30, 215, 96, 0.2); border-color: #1ed760; color: #1ed760; }
@@ -37292,7 +40703,10 @@ shadowRoot.innerHTML = `
             </style>
 
             <div class="sp-da-header">
-                <h1 class="sp-da-title"><span style="font-size: 24px;">Duplicate Tracks Manager</span></h1>
+                <div class="sp-da-header-left">
+                    <h1 class="sp-da-title"><span style="font-size: 24px;">Duplicate Tracks Manager</span></h1>
+                    <span class="sp-da-source-pill" title="${escapeHtml(sourceName)}">${escapeHtml(sourceName)}</span>
+                </div>
                 <button id="closeModalX" aria-label="Close" class="sp-da-close-btn">${closeModalIcon18Svg}</button>
             </div>
 
@@ -37301,21 +40715,28 @@ shadowRoot.innerHTML = `
                     <div class="tabs-wrapper">
                         <button class="tab-btn ${activeTab === 'confident' ? 'active' : ''} ${totalConfidentCount === 0 ? 'is-disabled' : ''}" id="tabConfidentBtn" data-tab="confident" ${totalConfidentCount === 0 ? 'aria-disabled="true" tabindex="-1"' : ''}>
                             <span>Exact Duplicates</span>
-                            <span class="tab-badge" data-tooltip="Total verified exact duplicate tracks detected in this playlist">${totalConfidentCount}</span>
+                            <span class="tab-badge" data-tooltip="Total verified exact duplicate tracks detected in ${sourceContextLabel}">${totalConfidentCount}</span>
                         </button>
                         <button class="tab-btn ${activeTab === 'possible' ? 'active' : ''} ${totalPossibleCount === 0 ? 'is-disabled' : ''}" id="tabPossibleBtn" data-tab="possible" ${totalPossibleCount === 0 ? 'aria-disabled="true" tabindex="-1"' : ''}>
                             <span>Possible Duplicates</span>
-                            <span class="tab-badge" data-tooltip="Total potential duplicate tracks detected in this playlist">${totalPossibleCount}</span>
+                            <span class="tab-badge" data-tooltip="Total potential duplicate tracks detected in ${sourceContextLabel}">${totalPossibleCount}</span>
                         </button>
                     </div>
-                    <input type="text" class="search-input" id="searchBox" placeholder="Filter tracks or artists...">
+                    <div class="sp-da-toolbar-right">
+                        <button id="hideVersionsBtn" class="sp-da-filter-chip" type="button" style="display: none;">Hide Versions</button>
+                        <div class="sp-da-search-wrap">
+                            <span class="sp-da-search-icon">${searchIconSvg}</span>
+                            <input type="text" class="search-input" id="searchBox" placeholder="Filter tracks or artists...">
+                            <button id="searchClear" class="sp-da-search-clear" type="button" aria-label="Clear search">&times;</button>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="tab-subtitle" id="exactSubtitle" style="display: ${activeTab === 'confident' ? 'block' : 'none'};">
                     Verified duplicates pre-selected for removal, ordered from highest review priority down to 100% identical matches.
                 </div>
                 <div class="tab-subtitle" id="possibleSubtitle" style="display: ${activeTab === 'possible' ? 'block' : 'none'};">
-                    These tracks share the same title and artist, but have different play counts, durations, or recordings (ISRC). Ranked from most likely duplicate to least.
+                    Same title and artist, but different play counts, durations, or recordings (ISRC). Ranked most likely to least. None are pre-selected; check any to remove.
                 </div>
 
                 <div class="sp-da-unified-frame">
@@ -37380,7 +40801,7 @@ shadowRoot.innerHTML = `
         const summaryPillGroup = document.createElement("div");
         summaryPillGroup.className = "sp-da-audit-pill-group";
         summaryPillGroup.innerHTML = `
-            <div class="sp-da-audit-chip" title="Total tracks in playlist"><span class="sp-da-audit-chip-label">Total</span><span id="summaryTotal" style="color: #ffffff;">${allTracks.length}</span></div>
+            <div class="sp-da-audit-chip" title="Total tracks in ${sourceContextLabel}"><span class="sp-da-audit-chip-label">Total</span><span id="summaryTotal" style="color: #ffffff;">${allTracks.length}</span></div>
             <div class="sp-da-audit-divider"></div>
             <div class="sp-da-audit-chip" title="${isLikedSongs ? "Selected duplicates to unlike" : "Selected duplicates to remove"}"><span class="sp-da-audit-chip-label">${isLikedSongs ? "Unlike" : "Remove"}</span><span id="summarySelected" style="color: #f15e6c;">${selectedSet.size}</span></div>
             <div class="sp-da-audit-divider"></div>
@@ -37408,6 +40829,8 @@ shadowRoot.innerHTML = `
         const actionBtn = shadowRoot.querySelector("#actionBtn");
         const createCopyBtn = shadowRoot.querySelector("#createCopyBtn");
         const searchBox = shadowRoot.querySelector("#searchBox");
+        const searchClear = shadowRoot.querySelector("#searchClear");
+        const hideVersionsBtn = shadowRoot.querySelector("#hideVersionsBtn");
         const tabConfidentBtn = shadowRoot.querySelector("#tabConfidentBtn");
         const tabPossibleBtn = shadowRoot.querySelector("#tabPossibleBtn");
         const exactSubtitle = shadowRoot.querySelector("#exactSubtitle");
@@ -37466,6 +40889,25 @@ shadowRoot.innerHTML = `
             });
         }
 
+        if (hideVersionsBtn) {
+            hideVersionsBtn.addEventListener("mouseenter", () => {
+                if (!hideVersionsBtn.dataset.tooltip) return;
+                if (badgeTooltipTimer) clearTimeout(badgeTooltipTimer);
+                badgeTooltipTimer = setTimeout(() => {
+                    if (hideVersionsBtn.isConnected && hideVersionsBtn.dataset.tooltip) {
+                        positionAndShowTooltip(hideVersionsBtn, hideVersionsBtn.dataset.tooltip);
+                    }
+                }, 250);
+            });
+            hideVersionsBtn.addEventListener("mouseleave", () => {
+                if (badgeTooltipTimer) {
+                    clearTimeout(badgeTooltipTimer);
+                    badgeTooltipTimer = null;
+                }
+                lockTooltip.classList.remove("visible");
+            });
+        }
+
         listContainer.addEventListener("mouseover", (e) => {
             if (badgeTooltipTimer) {
                 clearTimeout(badgeTooltipTimer);
@@ -37482,6 +40924,10 @@ shadowRoot.innerHTML = `
                 lockTooltip.classList.remove("visible");
             }
         });
+
+        listContainer.addEventListener("wheel", () => {
+            lockTooltip.classList.remove("visible");
+        }, { passive: true });
 
         listContainer.addEventListener("scroll", () => {
             lockTooltip.classList.remove("visible");
@@ -37683,6 +41129,60 @@ shadowRoot.innerHTML = `
 
         const imgObserver = createTrackImageObserver(listContainer, 34);
 
+        const getVisibleCandidates = (f) => {
+            if (activeTab === "confident") return f.confidentDuplicates;
+            return hideAlternateVersions
+                ? f.possibleDuplicates.filter(t => !t._isAlternateVersion)
+                : f.possibleDuplicates;
+        };
+
+        const ALT_TAG_DISPLAY = { Remix: "Remixes", Instrumental: "Instrumentals", Demo: "Demos", Vocal: "Vocals" };
+        const formatAltTag = (tag) => ALT_TAG_DISPLAY[tag] || tag;
+
+        const syncHideVersionsBtn = () => {
+            if (!hideVersionsBtn) return;
+            const tagCounts = new Map();
+            let altCount = 0;
+            for (const f of familiesState) {
+                for (const t of f.possibleDuplicates) {
+                    if (!t._isAlternateVersion) continue;
+                    altCount++;
+                    const tag = t._altVersionTag || "Alt";
+                    tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+                }
+            }
+            if (activeTab === "possible" && altCount > 0) {
+                const sortedTags = [...tagCounts.entries()].sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]));
+                const tagNames = sortedTags.map(([tag]) => formatAltTag(tag));
+                const joinFull = (names) => names.length === 1
+                    ? `Hide ${names[0]}`
+                    : `Hide ${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+                let labelText = joinFull(tagNames);
+                if (labelText.length > 42 && tagNames.length > 2) {
+                    const shown = [tagNames[0]];
+                    for (let i = 1; i < tagNames.length - 1; i++) {
+                        const remaining = tagNames.length - (shown.length + 1);
+                        if (`Hide ${[...shown, tagNames[i]].join(", ")} & ${remaining} more`.length > 40) break;
+                        shown.push(tagNames[i]);
+                    }
+                    const restCount = tagNames.length - shown.length;
+                    labelText = restCount === 1
+                        ? joinFull(tagNames)
+                        : `Hide ${shown.join(", ")} & ${restCount} more`;
+                }
+                const breakdown = sortedTags.map(([tag, cnt]) => `${formatAltTag(tag)} (${cnt})`).join(", ");
+                hideVersionsBtn.style.display = "inline-flex";
+                hideVersionsBtn.classList.toggle("is-active", hideAlternateVersions);
+                hideVersionsBtn.innerHTML = `<span>${escapeHtml(labelText)}</span><span class="sp-da-chip-badge">${altCount}</span>`;
+                hideVersionsBtn.dataset.tooltip = hideAlternateVersions
+                    ? `Hiding: ${breakdown}`
+                    : `Hide: ${breakdown}`;
+            } else {
+                hideVersionsBtn.style.display = "none";
+                delete hideVersionsBtn.dataset.tooltip;
+            }
+        };
+
         const renderVisibleWindow = () => {
             const virtualWrap = listContainer.querySelector("#virtualWrap");
             if (!virtualWrap || currentFilteredFamilies.length === 0) return;
@@ -37718,17 +41218,18 @@ shadowRoot.innerHTML = `
             for (let i = startIndex; i <= endIndex; i++) {
                 const f = currentFilteredFamilies[i];
                 if (!renderedCardsMap.has(f.familyId)) {
+                    const visibleCands = getVisibleCandidates(f);
                     let cardInnerHtml = '';
                     if (activeTab === "confident") {
                         cardInnerHtml = `
                             ${renderTrackRowHtml(f.keeper, true, f.familyId, 'confident', f.keeper)}
-                            ${f.confidentDuplicates.map(t => renderTrackRowHtml(t, false, f.familyId, 'confident', f.keeper)).join("")}
+                            ${visibleCands.map(t => renderTrackRowHtml(t, false, f.familyId, 'confident', f.keeper)).join("")}
                         `;
                     } else {
                         cardInnerHtml = `
                             ${renderTrackRowHtml(f.keeper, true, f.familyId, 'possible', f.keeper)}
                             ${f.confidentDuplicates.map(t => renderTrackRowHtml(t, false, f.familyId, 'ghost', f.keeper)).join("")}
-                            ${f.possibleDuplicates.map(t => renderTrackRowHtml(t, false, f.familyId, 'possible', f.keeper)).join("")}
+                            ${visibleCands.map(t => renderTrackRowHtml(t, false, f.familyId, 'possible', f.keeper)).join("")}
                         `;
                     }
                     const cardHtml = `
@@ -37746,10 +41247,23 @@ shadowRoot.innerHTML = `
             }
         };
 
+        const rebuildCandidateIndex = () => {
+            currentCandidateIds = [];
+            candidateIndexMap.clear();
+            for (let i = 0; i < currentFilteredFamilies.length; i++) {
+                const candidates = getVisibleCandidates(currentFilteredFamilies[i]);
+                for (let j = 0; j < candidates.length; j++) {
+                    const id = candidates[j]._instanceId;
+                    candidateIndexMap.set(id, currentCandidateIds.length);
+                    currentCandidateIds.push(id);
+                }
+            }
+        };
+
         const renderList = (resetScroll = false) => {
             const q = searchQuery.toLowerCase().trim();
             currentFilteredFamilies = familiesState.filter(f => {
-                const candidates = activeTab === "confident" ? f.confidentDuplicates : f.possibleDuplicates;
+                const candidates = getVisibleCandidates(f);
                 if (candidates.length === 0) return false;
                 if (!q) return true;
                 const matchTrack = (t) => {
@@ -37762,18 +41276,28 @@ shadowRoot.innerHTML = `
             });
 
             if (activeTab === "possible") {
-                currentFilteredFamilies.sort((a, b) => (b._maxPossibleScore || 0) - (a._maxPossibleScore || 0));
                 currentFilteredFamilies.forEach(f => {
                     f.possibleDuplicates.sort((a, b) => (b._possibleScore || 0) - (a._possibleScore || 0));
                 });
+                currentFilteredFamilies.sort((a, b) => {
+                    const maxA = Math.max(0, ...getVisibleCandidates(a).map(pd => pd._possibleScore || 0));
+                    const maxB = Math.max(0, ...getVisibleCandidates(b).map(pd => pd._possibleScore || 0));
+                    return maxB - maxA;
+                });
             }
+
+            rebuildCandidateIndex();
+            lastClickedCandidatePos = -1;
 
             if (currentFilteredFamilies.length === 0) {
                 for (const cardEl of renderedCardsMap.values()) {
                     cardEl.querySelectorAll("img.track-cover[data-track-uri]").forEach(img => imgObserver.unobserve(img));
                 }
                 renderedCardsMap.clear();
-                listContainer.innerHTML = `<div style="text-align: center; padding: 40px 10px; color: #888888; font-size: 14px;">No ${activeTab === "confident" ? "exact duplicates" : "possible duplicates"} found${q ? " matching your filter" : ""}.</div>`;
+                const emptyMsg = activeTab === "possible" && hideAlternateVersions && !q
+                    ? "No possible duplicates left after hiding alternate versions."
+                    : `No ${activeTab === "confident" ? "exact duplicates" : "possible duplicates"} found${q ? " matching your filter" : ""}.`;
+                listContainer.innerHTML = `<div style="text-align: center; padding: 40px 10px; color: #888888; font-size: 14px;">${emptyMsg}</div>`;
                 updateSelectAllState();
                 return;
             }
@@ -37783,7 +41307,7 @@ shadowRoot.innerHTML = `
             let runningTop = 0;
             for (let i = 0; i < currentFilteredFamilies.length; i++) {
                 const f = currentFilteredFamilies[i];
-                const candCount = (activeTab === "confident" ? f.confidentDuplicates : f.possibleDuplicates).length;
+                const candCount = getVisibleCandidates(f).length;
                 const ghostCount = activeTab === "possible" ? f.confidentDuplicates.length : 0;
                 const h = (candCount + ghostCount + 1) * 48 + 2;
                 familyHeights[i] = h;
@@ -37832,7 +41356,7 @@ shadowRoot.innerHTML = `
             let totalCandidates = 0;
             let selectedCandidates = 0;
             for (let i = 0; i < currentFilteredFamilies.length; i++) {
-                const candidates = activeTab === "confident" ? currentFilteredFamilies[i].confidentDuplicates : currentFilteredFamilies[i].possibleDuplicates;
+                const candidates = getVisibleCandidates(currentFilteredFamilies[i]);
                 for (let j = 0; j < candidates.length; j++) {
                     totalCandidates++;
                     if (selectedSet.has(candidates[j]._instanceId)) {
@@ -37851,7 +41375,9 @@ shadowRoot.innerHTML = `
             selectAllCheckbox.disabled = false;
             selectAllCheckbox.checked = selectedCandidates === totalCandidates;
             selectAllCheckbox.indeterminate = selectedCandidates > 0 && selectedCandidates < totalCandidates;
-            selectAllLabel.textContent = `Select All (${totalCandidates})`;
+            selectAllLabel.textContent = (selectedCandidates > 0 && selectedCandidates < totalCandidates)
+                ? `Select All (${selectedCandidates}/${totalCandidates})`
+                : `Select All (${totalCandidates})`;
         };
 
         tabConfidentBtn.addEventListener("click", () => {
@@ -37865,6 +41391,7 @@ shadowRoot.innerHTML = `
             tabPossibleBtn.classList.remove("active");
             if (exactSubtitle) exactSubtitle.style.display = "block";
             if (possibleSubtitle) possibleSubtitle.style.display = "none";
+            syncHideVersionsBtn();
             renderList(false);
         });
 
@@ -37879,7 +41406,21 @@ shadowRoot.innerHTML = `
             tabConfidentBtn.classList.remove("active");
             if (exactSubtitle) exactSubtitle.style.display = "none";
             if (possibleSubtitle) possibleSubtitle.style.display = "block";
+            syncHideVersionsBtn();
             renderList(false);
+        });
+
+        hideVersionsBtn?.addEventListener("click", () => {
+            if (badgeTooltipTimer) {
+                clearTimeout(badgeTooltipTimer);
+                badgeTooltipTimer = null;
+            }
+            lockTooltip.classList.remove("visible");
+            closeRowMenu();
+            auditBackupController.close();
+            hideAlternateVersions = !hideAlternateVersions;
+            syncHideVersionsBtn();
+            renderList(true);
         });
 
         let searchDebounceTimer = null;
@@ -37887,10 +41428,21 @@ shadowRoot.innerHTML = `
             closeRowMenu();
             auditBackupController.close();
             searchQuery = e.target.value;
+            if (searchClear) searchClear.style.display = searchQuery ? "block" : "none";
             clearTimeout(searchDebounceTimer);
             searchDebounceTimer = setTimeout(() => {
                 renderList(true);
             }, 120);
+        });
+        searchClear?.addEventListener("click", () => {
+            closeRowMenu();
+            auditBackupController.close();
+            searchBox.value = "";
+            searchQuery = "";
+            searchClear.style.display = "none";
+            clearTimeout(searchDebounceTimer);
+            renderList(true);
+            searchBox.focus();
         });
 
         selectAllCheckbox.addEventListener("change", (e) => {
@@ -37898,7 +41450,7 @@ shadowRoot.innerHTML = `
             auditBackupController.close();
             const checked = e.target.checked;
             for (let i = 0; i < currentFilteredFamilies.length; i++) {
-                const candidates = activeTab === "confident" ? currentFilteredFamilies[i].confidentDuplicates : currentFilteredFamilies[i].possibleDuplicates;
+                const candidates = getVisibleCandidates(currentFilteredFamilies[i]);
                 for (let j = 0; j < candidates.length; j++) {
                     const id = candidates[j]._instanceId;
                     if (checked) selectedSet.add(id);
@@ -37932,11 +41484,36 @@ shadowRoot.innerHTML = `
                 tableHeaderRow.style.paddingRight = `${17 + scrollbarWidth}px`;
             }
         };
+        const stopDragCheckboxes = () => {
+            isDraggingCheckboxes = false;
+            hasDragMoved = false;
+            lastDraggedCandidatePos = -1;
+        };
         window.addEventListener("resize", onResize, { passive: true });
-        window.addEventListener("mouseup", () => { isDraggingCheckboxes = false; lastDraggedInstanceId = null; }, { signal: abortController.signal });
-        window.addEventListener("blur", () => { isDraggingCheckboxes = false; lastDraggedInstanceId = null; }, { signal: abortController.signal });
+        window.addEventListener("mouseup", stopDragCheckboxes, { signal: abortController.signal });
+        window.addEventListener("blur", stopDragCheckboxes, { signal: abortController.signal });
+
+        const applyCandidateRange = (lo, hi, targetState) => {
+            let changed = false;
+            for (let i = lo; i <= hi; i++) {
+                const id = currentCandidateIds[i];
+                if (!id) continue;
+                if (selectedSet.has(id) !== targetState) {
+                    if (targetState) selectedSet.add(id);
+                    else selectedSet.delete(id);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                listContainer.querySelectorAll(".row-checkbox").forEach(cb => {
+                    cb.checked = selectedSet.has(cb.dataset.instanceId);
+                });
+            }
+            return changed;
+        };
 
         listContainer.addEventListener("mousedown", (e) => {
+            lockTooltip.classList.remove("visible");
             if (e.button !== 0) return;
             if (e.target.closest(".sp-da-like-btn")) return;
             const hitbox = e.target.closest(".sp-checkbox-hitbox");
@@ -37944,31 +41521,50 @@ shadowRoot.innerHTML = `
             const cb = hitbox.querySelector(".row-checkbox");
             if (!cb) return;
             const id = cb.dataset.instanceId;
-            if (!id) return;
+            const pos = id ? candidateIndexMap.get(id) : undefined;
+            if (!id || pos === undefined) return;
             e.preventDefault();
+            closeRowMenu();
+            auditBackupController.close();
             dragTargetState = !selectedSet.has(id);
             isDraggingCheckboxes = true;
-            lastDraggedInstanceId = id;
-            if (dragTargetState) selectedSet.add(id);
-            else selectedSet.delete(id);
-            cb.checked = dragTargetState;
+            hasDragMoved = false;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            lastDraggedCandidatePos = pos;
+            if (e.shiftKey && lastClickedCandidatePos !== -1 && lastClickedCandidatePos !== pos) {
+                applyCandidateRange(Math.min(lastClickedCandidatePos, pos), Math.max(lastClickedCandidatePos, pos), dragTargetState);
+            } else {
+                applyCandidateRange(pos, pos, dragTargetState);
+            }
+            lastClickedCandidatePos = pos;
             updateSummary();
             updateSelectAllState();
         });
 
-        listContainer.addEventListener("mouseover", (e) => {
+        listContainer.addEventListener("mousemove", (e) => {
             if (!isDraggingCheckboxes) return;
+            if ((e.buttons & 1) === 0) {
+                stopDragCheckboxes();
+                return;
+            }
+            if (!hasDragMoved) {
+                if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) < 4) return;
+                hasDragMoved = true;
+            }
             const hitbox = e.target.closest(".sp-checkbox-hitbox");
             if (!hitbox) return;
             const cb = hitbox.querySelector(".row-checkbox");
             if (!cb) return;
             const id = cb.dataset.instanceId;
-            if (!id || id === lastDraggedInstanceId) return;
-            lastDraggedInstanceId = id;
-            if (selectedSet.has(id) !== dragTargetState) {
-                if (dragTargetState) selectedSet.add(id);
-                else selectedSet.delete(id);
-                cb.checked = dragTargetState;
+            const pos = id ? candidateIndexMap.get(id) : undefined;
+            if (pos === undefined || pos === lastDraggedCandidatePos) return;
+            const lo = lastDraggedCandidatePos !== -1 ? Math.min(lastDraggedCandidatePos, pos) : pos;
+            const hi = lastDraggedCandidatePos !== -1 ? Math.max(lastDraggedCandidatePos, pos) : pos;
+            const changed = applyCandidateRange(lo, hi, dragTargetState);
+            lastDraggedCandidatePos = pos;
+            lastClickedCandidatePos = pos;
+            if (changed) {
                 updateSummary();
                 updateSelectAllState();
             }
@@ -37979,6 +41575,8 @@ shadowRoot.innerHTML = `
                 const id = e.target.dataset.instanceId;
                 if (e.target.checked) selectedSet.add(id);
                 else selectedSet.delete(id);
+                const pos = candidateIndexMap.get(id);
+                if (pos !== undefined) lastClickedCandidatePos = pos;
                 updateSummary();
                 updateSelectAllState();
             }
@@ -38089,12 +41687,14 @@ shadowRoot.innerHTML = `
                 tabScrollPositions[activeTab] = listContainer.scrollTop;
                 searchQuery = "";
                 searchBox.value = "";
+                if (searchClear) searchClear.style.display = "none";
 
                 activeTab = "confident";
                 tabConfidentBtn.classList.add("active");
                 tabPossibleBtn.classList.remove("active");
                 if (exactSubtitle) exactSubtitle.style.display = "block";
                 if (possibleSubtitle) possibleSubtitle.style.display = "none";
+                syncHideVersionsBtn();
 
                 renderList(false);
 
@@ -38155,11 +41755,20 @@ shadowRoot.innerHTML = `
                         const scoreObj = calculatePossibleDuplicateScore(family.keeper, cand);
                         cand._possibleScore = scoreObj.score;
                         cand._possibleReason = scoreObj.reason;
+                        cand._isAlternateVersion = scoreObj.isAlternateVersion;
+                        cand._altVersionTag = scoreObj.altVersionTag;
                     });
                     family._maxPossibleScore = family.possibleDuplicates.length > 0 
                         ? Math.max(0, ...family.possibleDuplicates.map(pd => pd._possibleScore || 0))
                         : 0;
                     family.possibleDuplicates.sort((a, b) => (b._possibleScore || 0) - (a._possibleScore || 0));
+                }
+                syncHideVersionsBtn();
+                if (!isConfident && hideAlternateVersions) {
+                    tabScrollPositions[activeTab] = listContainer.scrollTop;
+                    renderList(false);
+                    updateSummary();
+                    return;
                 }
                 const oldCardEl = renderedCardsMap.get(familyId);
                 if (oldCardEl) {
@@ -38167,6 +41776,7 @@ shadowRoot.innerHTML = `
                     oldCardEl.remove();
                     renderedCardsMap.delete(familyId);
                 }
+                rebuildCandidateIndex();
                 updateSummary();
                 updateSelectAllState();
                 renderVisibleWindow();
@@ -38335,8 +41945,20 @@ shadowRoot.innerHTML = `
             });
         });
 
+        syncHideVersionsBtn();
         renderList();
         updateSummary();
+
+        if (totalConfidentCount === 0 && totalPossibleCount > 0) {
+            requestAnimationFrame(() => {
+                if (isClosing || !overlay.isConnected) return;
+                showConfirmationModal({
+                    title: "No Exact Duplicates Found",
+                    description: `No verified exact duplicates were found. Showing ${totalPossibleCount} possible ${totalPossibleCount === 1 ? "duplicate" : "duplicates"} instead (different versions, edits, or recordings). None are pre-selected.`,
+                    confirmText: "Got It"
+                });
+            });
+        }
     });
   }
 
@@ -38852,6 +42474,943 @@ shadowRoot.innerHTML = `
     
       return { titleAlbumKeywords, artistKeywords };
     }
+
+  function getLanguagePickerCss() {
+      return `
+      .cf-lang-reset-btn { background: transparent; border: none; color: #b3b3b3; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 4px; border-radius: 50%; transition: color 0.2s, background-color 0.2s, opacity 0.15s; flex-shrink: 0; }
+      .cf-lang-reset-btn:hover { color: #fff; background-color: rgba(255, 255, 255, 0.1); }
+      .cf-lang-reset-btn.is-inactive { opacity: 0.3; pointer-events: none; }
+      .cf-lang-reset-btn svg { width: 16px; height: 16px; }
+      .cf-lang-trigger-btn { min-width: 96px; max-width: var(--sp-lang-trigger-max-w, min(235px, calc(100% - 32px))); height: 25px; padding: 0 7px 0 10px; border-radius: 6px; background: #262626; border: 1px solid #3f3f3f; color: #e2e2e2; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; justify-content: space-between; gap: 7px; cursor: pointer; outline: none; transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease; }
+      .cf-lang-trigger-btn:focus-visible { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+      .cf-lang-trigger-btn:not(.has-include):not(.has-exclude):not(.has-mixed):hover:not(:disabled), .cf-lang-trigger-btn.is-open:not(.has-include):not(.has-exclude):not(.has-mixed) { color: #fff; border-color: #5e5e5e; background: #2f2f2f; }
+      .cf-lang-trigger-btn.has-include, .cf-lang-trigger-btn.has-mixed { background: rgba(30, 215, 96, 0.14); color: #1ed760; border-color: rgba(30, 215, 96, 0.55); }
+      .cf-lang-trigger-btn.has-include:hover:not(:disabled), .cf-lang-trigger-btn.has-mixed:hover:not(:disabled), .cf-lang-trigger-btn.is-open.has-include, .cf-lang-trigger-btn.is-open.has-mixed { background: rgba(30, 215, 96, 0.22); border-color: #1ed760; color: #36e875; }
+      .cf-lang-trigger-btn.has-exclude { background: rgba(241, 94, 108, 0.14); color: #ff8e99; border-color: rgba(241, 94, 108, 0.55); }
+      .cf-lang-trigger-btn.has-exclude:hover:not(:disabled), .cf-lang-trigger-btn.is-open.has-exclude { background: rgba(241, 94, 108, 0.22); border-color: #f15e6c; color: #ffa6af; }
+      .cf-lang-trigger-btn:disabled { opacity: 0.45; cursor: default; }
+      .cf-lang-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cf-lang-trigger-caret { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex-shrink: 0; color: #9a9a9a; transition: transform 0.12s ease, color 0.12s ease; }
+      .cf-lang-trigger-btn:not(.has-include):not(.has-exclude):not(.has-mixed):hover:not(:disabled) .cf-lang-trigger-caret, .cf-lang-trigger-btn.is-open:not(.has-include):not(.has-exclude):not(.has-mixed) .cf-lang-trigger-caret { color: #e0e0e0; }
+      .cf-lang-trigger-btn.has-include .cf-lang-trigger-caret, .cf-lang-trigger-btn.has-mixed .cf-lang-trigger-caret { color: #1ed760; }
+      .cf-lang-trigger-btn.has-exclude .cf-lang-trigger-caret { color: #ff8e99; }
+      .cf-lang-trigger-btn.is-open .cf-lang-trigger-caret { transform: rotate(180deg); }
+      .cf-lang-popover { position: fixed; z-index: 3005; display: none; flex-direction: column; background: #1f1f1f; border: 1px solid #3a3a3a; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72); overflow: hidden; opacity: 0; transform: translateY(3px); transform-origin: bottom center; transition: opacity 0.08s ease-out, transform 0.09s cubic-bezier(0.2, 0, 0, 1); }
+      .cf-lang-popover.flip-down { transform: translateY(-3px); transform-origin: top center; }
+      .cf-lang-popover.is-visible { opacity: 1; transform: translateY(0); }
+      .cf-lang-pop-head { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 12px; border-bottom: 1px solid #2c2c2c; flex-shrink: 0; gap: 8px; }
+      .cf-lang-pop-title { font-size: 13px; font-weight: 700; color: #fff; line-height: 1; flex-shrink: 0; }
+      .cf-lang-pop-head-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .cf-lang-pop-meta { font-size: 11px; color: #8c8c8c; font-weight: 500; line-height: 1; white-space: nowrap; }
+      .cf-lang-pop-scan { height: 21px; padding: 0 8px; border-radius: 10px; border: 1px solid #444; background: #2a2a2a; color: #cfcfcf; font-size: 10.5px; font-weight: 600; cursor: pointer; display: none; align-items: center; gap: 4px; transition: background-color 0.14s, border-color 0.14s, color 0.14s; white-space: nowrap; }
+      .cf-lang-pop-scan:hover:not(:disabled) { background: #363636; border-color: #666; color: #fff; }
+      .cf-lang-pop-scan:disabled { opacity: 0.65; cursor: default; }
+      .cf-lang-pop-clear { background: none; border: none; color: #b3b3b3; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer; padding: 0 2px; height: 20px; line-height: 1; display: none; align-items: center; transition: color 0.15s; }
+      .cf-lang-pop-clear:hover { color: #fff; }
+      .cf-lang-search-wrap { position: relative; padding: 8px 10px 4px; flex-shrink: 0; }
+      .cf-lang-search { width: 100%; height: 30px; padding: 0 26px 0 10px; border-radius: 8px; border: 1px solid #3c3c3c; background: #282828; color: #fff; font-size: 12px; outline: none; transition: border-color 0.15s; }
+      .cf-lang-search:focus { border-color: #1ed760; }
+      .cf-lang-search::placeholder { color: #858585; }
+      .cf-lang-search-clear { position: absolute; right: 15px; top: 50%; transform: translateY(-35%); width: 18px; height: 18px; border: none; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: #ccc; font-size: 13px; line-height: 1; display: none; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+      .cf-lang-search-clear:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
+      .cf-lang-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 10px 4px; flex-shrink: 0; }
+      .cf-lang-chip { height: 22px; padding: 0 8px; border-radius: 11px; background: #2a2a2a; border: 1px solid #3e3e3e; color: #c8c8c8; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.12s ease; }
+      .cf-lang-chip:hover { color: #fff; border-color: #666; background: #333; }
+      .cf-lang-chip.is-active { background: rgba(241, 94, 108, 0.16); border-color: rgba(241, 94, 108, 0.55); color: #ff8e99; }
+      .cf-lang-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px; scrollbar-gutter: stable; }
+      .cf-lang-list::-webkit-scrollbar { width: 6px; }
+      .cf-lang-list::-webkit-scrollbar-thumb { background-color: #535353; border-radius: 4px; }
+      .cf-lang-list::-webkit-scrollbar-track { background: transparent; }
+      .cf-lang-section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: #7f7f7f; padding: 6px 8px 4px; user-select: none; }
+      .cf-lang-section-label:first-child { padding-top: 2px; }
+      .cf-lang-divider { height: 1px; background: #2e2e2e; margin: 5px 4px; }
+      .cf-lang-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; padding: 0 6px 0 8px; border-radius: 8px; cursor: pointer; overflow: hidden; margin-bottom: 2px; border: 1px solid transparent; transition: background 0.1s, border-color 0.1s; user-select: none; }
+      .cf-lang-row:last-child { margin-bottom: 0; }
+      .cf-lang-row:hover { background: rgba(255, 255, 255, 0.06); }
+      .cf-lang-row.is-included { background: rgba(30, 215, 96, 0.13); border-color: rgba(30, 215, 96, 0.38); }
+      .cf-lang-row.is-excluded { background: rgba(241, 94, 108, 0.12); border-color: rgba(241, 94, 108, 0.36); }
+      .cf-lang-bar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.045); pointer-events: none; border-radius: 8px; transition: background 0.12s; }
+      .cf-lang-row.is-included .cf-lang-bar { background: rgba(30, 215, 96, 0.16); }
+      .cf-lang-row.is-excluded .cf-lang-bar { background: rgba(241, 94, 108, 0.14); }
+      .cf-lang-left { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+      .cf-lang-state { width: 12px; font-size: 11px; font-weight: 800; text-align: center; flex-shrink: 0; color: transparent; }
+      .cf-lang-row.is-included .cf-lang-state { color: #1ed760; }
+      .cf-lang-row.is-excluded .cf-lang-state { color: #f15e6c; }
+      .cf-lang-name { display: inline-flex; align-items: center; min-width: 0; font-size: 12.5px; font-weight: 500; color: #e6e6e6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cf-lang-row.is-included .cf-lang-name { color: #fff; }
+      .cf-lang-row.is-excluded .cf-lang-name { color: #ff9aa4; text-decoration: line-through; }
+      .cf-lang-row.is-unknown:not(.is-included):not(.is-excluded) .cf-lang-name { color: #9a9a9a; }
+      .cf-lang-inst-ico { display: inline-flex; align-items: center; flex-shrink: 0; margin-right: 5px; opacity: 0.85; }
+      .cf-lang-inst-ico svg { width: 12px; height: 12px; fill: currentColor; }
+      .cf-lang-right { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .cf-lang-meta { display: inline-flex; align-items: baseline; gap: 5px; font-variant-numeric: tabular-nums; }
+      .cf-lang-cnt { font-size: 11.5px; color: #c4c4c4; font-weight: 600; }
+      .cf-lang-pct { font-size: 10.5px; color: #848484; min-width: 26px; text-align: right; }
+      .cf-lang-code-tag { font-size: 10px; font-weight: 600; color: #7a7a7a; letter-spacing: 0.4px; font-variant-numeric: tabular-nums; }
+      .cf-lang-exc-btn { width: 20px; height: 20px; border-radius: 50%; border: none; background: transparent; color: #8c8c8c; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background 0.14s, color 0.14s; }
+      .cf-lang-exc-btn:hover { background: rgba(241, 94, 108, 0.22); color: #ff8e99; }
+      .cf-lang-row.is-excluded .cf-lang-exc-btn { background: rgba(241, 94, 108, 0.2); color: #ff8e99; }
+      .cf-lang-empty { padding: 20px 10px; text-align: center; font-size: 12px; color: #888; }
+      .cf-lang-pop-foot { padding: 6px 12px 7px; border-top: 1px solid #2a2a2a; font-size: 11px; color: #858585; text-align: center; flex-shrink: 0; }
+      `;
+  }
+
+  let spDynamicLanguageCatalogCache = null;
+  function getDynamicLanguageCatalog() {
+      if (spDynamicLanguageCatalogCache) return spDynamicLanguageCatalogCache;
+      const popularOrder = [
+          "en", LANGUAGE_CODE_INSTRUMENTAL, "es", "ko", "ja", "fr", "pt", "de", "it",
+          "hi", "ar", "ru", "tr", "zh", "yue", "fa", "id", "pl", "nl", "sv",
+          "th", "vi", "tl", "pa", "ta", "te", "uk", "el", "he", "ro"
+      ];
+      const popularRankMap = new Map(popularOrder.map((c, i) => [c, i]));
+      const commonSet = new Set(COMMON_LANGUAGE_CODES);
+      const codeSet = new Set([
+          ...popularOrder,
+          ...COMMON_LANGUAGE_CODES,
+          ...Object.keys(LANGUAGE_INFO_MAP),
+          ...Object.keys(LANGUAGE_DISPLAY_FALLBACKS),
+          LANGUAGE_CODE_INSTRUMENTAL,
+          LANGUAGE_CODE_MULTILINGUAL,
+          LANGUAGE_CODE_UNKNOWN
+      ]);
+
+      const entries = [];
+      codeSet.forEach(code => {
+          const info = getLanguageInfo(code);
+          const kind = code === LANGUAGE_CODE_INSTRUMENTAL ? "instrumental"
+              : (code === LANGUAGE_CODE_MULTILINGUAL ? "multilingual"
+                  : (code === LANGUAGE_CODE_UNKNOWN ? "unknown" : "language"));
+          const label = info.name;
+          const shortLabel = getLanguageDisplayName(code, "short");
+          const isPopular = popularRankMap.has(code);
+          const popularRank = isPopular ? popularRankMap.get(code) : (commonSet.has(code) ? 1000 : 2000);
+          entries.push({
+              code,
+              codeLabel: info.codeLabel,
+              label,
+              labelLower: label.toLowerCase(),
+              codeLower: code.toLowerCase(),
+              nativeLower: (info.nativeName || "").toLowerCase(),
+              shortLabel,
+              kind,
+              isPopular,
+              popularRank,
+              tooltip: getTrackLanguageTooltip(code),
+              searchKey: `${label} ${shortLabel} ${code} ${info.nativeName || ""} ${info.region || ""} ${info.family || ""}`.toLowerCase()
+          });
+      });
+
+      entries.sort((a, b) => {
+          const aSpec = a.kind === "multilingual" ? 1 : (a.kind === "unknown" ? 2 : 0);
+          const bSpec = b.kind === "multilingual" ? 1 : (b.kind === "unknown" ? 2 : 0);
+          if (aSpec !== bSpec) return aSpec - bSpec;
+          if (a.popularRank !== b.popularRank) return a.popularRank - b.popularRank;
+          return a.label.localeCompare(b.label);
+      });
+
+      spDynamicLanguageCatalogCache = entries;
+      return spDynamicLanguageCatalogCache;
+  }
+
+  async function scanDynamicSourcesLanguages(sources, options = {}) {
+      const { autoOnly = false, maxAutoTracks = 3000, isCancelled = () => false, onProgress = null } = options || {};
+      const validSources = (Array.isArray(sources) ? sources : []).filter(s => s?.uri && !isLocalFilesPage(s.uri));
+      if (validSources.length === 0) return { agg: null, skippedAuto: false, canScan: false };
+
+      if (autoOnly) {
+          let estimatedTracks = 0;
+          for (const source of validSources) {
+              if (isCancelled()) return { agg: null, skippedAuto: false, canScan: true };
+              const uri = source.uri;
+              const isFolder = source.type === "folder" || uri.includes("start-group") || uri.includes(":folder:");
+              if (URI.isArtist(uri) || isFolder) {
+                  return { agg: null, skippedAuto: true, canScan: true };
+              }
+              let cnt = parseInt(source.totalTracks, 10);
+              if (URI.isPlaylistV1OrV2(uri)) {
+                  if (Number.isNaN(cnt)) {
+                      try {
+                          const meta = await getFastPlaylistMetadata(uri);
+                          const metaLen = parseInt(meta?.totalLength ?? meta?.length ?? meta?.numberOfTracks, 10);
+                          if (!Number.isNaN(metaLen)) cnt = metaLen;
+                      } catch (_) {}
+                  }
+                  if (Number.isNaN(cnt)) return { agg: null, skippedAuto: true, canScan: true };
+                  estimatedTracks += cnt;
+              } else if (URI.isAlbum(uri)) {
+                  estimatedTracks += Number.isNaN(cnt) ? 15 : cnt;
+              } else if (isLikedSongsPage(uri)) {
+                  if (Number.isNaN(cnt)) return { agg: null, skippedAuto: true, canScan: true };
+                  estimatedTracks += cnt;
+              } else {
+                  return { agg: null, skippedAuto: true, canScan: true };
+              }
+              if (estimatedTracks > maxAutoTracks) {
+                  return { agg: null, skippedAuto: true, canScan: true };
+              }
+          }
+      }
+
+      const trackArrays = await Promise.all(validSources.map(async source => {
+          if (isCancelled()) return [];
+          const uri = source.uri;
+          try {
+              if (URI.isPlaylistV1OrV2(uri)) return (await getPlaylistTracks(uri.split(":")[2])) || [];
+              if (URI.isAlbum(uri)) return (await getAlbumTracks(uri.split(":")[2])) || [];
+              if (isLikedSongsPage(uri)) return (await getLikedSongs()) || [];
+              if (URI.isArtist(uri)) return (await getArtistTracks(uri, true)) || [];
+              if (source.type === "folder" || uri.includes("start-group") || uri.includes(":folder:")) return (await getTracksFromFolder(uri)) || [];
+          } catch (_) {}
+          return [];
+      }));
+
+      if (isCancelled()) return { agg: null, skippedAuto: false, canScan: true };
+
+      const uniqueMap = new Map();
+      for (const arr of trackArrays) {
+          for (let i = 0; i < arr.length; i++) {
+              const t = arr[i];
+              const uri = t?.uri || t?.track?.uri || (t?.id ? `spotify:track:${t.id}` : null);
+              if (uri && !uniqueMap.has(uri)) uniqueMap.set(uri, t);
+          }
+      }
+      const uniqueTracks = Array.from(uniqueMap.values());
+      if (uniqueTracks.length === 0) {
+          return { agg: aggregateTrackLanguages([], { includeTracks: false, pinUnknownLast: true }), skippedAuto: false, canScan: true };
+      }
+
+      const enriched = await enrichTracksWithLanguage(uniqueTracks, {
+          isCancelled,
+          onProgress,
+          mutate: false,
+          allowHttpFallback: !autoOnly
+      });
+      if (isCancelled()) return { agg: null, skippedAuto: false, canScan: true };
+
+      return {
+          agg: aggregateTrackLanguages(enriched, { includeTracks: false, pinUnknownLast: true }),
+          skippedAuto: false,
+          canScan: true
+      };
+  }
+
+  function createLanguageFilterPicker(options = {}) {
+      const {
+          mode = "buckets",
+          shadowRoot,
+          modalContainer,
+          anchorEl,
+          cardEl = null,
+          headerEl,
+          triggerBtn,
+          triggerLabel,
+          resetBtn = null,
+          scrollContainer = null,
+          popoverId = "cfLangPopover",
+          signal = null,
+          includedSet,
+          excludedSet,
+          buckets = [],
+          totalTracks = 0,
+          preferDirection = "up",
+          align = "card",
+          popoverWidth = 380,
+          maxButtonWidth = 235,
+          emptyLabel = "All Languages",
+          muteInactiveReset = false,
+          onChange = () => {},
+          onOpen = null,
+          onScanClick = null
+      } = options;
+
+      const isCatalogMode = mode === "catalog";
+      const catalogEntries = isCatalogMode ? getDynamicLanguageCatalog() : [];
+      const catalogMap = isCatalogMode ? new Map(catalogEntries.map(e => [e.code, e])) : null;
+
+      let sourceBuckets = [];
+      let sourceBucketMap = new Map();
+      let sourceBucketOrderMap = new Map();
+      let sourceTotalTracks = 0;
+      let sourceAggData = null;
+      let hasScannedSources = false;
+      let scanState = "hidden";
+      let scanCanRun = false;
+      let isOpen = false;
+      let searchQuery = "";
+      let isPointerInList = false;
+      let pendingSourceRerender = false;
+      let openPinnedCodes = [];
+      let measureCtx = null;
+
+      const enrichBucket = (b) => {
+          if (b.searchKey && b.tooltip && b.labelLower) return b;
+          const langInfo = b.langInfo || getLanguageInfo(b.code);
+          const labelLower = (b.label || langInfo.name).toLowerCase();
+          return {
+              ...b,
+              langInfo,
+              labelLower,
+              codeLower: b.code.toLowerCase(),
+              nativeLower: (langInfo.nativeName || "").toLowerCase(),
+              tooltip: b.tooltip || getTrackLanguageTooltip(b.code),
+              searchKey: b.searchKey || `${b.label} ${b.shortLabel || ""} ${b.code} ${langInfo.nativeName || ""} ${langInfo.region || ""} ${langInfo.family || ""}`.toLowerCase()
+          };
+      };
+
+      const applySourceBucketsData = (agg) => {
+          sourceAggData = agg || null;
+          sourceTotalTracks = agg?.total || 0;
+          sourceBuckets = (agg?.buckets || []).map(enrichBucket);
+          sourceBucketMap = new Map(sourceBuckets.map(b => [b.code, b]));
+          sourceBucketOrderMap = new Map(sourceBuckets.map((b, i) => [b.code, i]));
+      };
+
+      if (!isCatalogMode) {
+          sourceTotalTracks = totalTracks;
+          sourceBuckets = buckets.map(enrichBucket);
+          sourceBucketMap = new Map(sourceBuckets.map(b => [b.code, b]));
+          sourceBucketOrderMap = new Map(sourceBuckets.map((b, i) => [b.code, i]));
+      }
+
+      const showSearch = isCatalogMode || sourceBuckets.length > 6;
+      const popoverEl = document.createElement("div");
+      popoverEl.id = popoverId;
+      popoverEl.className = "cf-lang-popover";
+      popoverEl.setAttribute("role", "dialog");
+      popoverEl.setAttribute("aria-label", "Filter by language");
+      popoverEl.innerHTML = `
+          <div class="cf-lang-pop-head">
+              <span class="cf-lang-pop-title">Languages</span>
+              <div class="cf-lang-pop-head-right">
+                  <button type="button" class="cf-lang-pop-scan" title="Scan sources to show language counts">Scan</button>
+                  <span class="cf-lang-pop-meta"></span>
+                  <button type="button" class="cf-lang-pop-clear" style="display: none;">Clear</button>
+              </div>
+          </div>
+          ${showSearch ? `
+              <div class="cf-lang-search-wrap">
+                  <input type="text" class="cf-lang-search" placeholder="Search language, country, or code..." autocomplete="off">
+                  <button type="button" class="cf-lang-search-clear" title="Clear search">&times;</button>
+              </div>
+          ` : ""}
+          <div class="cf-lang-chips"></div>
+          <div class="cf-lang-list"></div>
+          <div class="cf-lang-pop-foot">Click to include · &times; or right-click to exclude</div>
+      `;
+      shadowRoot.appendChild(popoverEl);
+
+      const listEl = popoverEl.querySelector(".cf-lang-list");
+      const metaEl = popoverEl.querySelector(".cf-lang-pop-meta");
+      const clearBtn = popoverEl.querySelector(".cf-lang-pop-clear");
+      const scanBtn = popoverEl.querySelector(".cf-lang-pop-scan");
+      const chipsEl = popoverEl.querySelector(".cf-lang-chips");
+      const searchInput = popoverEl.querySelector(".cf-lang-search");
+      const searchClear = popoverEl.querySelector(".cf-lang-search-clear");
+
+      const getShortTriggerLangLabel = (code) => {
+          if (code === LANGUAGE_CODE_INSTRUMENTAL) return "Inst.";
+          if (code === LANGUAGE_CODE_MULTILINGUAL) return "Multi.";
+          return getLanguageDisplayName(code, "full");
+      };
+
+      const formatBucketPct = (b) => {
+          if (!b.count || !sourceTotalTracks) return "0%";
+          return b.pct < 0.5 ? "<1%" : `${Math.round(b.pct)}%`;
+      };
+
+      const getSortedCodes = (set) => {
+          const arr = Array.from(set);
+          if (sourceBucketOrderMap.size === 0) return arr;
+          return arr.sort((a, b) => {
+              const oa = sourceBucketOrderMap.has(a) ? sourceBucketOrderMap.get(a) : 99999;
+              const ob = sourceBucketOrderMap.has(b) ? sourceBucketOrderMap.get(b) : 99999;
+              if (oa !== ob) return oa - ob;
+              return getLanguageDisplayName(a, "full").localeCompare(getLanguageDisplayName(b, "full"));
+          });
+      };
+
+      const renderQuickChips = () => {
+          if (!chipsEl) return;
+          const chips = [];
+          if (isCatalogMode) {
+              const topVocal = sourceBuckets.find(b => b.kind === "language") || null;
+              const useTopVocal = Boolean(hasScannedSources && topVocal && topVocal.pct >= 50 && sourceBuckets.length > 1 && !excludedSet.has("en"));
+              const topCode = useTopVocal ? topVocal.code : "en";
+              const topLabel = useTopVocal ? topVocal.label : "English";
+              chips.push({ code: topCode, label: `Exclude ${topLabel}` });
+              chips.push({ code: LANGUAGE_CODE_INSTRUMENTAL, label: "Vocal Only" });
+              chips.push({ code: LANGUAGE_CODE_UNKNOWN, label: "Hide Unknown" });
+          } else {
+              const topVocal = sourceBuckets.find(b => b.kind === "language") || null;
+              if (topVocal && topVocal.pct >= 50 && sourceBuckets.length > 1) {
+                  chips.push({ code: topVocal.code, label: `Exclude ${topVocal.label}` });
+              }
+              const instCount = sourceBucketMap.get(LANGUAGE_CODE_INSTRUMENTAL)?.count || 0;
+              if (instCount > 0 && instCount < sourceTotalTracks) {
+                  chips.push({ code: LANGUAGE_CODE_INSTRUMENTAL, label: "Vocal Only" });
+              }
+              const unkCount = sourceBucketMap.get(LANGUAGE_CODE_UNKNOWN)?.count || 0;
+              if (unkCount > 0 && unkCount < sourceTotalTracks) {
+                  chips.push({ code: LANGUAGE_CODE_UNKNOWN, label: "Hide Unknown" });
+              }
+          }
+          if (chips.length === 0) {
+              chipsEl.style.display = "none";
+              chipsEl.innerHTML = "";
+              return;
+          }
+          chipsEl.style.display = "flex";
+          chipsEl.innerHTML = chips.map(c =>
+              `<button type="button" class="cf-lang-chip${excludedSet.has(c.code) ? " is-active" : ""}" data-code="${escapeHtml(c.code)}">${escapeHtml(c.label)}</button>`
+          ).join("");
+      };
+
+      const syncQuickChips = () => {
+          chipsEl?.querySelectorAll(".cf-lang-chip").forEach(chip => {
+              chip.classList.toggle("is-active", excludedSet.has(chip.dataset.code));
+          });
+      };
+
+      const syncRowStates = () => {
+          if (!listEl) return;
+          listEl.querySelectorAll(".cf-lang-row").forEach(row => {
+              const code = row.dataset.code;
+              const isInc = includedSet.has(code);
+              const isExc = excludedSet.has(code);
+              row.classList.toggle("is-included", isInc);
+              row.classList.toggle("is-excluded", isExc);
+              const stateEl = row.querySelector(".cf-lang-state");
+              if (stateEl) stateEl.textContent = isInc ? "✓" : (isExc ? "−" : "");
+              const excBtn = row.querySelector(".cf-lang-exc-btn");
+              if (excBtn) {
+                  const label = getLanguageDisplayName(code, "full");
+                  excBtn.title = isExc ? `Stop excluding ${label}` : `Exclude ${label}`;
+              }
+          });
+      };
+
+      const buildRowHtml = (item, sourceBucket = null) => {
+          const code = item.code;
+          const isInc = includedSet.has(code);
+          const isExc = excludedSet.has(code);
+          const rowClass = [
+              "cf-lang-row",
+              isInc ? "is-included" : "",
+              isExc ? "is-excluded" : "",
+              item.kind === "unknown" ? "is-unknown" : ""
+          ].filter(Boolean).join(" ");
+          const instIco = item.kind === "instrumental" ? `<span class="cf-lang-inst-ico">${spLangInstIconSvg}</span>` : "";
+          const hasBucket = Boolean(sourceBucket);
+          const barHtml = hasBucket
+              ? `<div class="cf-lang-bar" style="width: ${Math.max(2, Math.min(100, sourceBucket.pct)).toFixed(1)}%;"></div>`
+              : "";
+          const rightMetaHtml = hasBucket
+              ? `<span class="cf-lang-meta"><span class="cf-lang-cnt">${sourceBucket.count.toLocaleString()}</span><span class="cf-lang-pct">${formatBucketPct(sourceBucket)}</span></span>`
+              : `<span class="cf-lang-code-tag">${escapeHtml(item.codeLabel || code.toUpperCase())}</span>`;
+          return `<div class="${rowClass}" data-code="${escapeHtml(code)}" title="${escapeHtml(item.tooltip)}">${barHtml}<div class="cf-lang-left"><span class="cf-lang-state">${isInc ? "✓" : (isExc ? "−" : "")}</span><span class="cf-lang-name">${instIco}<span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(item.label)}</span></span></div><div class="cf-lang-right">${rightMetaHtml}<button type="button" class="cf-lang-exc-btn" data-code="${escapeHtml(code)}" title="${escapeHtml(isExc ? `Stop excluding ${item.label}` : `Exclude ${item.label}`)}">&times;</button></div></div>`;
+      };
+
+      const scoreSearchEntry = (item, q, bucket) => {
+          if (item.codeLower === q || item.labelLower === q) return 0;
+          if (item.labelLower.startsWith(q)) return 1;
+          if (bucket) return 2;
+          if (item.labelLower.includes(q) || (item.nativeLower && item.nativeLower.startsWith(q))) return 3;
+          return 4;
+      };
+
+      const renderList = () => {
+          if (!listEl) return;
+          const q = searchQuery.trim().toLowerCase();
+
+          if (!isCatalogMode) {
+              const filtered = q
+                  ? sourceBuckets
+                      .filter(b => b.searchKey.includes(q))
+                      .sort((a, b) => {
+                          const sa = scoreSearchEntry(a, q, a);
+                          const sb = scoreSearchEntry(b, q, b);
+                          if (sa !== sb) return sa - sb;
+                          return (sourceBucketOrderMap.get(a.code) ?? 9999) - (sourceBucketOrderMap.get(b.code) ?? 9999);
+                      })
+                  : sourceBuckets;
+              if (filtered.length === 0) {
+                  listEl.innerHTML = `<div class="cf-lang-empty">No languages match "${escapeHtml(searchQuery)}".</div>`;
+                  return;
+              }
+              let html = "";
+              for (let i = 0; i < filtered.length; i++) {
+                  const b = filtered[i];
+                  if (b.kind === "unknown" && i > 0 && !q) html += `<div class="cf-lang-divider"></div>`;
+                  html += buildRowHtml(b, b);
+              }
+              listEl.innerHTML = html;
+              return;
+          }
+
+          if (q) {
+              const matches = [];
+              for (let i = 0; i < catalogEntries.length; i++) {
+                  const e = catalogEntries[i];
+                  if (e.searchKey.includes(q)) matches.push(e);
+              }
+              if (matches.length === 0) {
+                  listEl.innerHTML = `<div class="cf-lang-empty">No languages match "${escapeHtml(searchQuery)}".</div>`;
+                  return;
+              }
+              matches.sort((a, b) => {
+                  const ba = sourceBucketMap.get(a.code) || null;
+                  const bb = sourceBucketMap.get(b.code) || null;
+                  const sa = scoreSearchEntry(a, q, ba);
+                  const sb = scoreSearchEntry(b, q, bb);
+                  if (sa !== sb) return sa - sb;
+                  const ca = ba?.count || 0;
+                  const cb = bb?.count || 0;
+                  if (ca !== cb) return cb - ca;
+                  if (a.popularRank !== b.popularRank) return a.popularRank - b.popularRank;
+                  return a.label.localeCompare(b.label);
+              });
+              let html = "";
+              for (let i = 0; i < matches.length; i++) {
+                  const item = matches[i];
+                  html += buildRowHtml(item, sourceBucketMap.get(item.code) || null);
+              }
+              listEl.innerHTML = html;
+              return;
+          }
+
+          let html = "";
+          const shownCodes = new Set();
+
+          if (hasScannedSources && sourceBuckets.length > 0) {
+              const extraSelected = openPinnedCodes.filter(c => !sourceBucketMap.has(c) && catalogMap.has(c));
+              if (extraSelected.length > 0) {
+                  html += `<div class="cf-lang-section-label">Selected</div>`;
+                  for (const code of extraSelected) {
+                      shownCodes.add(code);
+                      html += buildRowHtml(catalogMap.get(code), null);
+                  }
+                  html += `<div class="cf-lang-divider"></div>`;
+              }
+
+              html += `<div class="cf-lang-section-label">In Your Sources (${sourceBuckets.length})</div>`;
+              for (let i = 0; i < sourceBuckets.length; i++) {
+                  const b = sourceBuckets[i];
+                  shownCodes.add(b.code);
+                  html += buildRowHtml(b, b);
+              }
+
+              html += `<div class="cf-lang-divider"></div><div class="cf-lang-section-label">Other Languages</div>`;
+              let addedSpecialDivider = false;
+              for (let i = 0; i < catalogEntries.length; i++) {
+                  const e = catalogEntries[i];
+                  if (shownCodes.has(e.code)) continue;
+                  if ((e.kind === "multilingual" || e.kind === "unknown") && !addedSpecialDivider) {
+                      addedSpecialDivider = true;
+                      html += `<div class="cf-lang-divider"></div>`;
+                  }
+                  html += buildRowHtml(e, null);
+              }
+              listEl.innerHTML = html;
+              return;
+          }
+
+          const pinned = openPinnedCodes.filter(c => catalogMap.has(c));
+          if (pinned.length > 0) {
+              html += `<div class="cf-lang-section-label">Selected</div>`;
+              for (const code of pinned) {
+                  shownCodes.add(code);
+                  html += buildRowHtml(catalogMap.get(code), null);
+              }
+              html += `<div class="cf-lang-divider"></div>`;
+          }
+
+          html += `<div class="cf-lang-section-label">Popular</div>`;
+          let enteredAllSection = false;
+          let addedSpecialDivider = false;
+          for (let i = 0; i < catalogEntries.length; i++) {
+              const e = catalogEntries[i];
+              if (shownCodes.has(e.code)) continue;
+              if (!e.isPopular && !enteredAllSection) {
+                  enteredAllSection = true;
+                  html += `<div class="cf-lang-divider"></div><div class="cf-lang-section-label">All Languages</div>`;
+              }
+              if ((e.kind === "multilingual" || e.kind === "unknown") && !addedSpecialDivider) {
+                  addedSpecialDivider = true;
+                  html += `<div class="cf-lang-divider"></div>`;
+              }
+              html += buildRowHtml(e, null);
+          }
+          listEl.innerHTML = html;
+      };
+
+      const measureTriggerText = (text) => {
+          if (!measureCtx) {
+              const c = document.createElement("canvas");
+              measureCtx = c.getContext("2d");
+          }
+          if (!measureCtx) return text.length * 6.6;
+          const computedFont = triggerLabel ? getComputedStyle(triggerLabel).font : "";
+          measureCtx.font = (computedFont && computedFont.includes("px")) ? computedFont : "500 11.5px SpotifyMixUI, sans-serif";
+          return measureCtx.measureText(text).width;
+      };
+
+      const fitTriggerNames = (prefix, names) => {
+          if (names.length === 0) return "";
+          const controlsW = triggerBtn?.parentElement?.clientWidth || 0;
+          const maxBtnW = controlsW > 0 ? Math.min(maxButtonWidth, Math.max(96, controlsW - 32)) : Math.min(maxButtonWidth, 215);
+          const maxLabelPx = Math.max(52, maxBtnW - 44);
+          const full = `${prefix}${names.join(", ")}`;
+          if (measureTriggerText(full) <= maxLabelPx) return full;
+          for (let k = names.length - 1; k >= 1; k--) {
+              const cand = `${prefix}${names.slice(0, k).join(", ")} +${names.length - k}`;
+              if (measureTriggerText(cand) <= maxLabelPx) return cand;
+          }
+          return `${prefix}${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ""}`;
+      };
+
+      const syncHeaderScanAndMeta = (incCount, excCount) => {
+          const hasAny = incCount > 0 || excCount > 0;
+          if (scanBtn) {
+              if (isCatalogMode && scanCanRun && (scanState === "idle" || scanState === "error")) {
+                  scanBtn.style.display = "inline-flex";
+                  scanBtn.disabled = false;
+                  scanBtn.textContent = scanState === "error" ? "Retry Scan" : "Scan";
+                  scanBtn.title = scanState === "error" ? "Previous scan failed. Click to retry." : "Scan sources to show language counts";
+              } else if (isCatalogMode && scanState === "scanning") {
+                  scanBtn.style.display = "inline-flex";
+                  scanBtn.disabled = true;
+                  scanBtn.textContent = "Scanning...";
+                  scanBtn.title = "Scanning sources for track languages";
+              } else {
+                  scanBtn.style.display = "none";
+              }
+          }
+          if (metaEl && clearBtn) {
+              if (hasAny) {
+                  const parts = [];
+                  if (incCount > 0) parts.push(`${incCount} incl.`);
+                  if (excCount > 0) parts.push(`${excCount} excl.`);
+                  metaEl.textContent = parts.join(" · ");
+                  clearBtn.style.display = "inline-flex";
+              } else {
+                  clearBtn.style.display = "none";
+                  if (!isCatalogMode) {
+                      metaEl.textContent = `${sourceBuckets.length} ${sourceBuckets.length === 1 ? "language" : "languages"}`;
+                  } else if (scanState === "scanning") {
+                      metaEl.textContent = "";
+                  } else if (hasScannedSources) {
+                      metaEl.textContent = sourceBuckets.length > 0 ? `${sourceBuckets.length} in sources` : "0 tracks in sources";
+                  } else {
+                      metaEl.textContent = `${catalogEntries.length} languages`;
+                  }
+              }
+          }
+      };
+
+      const syncUI = () => {
+          const incCount = includedSet.size;
+          const excCount = excludedSet.size;
+          const hasAny = incCount > 0 || excCount > 0;
+
+          if (resetBtn && muteInactiveReset) {
+              resetBtn.classList.toggle("is-inactive", !hasAny);
+          }
+
+          if (triggerBtn && triggerLabel) {
+              triggerBtn.classList.toggle("has-include", incCount > 0 && excCount === 0);
+              triggerBtn.classList.toggle("has-exclude", excCount > 0 && incCount === 0);
+              triggerBtn.classList.toggle("has-mixed", incCount > 0 && excCount > 0);
+
+              if (!isCatalogMode && sourceBuckets.length === 0) {
+                  triggerLabel.textContent = "Unavailable";
+                  triggerBtn.title = "No language data available";
+              } else if (!hasAny) {
+                  if (!isCatalogMode) {
+                      triggerLabel.textContent = sourceBuckets.length === 1 ? `${getShortTriggerLangLabel(sourceBuckets[0].code)} (100%)` : `All (${sourceBuckets.length})`;
+                  } else if (hasScannedSources && sourceBuckets.length > 0) {
+                      triggerLabel.textContent = `All (${sourceBuckets.length})`;
+                  } else {
+                      triggerLabel.textContent = emptyLabel;
+                  }
+                  triggerBtn.title = "Filter tracks by language";
+              } else if (incCount > 0 && excCount === 0) {
+                  const inc = getSortedCodes(includedSet);
+                  const fullNames = inc.map(c => getLanguageDisplayName(c, "full"));
+                  const displayNames = inc.length === 1 ? fullNames : inc.map(getShortTriggerLangLabel);
+                  triggerLabel.textContent = fitTriggerNames("", displayNames);
+                  triggerBtn.title = `Include: ${fullNames.join(", ")}`;
+              } else if (excCount > 0 && incCount === 0) {
+                  const exc = getSortedCodes(excludedSet);
+                  const fullNames = exc.map(c => getLanguageDisplayName(c, "full"));
+                  const displayNames = exc.map(getShortTriggerLangLabel);
+                  triggerLabel.textContent = fitTriggerNames("Excl. ", displayNames);
+                  triggerBtn.title = `Exclude: ${fullNames.join(", ")}`;
+              } else {
+                  const inc = getSortedCodes(includedSet);
+                  const exc = getSortedCodes(excludedSet);
+                  const incFull = inc.map(c => getLanguageDisplayName(c, "full"));
+                  const excFull = exc.map(c => getLanguageDisplayName(c, "full"));
+                  triggerLabel.textContent = `${inc.length} incl., ${exc.length} excl.`;
+                  triggerBtn.title = `Include: ${incFull.join(", ")}\nExclude: ${excFull.join(", ")}`;
+              }
+          }
+
+          syncHeaderScanAndMeta(incCount, excCount);
+          syncQuickChips();
+          syncRowStates();
+      };
+
+      const reposition = () => {
+          if (!popoverEl || !anchorEl) return;
+          const anchorRect = anchorEl.getBoundingClientRect();
+          const modalRect = modalContainer?.getBoundingClientRect();
+          let popW;
+          let popLeft;
+
+          if (align === "card" && cardEl) {
+              const colRect = cardEl.getBoundingClientRect();
+              popW = Math.min(Math.max(colRect.width, 280), window.innerWidth - 24);
+              popLeft = Math.max(12, Math.min(colRect.left, window.innerWidth - popW - 12));
+          } else {
+              popW = Math.min(popoverWidth, window.innerWidth - 24);
+              const refRight = (triggerBtn?.parentElement || anchorEl).getBoundingClientRect().right;
+              popLeft = Math.max(12, Math.min(refRight - popW, window.innerWidth - popW - 12));
+          }
+
+          const topBound = preferDirection === "up" && modalRect ? Math.max(12, modalRect.top + 12) : 12;
+          const spaceAbove = anchorRect.top - topBound;
+          const spaceBelow = window.innerHeight - anchorRect.bottom - 12;
+          const openDown = preferDirection === "down"
+              ? !(spaceBelow < 210 && spaceAbove > spaceBelow)
+              : (spaceAbove < 180 && spaceBelow > spaceAbove);
+
+          popoverEl.style.width = `${Math.round(popW)}px`;
+          popoverEl.style.left = `${Math.round(popLeft)}px`;
+
+          if (openDown) {
+              popoverEl.classList.add("flip-down");
+              popoverEl.style.top = `${Math.round(anchorRect.bottom + 6)}px`;
+              popoverEl.style.bottom = "auto";
+              popoverEl.style.maxHeight = `${Math.max(160, Math.min(390, Math.floor(spaceBelow - 6)))}px`;
+          } else {
+              popoverEl.classList.remove("flip-down");
+              popoverEl.style.top = "auto";
+              popoverEl.style.bottom = `${Math.round(window.innerHeight - anchorRect.top + 6)}px`;
+              popoverEl.style.maxHeight = `${Math.max(160, Math.min(360, Math.floor(spaceAbove - 6)))}px`;
+          }
+      };
+
+      const close = () => {
+          if (!isOpen) return;
+          isOpen = false;
+          isPointerInList = false;
+          triggerBtn?.classList.remove("is-open");
+          popoverEl.classList.remove("is-visible");
+          popoverEl.style.display = "none";
+      };
+
+      const open = () => {
+          if (!isCatalogMode && sourceBuckets.length === 0) return;
+          if (isOpen) {
+              close();
+              return;
+          }
+          if (isCatalogMode) {
+              openPinnedCodes = [...getSortedCodes(includedSet), ...getSortedCodes(excludedSet)];
+              pendingSourceRerender = false;
+          }
+          renderQuickChips();
+          renderList();
+          syncUI();
+          isOpen = true;
+          triggerBtn?.classList.add("is-open");
+          popoverEl.style.display = "flex";
+          reposition();
+          requestAnimationFrame(() => {
+              if (isOpen) popoverEl.classList.add("is-visible");
+          });
+          if (typeof onOpen === "function") onOpen();
+      };
+
+      const toggleInclude = (code) => {
+          if (!code) return;
+          if (includedSet.has(code)) {
+              includedSet.delete(code);
+          } else {
+              excludedSet.delete(code);
+              includedSet.add(code);
+          }
+          syncUI();
+          onChange();
+      };
+
+      const toggleExclude = (code) => {
+          if (!code) return;
+          if (excludedSet.has(code)) {
+              excludedSet.delete(code);
+          } else {
+              includedSet.delete(code);
+              excludedSet.add(code);
+          }
+          syncUI();
+          onChange();
+      };
+
+      const clearAll = () => {
+          if (includedSet.size === 0 && excludedSet.size === 0) return;
+          includedSet.clear();
+          excludedSet.clear();
+          syncUI();
+          onChange();
+      };
+
+      const listenerOpts = signal ? { signal } : undefined;
+      const passiveOpts = signal ? { passive: true, signal } : { passive: true };
+
+      headerEl?.addEventListener("click", (e) => {
+          if (resetBtn && (e.target === resetBtn || resetBtn.contains(e.target))) return;
+          e.preventDefault();
+          e.stopPropagation();
+          open();
+      }, listenerOpts);
+
+      resetBtn?.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          clearAll();
+      }, listenerOpts);
+
+      clearBtn?.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          clearAll();
+      }, listenerOpts);
+
+      scanBtn?.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof onScanClick === "function") onScanClick();
+      }, listenerOpts);
+
+      listEl?.addEventListener("mouseenter", () => { isPointerInList = true; }, listenerOpts);
+      listEl?.addEventListener("mouseleave", () => {
+          isPointerInList = false;
+          if (pendingSourceRerender && isOpen && !searchQuery.trim()) {
+              pendingSourceRerender = false;
+              openPinnedCodes = [...getSortedCodes(includedSet), ...getSortedCodes(excludedSet)];
+              renderQuickChips();
+              renderList();
+              syncUI();
+          }
+      }, listenerOpts);
+
+      listEl?.addEventListener("click", (e) => {
+          const excBtn = e.target.closest(".cf-lang-exc-btn");
+          if (excBtn) {
+              e.stopPropagation();
+              toggleExclude(excBtn.dataset.code);
+              return;
+          }
+          const row = e.target.closest(".cf-lang-row");
+          if (row) toggleInclude(row.dataset.code);
+      }, listenerOpts);
+
+      listEl?.addEventListener("contextmenu", (e) => {
+          const row = e.target.closest(".cf-lang-row");
+          if (!row) return;
+          e.preventDefault();
+          toggleExclude(row.dataset.code);
+      }, listenerOpts);
+
+      chipsEl?.addEventListener("click", (e) => {
+          const chip = e.target.closest(".cf-lang-chip");
+          if (!chip) return;
+          e.stopPropagation();
+          toggleExclude(chip.dataset.code);
+      }, listenerOpts);
+
+      if (searchInput) {
+          searchInput.addEventListener("input", () => {
+              searchQuery = searchInput.value;
+              if (searchClear) searchClear.style.display = searchQuery ? "inline-flex" : "none";
+              if (!searchQuery.trim() && pendingSourceRerender) {
+                  pendingSourceRerender = false;
+                  openPinnedCodes = [...getSortedCodes(includedSet), ...getSortedCodes(excludedSet)];
+                  renderQuickChips();
+              }
+              renderList();
+          }, listenerOpts);
+          searchClear?.addEventListener("click", (e) => {
+              e.stopPropagation();
+              searchQuery = "";
+              searchInput.value = "";
+              searchClear.style.display = "none";
+              if (pendingSourceRerender) {
+                  pendingSourceRerender = false;
+                  openPinnedCodes = [...getSortedCodes(includedSet), ...getSortedCodes(excludedSet)];
+                  renderQuickChips();
+              }
+              renderList();
+              searchInput.focus();
+          }, listenerOpts);
+      }
+
+      document.addEventListener("mousedown", (e) => {
+          if (!isOpen) return;
+          const path = e.composedPath();
+          if (path.includes(popoverEl) || (headerEl && path.includes(headerEl))) return;
+          close();
+      }, listenerOpts);
+
+      scrollContainer?.addEventListener("scroll", () => {
+          if (isOpen) reposition();
+      }, passiveOpts);
+
+      renderQuickChips();
+      syncUI();
+
+      return {
+          syncUI,
+          open,
+          close,
+          isOpen: () => isOpen,
+          reposition,
+          onResize: () => {
+              if (isOpen) reposition();
+              if (includedSet.size > 0 || excludedSet.size > 0) syncUI();
+          },
+          getSortedCodes,
+          setSourceBuckets: (agg) => {
+              hasScannedSources = true;
+              scanState = "done";
+              applySourceBucketsData(agg);
+              if (isOpen) {
+                  if (isPointerInList || searchQuery.trim()) {
+                      pendingSourceRerender = true;
+                      syncUI();
+                  } else {
+                      openPinnedCodes = [...getSortedCodes(includedSet), ...getSortedCodes(excludedSet)];
+                      renderQuickChips();
+                      renderList();
+                      syncUI();
+                  }
+              } else {
+                  renderQuickChips();
+                  syncUI();
+              }
+          },
+          setScanState: (nextState, opts = {}) => {
+              scanState = nextState;
+              if (typeof opts.canScan === "boolean") scanCanRun = opts.canScan;
+              syncHeaderScanAndMeta(includedSet.size, excludedSet.size);
+          },
+          destroy: () => {
+              close();
+              popoverEl.remove();
+          }
+      };
+  }
 
   function createMiniPlayerController(options = {}) {
     const { root = document.body, rightSlotContent = null, onTrackChange = null, signal = null } = options;
@@ -39610,8 +44169,8 @@ shadowRoot.innerHTML = `
     modalContainer.querySelector = (sel) => shadowRoot.querySelector(sel);
     modalContainer.querySelectorAll = (sel) => shadowRoot.querySelectorAll(sel);
 
-    tracks.forEach((t, i) => t.originalIndex = i);
     const originalTracks = [...tracks];
+    const originalTracksByUri = new Map();
     let displayedTracks = [];
     let startIndex = 0;
     let pageSize;
@@ -39629,7 +44188,21 @@ shadowRoot.innerHTML = `
     let followedDataLoaded = false;
     let followedArtistIds = new Set();
 
-    const likedInit = await getLikedSongs();
+    let canModifyCurrentPlaylist = false;
+    let currentPlaylistDetails = null;
+    const canModifyPromise = URI.isPlaylistV1OrV2(currentUri)
+        ? Promise.all([
+            Spicetify.Platform.PlaylistAPI.getMetadata(currentUri),
+            Spicetify.Platform.UserAPI.getUser()
+        ]).then(([meta, user]) => {
+            currentPlaylistDetails = meta;
+            if (meta?.owner && user?.username && (meta.owner.username === user.username || meta.owner.uri?.includes(user.username))) {
+                canModifyCurrentPlaylist = true;
+            }
+        }).catch(() => {})
+        : Promise.resolve();
+
+    const [likedInit] = await Promise.all([getLikedSongs(), canModifyPromise]);
     let likedSongUris = new Set(likedInit.map(t => t.uri));
     let likedIsrcSet = await getLikedIsrcsSet(likedInit);
 
@@ -39640,13 +44213,23 @@ shadowRoot.innerHTML = `
         trashArtistsMap = JSON.parse(Spicetify.LocalStorage.get("TrashArtistList") || localStorage.getItem("TrashArtistList") || "{}");
     } catch(e) {}
 
-    tracks.forEach(track => {
+    let totalPlaylistDurationMs = 0;
+    tracks.forEach((track, idx) => {
+        track.originalIndex = idx;
+        if (track.uri && !originalTracksByUri.has(track.uri)) originalTracksByUri.set(track.uri, track);
         track.isRemovedByRange = false;
         track.isRemovedByKeyword = false;
+        track.isRemovedByStatus = false;
         track.isRemoved = false;
 
         const typeRaw = (track.albumType || track.album_type || track.track?.album?.album_type || 'album').toLowerCase();
         track.albumTypeFormatted = typeRaw === 'ep' ? 'EP' : typeRaw.charAt(0).toUpperCase() + typeRaw.slice(1);
+        const albumNameRaw = track.albumName || track.track?.album?.name || '';
+        const firstArtistLower = (track.artistName || track.artists?.[0]?.name || '').toLowerCase();
+        if (typeRaw === 'compilation' || firstArtistLower.includes('various artists')) track._resolvedReleaseType = 'compilation';
+        else if (typeRaw === 'ep' || ((typeRaw === 'single' || typeRaw === 'album') && /\bep\b/i.test(albumNameRaw))) track._resolvedReleaseType = 'ep';
+        else if (typeRaw === 'single') track._resolvedReleaseType = 'single';
+        else track._resolvedReleaseType = 'album';
         
         let isLiked = likedSongUris.has(track.uri);
         if (!isLiked && track.track?.external_ids?.isrc) {
@@ -39662,6 +44245,55 @@ shadowRoot.innerHTML = `
         track.trashedStr = isTrashed ? 'Yes' : 'No';
 
         track.explicitStr = track.explicit ? 'Explicit' : 'Clean';
+
+        const resolvedLang = resolveTrackLanguage(track);
+        track.isLangInstrumental = resolvedLang.isInstrumental;
+        track._langFilterKeys = resolvedLang.filterKeys;
+        track.languageFormatted = formatTrackLanguage(resolvedLang, { style: "full", maxLangs: 2 });
+        track.languageTooltip = isLocalTrackUri(track.uri)
+            ? "Local file (no Spotify language metadata)"
+            : getTrackLanguageTooltip(resolvedLang);
+        track.languageSortKey = getTrackLanguageSortKey(resolvedLang);
+
+        const rawTitle = track.songTitle || track.name || "";
+        track._searchTitle = rawTitle;
+        track._searchAlbum = albumNameRaw;
+        track._searchArtist = track.allArtists || track.artistName || track.artists?.map(a => a.name).join(", ") || "";
+        track._isLive = STRICT_LIVE_REGEX.test(rawTitle);
+        track._isRemix = STRICT_REMIX_REGEX.test(rawTitle);
+        track._isAcoustic = STRICT_ACOUSTIC_REGEX.test(rawTitle);
+        track._isInstrumental = STRICT_INSTRUMENTAL_REGEX.test(rawTitle) || resolvedLang.isInstrumental;
+        track._camelotKey = getCamelotKey(track.features);
+        track._artistIds = track.artistUris
+            ? track.artistUris.map(u => u.split(':')[2]).filter(Boolean)
+            : (track.artists ? track.artists.map(a => a.id || (a.uri ? a.uri.split(':')[2] : null)).filter(Boolean) : []);
+
+        track._durationNum = track.durationMs || 0;
+        totalPlaylistDurationMs += track._durationNum;
+        track._playCountNum = parseInt(track.playCount, 10) || 0;
+        track._playCountSortVal = getPlayCountSortValue(track);
+        track._popularityNum = track.popularity || 0;
+        track._globScrobNum = Math.max(0, track.scrobbles || 0);
+        track._persScrobNum = Math.max(0, track.personalScrobbles || 0);
+
+        if (track.releaseDate) {
+            const rd = new Date(track.releaseDate);
+            const rMs = rd.getTime();
+            track._releaseDateSortMs = Number.isNaN(rMs) ? NaN : rMs;
+            track._releaseDateTs = Number.isNaN(rMs) ? NaN : Date.UTC(rd.getUTCFullYear(), rd.getUTCMonth(), rd.getUTCDate());
+        } else {
+            track._releaseDateSortMs = NaN;
+            track._releaseDateTs = NaN;
+        }
+        if (track.addedAt) {
+            const ad = new Date(track.addedAt);
+            const aMs = ad.getTime();
+            track._addedAtSortMs = Number.isNaN(aMs) ? NaN : aMs;
+            track._addedAtTs = Number.isNaN(aMs) ? NaN : Date.UTC(ad.getFullYear(), ad.getMonth(), ad.getDate());
+        } else {
+            track._addedAtSortMs = NaN;
+            track._addedAtTs = NaN;
+        }
     });
 
     let currentColumnLayout = JSON.parse(localStorage.getItem(STORAGE_KEY_COLUMN_LAYOUT) || "null");
@@ -39717,6 +44349,20 @@ shadowRoot.innerHTML = `
     let cfAcousticMode = 'all';
     let cfInstrumentalMode = 'all';
     let cfReleaseTypes = new Set(['album', 'ep', 'single', 'compilation']);
+    let cfIncludedLanguages = new Set();
+    let cfExcludedLanguages = new Set();
+    let langPicker = null;
+    let cfFilterTimer = null;
+    let virtualArtTimer = null;
+    let activeTabName = 'filters';
+    let isTracklistDirty = true;
+    let isTracklistStatesDirty = false;
+    let activeTrackIndex = null;
+    let virtualLastStart = -1;
+    let virtualLastEnd = -1;
+    let virtualScrollTicking = false;
+    const VIRTUAL_THRESHOLD = 150;
+    const VIRTUAL_OVERSCAN = 12;
     let cfSelectedKeys = new Set();
     let cfPrimaryKeys = new Set();
     let cfHarmonicMode = false;
@@ -39757,13 +44403,23 @@ shadowRoot.innerHTML = `
 
     }
 
-    function updatePlaylistStats(isCalculating = false) {
+    function updatePlaylistStats(isCalculating = false, preCount = null, preDuration = null) {
         if (!modalContainer) return;
 
         const totalTracks = tracks.length;
-        const displayedTracksCount = tracks.filter(track => !track.isRemoved).length;
-        const totalDuration = calculateTotalDuration(tracks);
-        const displayedDuration = calculateTotalDuration(tracks.filter(track => !track.isRemoved));
+        let displayedTracksCount = preCount;
+        let displayedDuration = preDuration;
+        if (displayedTracksCount === null || displayedDuration === null) {
+            displayedTracksCount = 0;
+            displayedDuration = 0;
+            for (let i = 0; i < totalTracks; i++) {
+                const t = tracks[i];
+                if (!t.isRemoved) {
+                    displayedTracksCount++;
+                    displayedDuration += t._durationNum;
+                }
+            }
+        }
         const hasDeferred = activeNeedsDeferredPop || activeNeedsDeferredPersScrobble || activeNeedsDeferredGlobScrobble;
 
         const statsContainer = modalContainer.querySelector(".playlist-stats-container");
@@ -39780,7 +44436,7 @@ shadowRoot.innerHTML = `
                 <div style="width: 1px; height: 16px; background-color: rgba(255,255,255,0.2); margin: 0 12px;"></div>
                 <div style="display: flex; align-items: baseline; gap: 4px; color: #b3b3b3;">
                     <span style="display: inline-flex; align-items: center; justify-content: flex-end; min-width: 65px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff;">${durationDisplay}</span>
-                    <span style="font-size: 12px; font-weight: 500; opacity: 0.7;">/ ${formatTotalDuration(totalDuration)}</span>
+                    <span style="font-size: 12px; font-weight: 500; opacity: 0.7;">/ ${formatTotalDuration(totalPlaylistDurationMs)}</span>
                 </div>
             `;
         }
@@ -39869,27 +44525,35 @@ shadowRoot.innerHTML = `
         attemptLoad();
     }
 
-    function generateTableRows(tracksToDisplay) {
+    function generateTableRows(tracksToDisplay, rowOffset = startIndex) {
+        const visibleCols = currentColumnLayout.filter(col => (
+            col.visible &&
+            !(col.id === "popularity" && !fetchPop) &&
+            !(col.id === "scrobbles" && !fetchGlob) &&
+            !(col.id === "personalScrobbles" && !fetchPers)
+        ));
         return tracksToDisplay.map((track, index) => {
-            const displayedIndex = startIndex + index;
-            const originalIndex = track.originalIndex ?? originalTracks.findIndex(t => t.uri === track.uri);
+            const displayedIndex = rowOffset + index;
+            const originalIndex = track.originalIndex;
             const isPlaying = currentPlayingUri && track.uri === currentPlayingUri;
+            const isActive = activeTrackIndex === originalIndex;
 
-            let row = `<tr data-track-uri="${track.uri}" data-row-index="${originalIndex}" class="${track.isRemoved ? 'removed' : ''} ${isPlaying ? 'is-playing' : ''}">`;
+            let row = `<tr data-track-uri="${track.uri}" data-row-index="${originalIndex}" class="${track.isRemoved ? 'removed' : ''} ${isPlaying ? 'is-playing' : ''} ${isActive ? 'active' : ''}">`;
             
-            currentColumnLayout.filter(col => col.visible).forEach(col => {
-                if (col.id === "popularity" && !fetchPop) return;
-                if (col.id === "scrobbles" && !fetchGlob) return;
-                if (col.id === "personalScrobbles" && !fetchPers) return;
-
+            for (let c = 0; c < visibleCols.length; c++) {
+                const col = visibleCols[c];
                 if (col.id === "index") {
                     row += `<td class="sticky-col index-col">${displayedIndex + 1}</td>`;
                 } else if (col.id === "titleArtist") {
+                    const cachedImg = !isCompactMode ? getCachedSpotifyImage(track.uri) : null;
+                    const hasCachedImg = Boolean(cachedImg && cachedImg !== FALLBACK_COVER_URI);
+                    const imgSrc = hasCachedImg ? escapeHtml(cachedImg) : "/api/placeholder/40/40";
+                    const imgOp = hasCachedImg ? "1" : "0";
                     row += `
                     <td class="sticky-col title-col">
                         <div class="song-info">
                             <div class="main-image-container">
-                                <img aria-hidden="false" draggable="false" loading="eager" src="/api/placeholder/40/40" alt="" class="main-image-image2 main-trackList-rowImage" width="40" height="40" style="border-radius: 4px; opacity: 0;" data-track-uri="${track.uri}" />
+                                <img aria-hidden="false" draggable="false" loading="eager" src="${imgSrc}" alt="" class="main-image-image2 main-trackList-rowImage" width="40" height="40" style="border-radius: 4px; opacity: ${imgOp};" data-track-uri="${track.uri}" />
                             </div>
                             <div class="song-title-artist-wrapper">
                                 <span class="song-title text-overflow" title="${escapeHtml(track.songTitle || track.name)}">${escapeHtml(track.songTitle || track.name)}</span>
@@ -39909,7 +44573,7 @@ shadowRoot.innerHTML = `
                 } else if (col.id === "durationMs") {
                     row += `<td class="center-text" data-col="durationMs">${formatDuration(track.durationMs)}</td>`;
                 } else if (col.id === "playCount") {
-                    const pcVal = getPlayCountSortValue(track);
+                    const pcVal = track._playCountSortVal;
                     row += `<td class="center-text" data-col="playCount">${pcVal === null ? "N/A" : (pcVal === 0 ? "&lt;1,000" : Number(pcVal).toLocaleString())}</td>`;
                 } else if (col.id === "popularity") {
                     row += `<td class="center-text" data-col="popularity">${track.popularity !== null ? track.popularity : "N/A"}</td>`;
@@ -39930,6 +44594,8 @@ shadowRoot.innerHTML = `
                     row += `<td class="center-text" data-col="addedAt">${formatSpotifyDateAdded(track.addedAt)}</td>`;
                 } else if (col.id === "explicitStr") {
                     row += `<td class="center-text" data-col="explicitStr">${track.explicitStr}</td>`;
+                } else if (col.id === "languageFormatted") {
+                    row += `<td class="center-text" data-col="languageFormatted" title="${escapeHtml(track.languageTooltip || "")}"><span class="text-overflow">${escapeHtml(track.languageFormatted || "Unknown")}</span></td>`;
                 } else if (col.id === "features.tempo") {
                     row += `<td class="center-text" data-col="${col.id}">${track.features?.tempo ? Math.round(track.features.tempo) : "N/A"}</td>`;
                 } else if (col.id === "features.key") {
@@ -39953,7 +44619,7 @@ shadowRoot.innerHTML = `
                         </button>
                     </td>`;
                 }
-            });
+            }
 
             row += `</tr>`;
             return row;
@@ -39983,30 +44649,23 @@ shadowRoot.innerHTML = `
             displayedTracks = tracks.slice(startIndex, tracks.length);
         }
 
-        updateTable(displayedTracks);
-
         const playlistWrapper = modalContainer.querySelector(".playlist-wrapper");
         if (playlistWrapper) {
             if (direction === 'down') {
                 playlistWrapper.scrollTop = 0;
             } else if (direction === 'up') {
-                playlistWrapper.scrollTop = playlistWrapper.scrollHeight;
+                playlistWrapper.scrollTop = Math.max(0, displayedTracks.length * (isCompactMode ? 35 : 56));
             }
+        }
+        updateTable(displayedTracks);
+        if (playlistWrapper && direction === 'up') {
+            playlistWrapper.scrollTop = playlistWrapper.scrollHeight;
+            renderVirtualWindow(false);
         }
     }
 
-    function generateLoadMoreRow(direction) {
-        const row = document.createElement("tr");
-        row.className = `load-more-row load-more-row-${direction}`;
-        row.innerHTML = `<td colspan="100%" class="load-more-cell">. . . Load More . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . Load More . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . Load More . . .</td>`;
-
-        row.addEventListener("click", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            loadMore(direction);
-        });
-
-        return row;
+    function generateLoadMoreRowHtml(direction) {
+        return `<tr class="load-more-row load-more-row-${direction}"><td colspan="100%" class="load-more-cell">. . . Load More . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . Load More . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . Load More . . .</td></tr>`;
     }
 
     function sortTracks(tracksToSort, sortKey, direction) {
@@ -40017,15 +44676,27 @@ shadowRoot.innerHTML = `
             return sortedTracks.sort((a, b) => direction === 'ascending' ? a.originalIndex - b.originalIndex : b.originalIndex - a.originalIndex);
         }
 
+        if (sortKey === 'languageFormatted') {
+            return sortedTracks.sort((a, b) => {
+                const keyA = a.languageSortKey !== undefined ? a.languageSortKey : getTrackLanguageSortKey(a);
+                const keyB = b.languageSortKey !== undefined ? b.languageSortKey : getTrackLanguageSortKey(b);
+                if (keyA === null && keyB === null) return 0;
+                if (keyA === null) return 1;
+                if (keyB === null) return -1;
+                return direction === 'ascending' ? keyA.localeCompare(keyB) : keyB.localeCompare(keyA);
+            });
+        }
+
         const isStringField = ['songTitle', 'allArtists', 'albumName', 'albumTypeFormatted', 'likedStr', 'trashedStr', 'explicitStr', 'features.key'].includes(sortKey);
+        const dotIdx = sortKey.indexOf('.');
+        const featKey = dotIdx > -1 ? sortKey.slice(dotIdx + 1) : null;
 
         sortedTracks.sort((a, b) => {
-            let valueA = sortKey.includes('.') ? sortKey.split('.').reduce((o, k) => (o || {})[k], a) : a[sortKey];
-            let valueB = sortKey.includes('.') ? sortKey.split('.').reduce((o, k) => (o || {})[k], b) : b[sortKey];
-
             if (sortKey === 'releaseDate' || sortKey === 'trueReleaseDate' || sortKey === 'addedAt') {
-                const dateA = valueA ? new Date(valueA).getTime() : (direction === 'ascending' ? Infinity : -Infinity);
-                const dateB = valueB ? new Date(valueB).getTime() : (direction === 'ascending' ? Infinity : -Infinity);
+                const rawA = sortKey === 'releaseDate' ? a._releaseDateSortMs : (sortKey === 'addedAt' ? a._addedAtSortMs : (a.trueReleaseDate ? new Date(a.trueReleaseDate).getTime() : NaN));
+                const rawB = sortKey === 'releaseDate' ? b._releaseDateSortMs : (sortKey === 'addedAt' ? b._addedAtSortMs : (b.trueReleaseDate ? new Date(b.trueReleaseDate).getTime() : NaN));
+                const dateA = Number.isNaN(rawA) ? (direction === 'ascending' ? Infinity : -Infinity) : rawA;
+                const dateB = Number.isNaN(rawB) ? (direction === 'ascending' ? Infinity : -Infinity) : rawB;
                 
                 if (dateA !== dateB) {
                     return direction === 'ascending' ? dateA - dateB : dateB - dateA;
@@ -40047,14 +44718,17 @@ shadowRoot.innerHTML = `
                 return direction === 'ascending' ? trackNumA - trackNumB : trackNumB - trackNumA;
             }
 
+            if (sortKey === 'playCount') {
+                return compareNullableNumeric(a._playCountSortVal ?? getPlayCountSortValue(a), b._playCountSortVal ?? getPlayCountSortValue(b), direction === 'ascending');
+            }
+
+            let valueA = featKey ? a.features?.[featKey] : a[sortKey];
+            let valueB = featKey ? b.features?.[featKey] : b[sortKey];
+
             if (isStringField) {
                 valueA = (valueA === null || valueA === undefined) ? "" : String(valueA);
                 valueB = (valueB === null || valueB === undefined) ? "" : String(valueB);
                 return direction === 'ascending' ? valueA.localeCompare(valueB) : valueB.localeCompare(valueA);
-            }
-
-            if (sortKey === 'playCount') {
-                return compareNullableNumeric(getPlayCountSortValue(a), getPlayCountSortValue(b), direction === 'ascending');
             }
 
             const parseSortNum = (val) => {
@@ -40072,78 +44746,106 @@ shadowRoot.innerHTML = `
 
     let tableBody;
 
-    function setupIntersectionObserver() {
-        if (observer) {
-            observer.disconnect();
+    function loadVisibleAlbumArt() {
+        if (!tableBody || isCompactMode || activeTabName !== 'tracklist') return;
+        const imgs = tableBody.querySelectorAll('img[data-track-uri]');
+        for (let i = 0; i < imgs.length; i++) {
+            const img = imgs[i];
+            if (img.style.opacity === '1' || img.dataset.loading === '1') continue;
+            const track = originalTracksByUri.get(img.dataset.trackUri);
+            if (track) {
+                img.dataset.loading = '1';
+                loadAlbumArt(track, img);
+            }
         }
-    
-        const observerCallback = (entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const row = entry.target;
-                    const img = row.querySelector('img[data-track-uri]');
-                    if (!img) return;
-    
-                    const trackUri = img.dataset.trackUri;
-                    const track = originalTracks.find(t => t.uri === trackUri);
-                    if (track) {
-                        loadAlbumArt(track, img);
-                    }
-                }
-            });
-        };
-    
-        observer = new IntersectionObserver(observerCallback, {
-            root: modalContainer.querySelector('.playlist-wrapper'),
-            rootMargin: '1200px 0px',
-            threshold: 0.1
-        });
-        
-        if(tableBody) {
-            const allRows = tableBody.querySelectorAll('tr[data-track-uri]');
-            allRows.forEach(row => {
-                observer.observe(row);
-            });
-            
-            const visibleImages = tableBody.querySelectorAll('img[data-track-uri][style="opacity: 0;"]');
-            visibleImages.forEach(img => {
-                const trackUri = img.dataset.trackUri;
-                const track = originalTracks.find(t => t.uri === trackUri);
-                if (track) {
-                    loadAlbumArt(track, img);
-                }
-            });
+    }
+
+    function scheduleVisibleAlbumArt(delayMs = 60) {
+        clearTimeout(virtualArtTimer);
+        if (isCompactMode || activeTabName !== 'tracklist') return;
+        if (delayMs <= 0) {
+            loadVisibleAlbumArt();
+        } else {
+            virtualArtTimer = setTimeout(loadVisibleAlbumArt, delayMs);
+        }
+    }
+
+    function renderVirtualWindow(force = false) {
+        if (!tableBody || activeTabName !== 'tracklist') return;
+        const total = displayedTracks.length;
+        const useVirtual = total > VIRTUAL_THRESHOLD;
+        let vStart = 0;
+        let vEnd = total;
+        const rowH = isCompactMode ? 35 : 56;
+        if (useVirtual) {
+            const pw = modalContainer.querySelector('.playlist-wrapper');
+            const scrollTop = pw ? pw.scrollTop : 0;
+            const viewH = (pw && pw.clientHeight > 0) ? pw.clientHeight : 600;
+            vStart = Math.max(0, Math.floor(scrollTop / rowH) - VIRTUAL_OVERSCAN);
+            vEnd = Math.min(total, Math.ceil((scrollTop + viewH) / rowH) + VIRTUAL_OVERSCAN);
+        }
+        if (!force && vStart === virtualLastStart && vEnd === virtualLastEnd) return;
+        virtualLastStart = vStart;
+        virtualLastEnd = vEnd;
+
+        const colSpan = modalContainer.querySelectorAll('.tracklist-table thead th').length || 1;
+        let html = "";
+        if (!isFirstLoad) html += generateLoadMoreRowHtml("up");
+        if (useVirtual && vStart > 0) {
+            const topH = vStart * rowH;
+            html += `<tr class="cf-virtual-spacer" style="height: ${topH}px;"><td colspan="${colSpan}" style="height: ${topH}px;"></td></tr>`;
+        }
+        html += generateTableRows(useVirtual ? displayedTracks.slice(vStart, vEnd) : displayedTracks, startIndex + vStart);
+        if (useVirtual && vEnd < total) {
+            const botH = (total - vEnd) * rowH;
+            html += `<tr class="cf-virtual-spacer" style="height: ${botH}px;"><td colspan="${colSpan}" style="height: ${botH}px;"></td></tr>`;
+        }
+        if (!isLastLoad) html += generateLoadMoreRowHtml("down");
+        tableBody.innerHTML = html;
+        scheduleVisibleAlbumArt(force ? 0 : 70);
+    }
+
+    function syncVisibleRowRemovedStates() {
+        if (!tableBody || activeTabName !== 'tracklist') return;
+        const rows = tableBody.querySelectorAll('tr[data-row-index]');
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            const idx = parseInt(row.dataset.rowIndex, 10);
+            const track = originalTracks[idx];
+            if (!track) continue;
+            const isRem = Boolean(track.isRemoved);
+            if (row.classList.contains('removed') !== isRem) {
+                row.classList.toggle('removed', isRem);
+                const btn = row.querySelector('.remove-button');
+                if (btn) btn.innerHTML = isRem ? restoreIconSVG : removeIconSVG;
+            }
         }
     }
 
     function updateTable(updatedTracks) {
-        if(!tableBody) return;
-        tableBody.innerHTML = generateTableRows(updatedTracks);
-        setupIntersectionObserver();
-
-        const existingTopRow = modalContainer.querySelector(".load-more-row-up");
-        const existingBottomRow = modalContainer.querySelector(".load-more-row-down");
-        if (existingTopRow) existingTopRow.remove();
-        if (existingBottomRow) existingBottomRow.remove();
-
-        const styleElement = modalContainer.querySelector(".custom-filter-load-more-style") || document.createElement("style");
-        styleElement.className = "custom-filter-load-more-style";
-
-        if (!isFirstLoad) {
-            const topLoadMoreRow = generateLoadMoreRow("up");
-            const firstRow = tableBody.firstChild;
-            if (firstRow) {
-                tableBody.insertBefore(topLoadMoreRow, firstRow);
-            } else {
-                tableBody.appendChild(topLoadMoreRow);
-            }
+        if (updatedTracks) displayedTracks = updatedTracks;
+        isTracklistDirty = true;
+        isTracklistStatesDirty = false;
+        virtualLastStart = -1;
+        virtualLastEnd = -1;
+        if (activeTabName === 'tracklist' && tableBody) {
+            renderVirtualWindow(true);
+            isTracklistDirty = false;
         }
+        updatePlaylistStats();
+    }
 
-        if (!isLastLoad) {
-            const bottomLoadMoreRow = generateLoadMoreRow("down");
-            tableBody.appendChild(bottomLoadMoreRow);
-        }
-      updatePlaylistStats();
+    function getTrackRangeValue(track, filterType, featName = null) {
+        if (filterType === 'releaseDate') return track._releaseDateTs;
+        if (filterType === 'addedAt') return track._addedAtTs;
+        if (filterType === 'durationMs') return track._durationNum;
+        if (filterType === 'playCount') return track._playCountNum;
+        if (filterType === 'popularity') return track._popularityNum;
+        if (filterType === 'globalScrobbles') return track._globScrobNum;
+        if (filterType === 'personalScrobbles') return track._persScrobNum;
+        if (featName) return track.features?.[featName] ?? 0;
+        if (filterType.startsWith('features.')) return track.features?.[filterType.slice(9)] ?? 0;
+        return 0;
     }
 
     function calculateMinMax(tracks, filterType) {
@@ -40151,67 +44853,47 @@ shadowRoot.innerHTML = `
         if (filterType === 'globalScrobbles' && !fetchGlob) return { min: 0, max: 1000000000, visualMin: 0, visualMax: 1000000000, isLog: true };
         if (filterType === 'personalScrobbles' && !fetchPers) return { min: 0, max: 1000000, visualMin: 0, visualMax: 1000000, isLog: true };
         if (tracks.length === 0) return { min: 0, max: 0, visualMin: 0, visualMax: 0, isLog: false };
-        
-        let values = [];
-        
-        if (filterType === 'releaseDate' || filterType === 'addedAt') {
-            for (const track of tracks) {
-                if (track[filterType]) {
-                    const d = new Date(track[filterType]);
-                    let ts;
-                    if (filterType === 'releaseDate') {
-                        ts = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-                    } else {
-                        ts = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-                    }
-                    if (!isNaN(ts)) values.push(ts);
-                }
-            }
-            if (values.length === 0) {
-                const now = new Date();
-                const min = Date.UTC(now.getFullYear() - 5, 0, 1);
-                const max = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-                return { min, max, visualMin: min, visualMax: max, isLog: false };
-            }
-        } else if (filterType === 'durationMs') {
-            for (const track of tracks) {
-                values.push(track.durationMs || 0);
-            }
-        } else {
-            for (const track of tracks) {
-                let val = 0;
-                if (filterType === 'playCount') val = (parseInt(track.playCount) || 0);
-                else if (filterType === 'popularity') val = (track.popularity || 0);
-                else if (filterType === 'globalScrobbles') val = Math.max(0, track.scrobbles || 0);
-                else if (filterType === 'personalScrobbles') val = Math.max(0, track.personalScrobbles || 0);
-                else if (filterType.startsWith('features.')) {
-                    const feat = filterType.split('.')[1];
-                    val = track.features?.[feat] ?? 0;
-                }
+
+        const isDate = filterType === 'releaseDate' || filterType === 'addedAt';
+        const featName = filterType.startsWith('features.') ? filterType.slice(9) : null;
+        const values = [];
+        let min = Infinity;
+        let max = -Infinity;
+
+        for (let i = 0; i < tracks.length; i++) {
+            const val = getTrackRangeValue(tracks[i], filterType, featName);
+            if (!Number.isNaN(val)) {
                 values.push(val);
+                if (val < min) min = val;
+                if (val > max) max = val;
             }
         }
-        
-        if (values.length === 0) return { min: 0, max: 0, visualMin: 0, visualMax: 0, isLog: false };
-        
-        let min = Math.min(...values);
-        let max = Math.max(...values);
+
+        if (values.length === 0) {
+            if (isDate) {
+                const now = new Date();
+                const dMin = Date.UTC(now.getFullYear() - 5, 0, 1);
+                const dMax = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+                return { min: dMin, max: dMax, visualMin: dMin, visualMax: dMax, isLog: false };
+            }
+            return { min: 0, max: 0, visualMin: 0, visualMax: 0, isLog: false };
+        }
+
         let visualMin = min;
         let visualMax = max;
-        
-        const isLog = ['playCount', 'globalScrobbles', 'personalScrobbles'].includes(filterType);
-        
-        if (!isLog && ['durationMs', 'releaseDate', 'addedAt'].includes(filterType) && values.length > 10) {
+        const isLog = filterType === 'playCount' || filterType === 'globalScrobbles' || filterType === 'personalScrobbles';
+
+        if (!isLog && (isDate || filterType === 'durationMs') && values.length > 10) {
             values.sort((a, b) => a - b);
-            let p02 = values[Math.floor(values.length * 0.02)];
-            let p98 = values[Math.floor(values.length * 0.98)];
-            let range = max - min;
+            const p02 = values[Math.floor(values.length * 0.02)];
+            const p98 = values[Math.floor(values.length * 0.98)];
+            const range = max - min;
             if (range > 0) {
                 if (p02 - min > range * 0.15) visualMin = p02;
                 if (max - p98 > range * 0.15) visualMax = p98;
             }
         }
-        
+
         return { min, max, visualMin, visualMax, isLog };
     }
 
@@ -40315,6 +44997,36 @@ shadowRoot.innerHTML = `
                     cfReleaseTypes = new Set(['album', 'ep', 'single', 'compilation']);
                     modalContainer.querySelectorAll('#cf-release-types .pill-btn').forEach(b => b.classList.add('active'));
                     debouncedUpdateTrackFilters();
+                }
+            });
+        }
+
+        if (cfIncludedLanguages.size > 0) {
+            const incCodes = langPicker ? langPicker.getSortedCodes(cfIncludedLanguages) : Array.from(cfIncludedLanguages);
+            const incNames = incCodes.map(c => getLanguageDisplayName(c, "full"));
+            const shown = incNames.length > 3 ? `${incNames.slice(0, 3).join(', ')} +${incNames.length - 3}` : incNames.join(', ');
+            badges.push({
+                text: `Language: ${escapeHtml(shown)}`,
+                title: incNames.length > 3 ? `Include: ${incNames.join(', ')}` : undefined,
+                clear: () => {
+                    cfIncludedLanguages.clear();
+                    langPicker?.syncUI();
+                    updateTrackFilters();
+                }
+            });
+        }
+
+        if (cfExcludedLanguages.size > 0) {
+            const excCodes = langPicker ? langPicker.getSortedCodes(cfExcludedLanguages) : Array.from(cfExcludedLanguages);
+            const excNames = excCodes.map(c => getLanguageDisplayName(c, "full"));
+            const shown = excNames.length > 3 ? `${excNames.slice(0, 3).join(', ')} +${excNames.length - 3}` : excNames.join(', ');
+            badges.push({
+                text: `Exclude Language: ${escapeHtml(shown)}`,
+                title: excNames.length > 3 ? `Exclude: ${excNames.join(', ')}` : undefined,
+                clear: () => {
+                    cfExcludedLanguages.clear();
+                    langPicker?.syncUI();
+                    updateTrackFilters();
                 }
             });
         }
@@ -40436,6 +45148,7 @@ shadowRoot.innerHTML = `
             badges.forEach(b => {
                 const badge = document.createElement("span");
                 badge.className = "summary-badge";
+                if (b.title) badge.title = b.title;
                 badge.innerHTML = `${b.text} <span class="badge-remove" style="margin-left: 6px; cursor: pointer; opacity: 0.7;" title="Remove Filter">&times;</span>`;
                 const removeBtn = badge.querySelector('.badge-remove');
                 removeBtn.addEventListener('click', () => { b.clear(); });
@@ -40447,6 +45160,7 @@ shadowRoot.innerHTML = `
     }
 
     async function updateTrackFilters() {
+        updateSummary();
         if (isUpdatingFiltersAsync) {
             pendingFilterUpdateAsync = true;
             return;
@@ -40467,7 +45181,7 @@ shadowRoot.innerHTML = `
         localStorage.setItem(STORAGE_KEY_MATCH_WHOLE_WORD, matchWholeWord);
 
         clearTimeout(calculationTimeout);
-        if (cfRemoveDuplicates || cfOnePerArtist || cfScrobbleMode !== 'all' || cfLikedMode !== 'all' || cfFollowedMode !== 'all' || cfRemoveTrashed) {
+        if (cfRemoveDuplicates || cfOnePerArtist || (cfFollowedMode !== 'all' && !followedDataLoaded)) {
             calculationTimeout = setTimeout(() => {
                 if (isUpdatingFiltersAsync) {
                     updatePlaylistStats(true);
@@ -40481,226 +45195,168 @@ shadowRoot.innerHTML = `
             followedDataLoaded = true;
         }
 
+        const allRangeBlocks = modalContainer.querySelectorAll('.range-filter-block');
         activeRanges = {};
+        const activeRangeChecks = [];
+        let needsDeferredPop = false;
+        let needsDeferredPersScrobble = false;
+        let needsDeferredGlobScrobble = false;
+
         if (rangeFilterEnabled) {
-            modalContainer.querySelectorAll('.range-filter-block').forEach(block => {
+            for (let b = 0; b < allRangeBlocks.length; b++) {
+                const block = allRangeBlocks[b];
                 const type = block.dataset.filterType;
                 const isDeferred = block.dataset.deferred === 'true';
-                
+
                 if (isDeferred) {
-                    const inputMin = block.querySelector('.min-val');
-                    const inputMax = block.querySelector('.max-val');
-                    const minStr = inputMin.value.trim();
-                    const maxStr = inputMax.value.trim();
-                    
+                    const minStr = block.querySelector('.min-val').value.trim();
+                    const maxStr = block.querySelector('.max-val').value.trim();
                     if (minStr !== "" || maxStr !== "") {
                         activeRanges[type] = {
                             min: minStr !== "" ? parseFormattedNumber(minStr) : 0,
                             max: maxStr !== "" ? parseFormattedNumber(maxStr) : Infinity
                         };
+                        if (type === 'popularity' && !fetchPop) needsDeferredPop = true;
+                        else if (type === 'globalScrobbles' && !fetchGlob) needsDeferredGlobScrobble = true;
+                        else if (type === 'personalScrobbles' && !fetchPers) needsDeferredPersScrobble = true;
                     }
                 } else {
-                    if (block.style.opacity === '0.5') return;
+                    if (block.dataset.disabled === 'true' || block.style.opacity === '0.5') continue;
                     const sMin = block.querySelector('.slider-min');
                     const sMax = block.querySelector('.slider-max');
-                    
                     const rawMin = parseFloat(block.dataset.rawMin);
                     const rawMax = parseFloat(block.dataset.rawMax);
                     const currentMin = parseFloat(sMin.dataset.realValue);
                     const currentMax = parseFloat(sMax.dataset.realValue);
-                    
                     if (currentMin > rawMin || currentMax < rawMax) {
-                        activeRanges[type] = {
+                        activeRanges[type] = { min: currentMin, max: currentMax };
+                        activeRangeChecks.push({
+                            type,
+                            feat: type.startsWith("features.") ? type.slice(9) : null,
                             min: currentMin,
                             max: currentMax
-                        };
+                        });
                     }
                 }
-            });
+            }
         }
 
-        const nowMs = Date.now();
-        let needsDeferredPop = false;
-        let needsDeferredPersScrobble = false;
-        let needsDeferredGlobScrobble = false;
+        const hasRangeChecks = activeRangeChecks.length > 0;
+        const hasTitleAlbumKw = keywordFilterEnabled && titleAlbumKeywords.size > 0 && (filterTitle || filterAlbum);
+        const hasArtistKw = keywordFilterEnabled && artistKeywords.size > 0 && filterArtist;
+        const titleAlbumRegexes = hasTitleAlbumKw
+            ? [...titleAlbumKeywords].map(k => new RegExp(matchWholeWord ? `\\b${escapeRegExp(k)}\\b` : escapeRegExp(k), "i"))
+            : null;
+        const artistRegexes = hasArtistKw
+            ? [...artistKeywords].map(k => new RegExp(matchWholeWord ? `\\b${escapeRegExp(k)}\\b` : escapeRegExp(k), "i"))
+            : null;
+        const hasAnyVersionFilter = cfLiveMode !== 'all' || cfRemixMode !== 'all' || cfAcousticMode !== 'all' || cfInstrumentalMode !== 'all';
+        const hasVersionOnly = cfLiveMode === 'require' || cfRemixMode === 'require' || cfAcousticMode === 'require' || cfInstrumentalMode === 'require';
+        const hasReleaseTypeFilter = cfReleaseTypes.size > 0 && cfReleaseTypes.size < 4;
+        const hasIncLang = cfIncludedLanguages.size > 0;
+        const hasExcLang = cfExcludedLanguages.size > 0;
+        const hasKeyFilter = cfSelectedKeys.size > 0;
 
-        tracks.forEach((track) => {
-            track.isRemovedByRange = false;
-            track.isRemovedByKeyword = false;
-            track.isRemovedByStatus = false;
+        let survivingTracks = [];
+        for (let i = 0; i < tracks.length; i++) {
+            const track = tracks[i];
+            let remRange = false;
+            let remKw = false;
+            let remStatus = false;
 
-            if (rangeFilterEnabled) {
-                for (const [type, limits] of Object.entries(activeRanges)) {
-                    if (type === 'popularity' && !fetchPop) {
-                        needsDeferredPop = true;
-                        continue;
-                    }
-                    if (type === 'globalScrobbles' && !fetchGlob) {
-                        needsDeferredGlobScrobble = true;
-                        continue;
-                    }
-                    if (type === 'personalScrobbles' && !fetchPers) {
-                        needsDeferredPersScrobble = true;
-                        continue;
-                    }
-
-                    let trackValue = 0;
-                    let hasValue = true;
-
-                    if (type === 'releaseDate' || type === 'addedAt') {
-                        if (!track[type]) {
-                            hasValue = false;
-                        } else {
-                            const trackDate = new Date(track[type]);
-                            if (type === 'releaseDate') {
-                                trackValue = Date.UTC(trackDate.getUTCFullYear(), trackDate.getUTCMonth(), trackDate.getUTCDate());
-                            } else {
-                                trackValue = Date.UTC(trackDate.getFullYear(), trackDate.getMonth(), trackDate.getDate());
-                            }
-                            if (isNaN(trackValue)) hasValue = false;
-                        }
-                    } else if (type === 'durationMs') {
-                        trackValue = track.durationMs || 0;
-                    } else if (type === 'playCount') {
-                        trackValue = parseInt(track.playCount, 10) || 0;
-                    } else if (type === 'popularity') {
-                        trackValue = track.popularity || 0;
-                    } else if (type === 'globalScrobbles') {
-                        trackValue = Math.max(0, track.scrobbles || 0);
-                    } else if (type === 'personalScrobbles') {
-                        trackValue = Math.max(0, track.personalScrobbles || 0);
-                    } else if (type.startsWith("features.")) {
-                        const feat = type.split('.')[1];
-                        trackValue = track.features?.[feat] ?? 0;
-                    }
-
-                    if (!hasValue || isNaN(trackValue) || trackValue < limits.min || trackValue > limits.max) {
-                        track.isRemovedByRange = true;
+            if (hasRangeChecks) {
+                for (let r = 0; r < activeRangeChecks.length; r++) {
+                    const rc = activeRangeChecks[r];
+                    const val = getTrackRangeValue(track, rc.type, rc.feat);
+                    if (Number.isNaN(val) || val < rc.min || val > rc.max) {
+                        remRange = true;
                         break;
                     }
                 }
             }
-    
-            if (keywordFilterEnabled && !track.isRemovedByRange) {
-                if (titleAlbumKeywords.size === 0 && artistKeywords.size === 0) {
-                    track.isRemovedByKeyword = false;
-                } else {
-                    const titleAlbumMatch =
-                        titleAlbumKeywords.size === 0
-                            ? null
-                            : [...titleAlbumKeywords].some((keyword) => {
-                                const regex = matchWholeWord
-                                    ? new RegExp(`\\b${escapeRegExp(keyword)}\\b`, "i")
-                                    : new RegExp(escapeRegExp(keyword), "i");
-                                return (
-                                    (filterTitle && regex.test(track.songTitle || track.name || "")) ||
-                                    (filterAlbum && regex.test(track.albumName || track.track?.album?.name || ""))
-                                );
-                            });
-    
-                    const artistMatch =
-                        artistKeywords.size === 0
-                            ? null
-                            : [...artistKeywords].some((keyword) => {
-                                const regex = matchWholeWord
-                                    ? new RegExp(`\\b${escapeRegExp(keyword)}\\b`, "i")
-                                    : new RegExp(escapeRegExp(keyword), "i");
-                                return filterArtist && regex.test(track.allArtists || track.artistName || track.artists?.map(a => a.name).join(", ") || "");
-                            });
-    
-                    if (keepMatching) {
-                        track.isRemovedByKeyword = !(
-                            (titleAlbumMatch === true || titleAlbumMatch === null) &&
-                            (artistMatch === true || artistMatch === null)
-                        );
-                    } else {
-                        track.isRemovedByKeyword =
-                            titleAlbumMatch === true || artistMatch === true;
+
+            if (!remRange && (titleAlbumRegexes || artistRegexes)) {
+                let taMatch = null;
+                if (titleAlbumRegexes) {
+                    taMatch = false;
+                    for (let k = 0; k < titleAlbumRegexes.length; k++) {
+                        const rx = titleAlbumRegexes[k];
+                        if ((filterTitle && rx.test(track._searchTitle)) || (filterAlbum && rx.test(track._searchAlbum))) {
+                            taMatch = true;
+                            break;
+                        }
                     }
+                }
+                let arMatch = null;
+                if (artistRegexes) {
+                    arMatch = false;
+                    for (let k = 0; k < artistRegexes.length; k++) {
+                        if (artistRegexes[k].test(track._searchArtist)) {
+                            arMatch = true;
+                            break;
+                        }
+                    }
+                }
+                remKw = keepMatching
+                    ? !((taMatch === true || taMatch === null) && (arMatch === true || arMatch === null))
+                    : (taMatch === true || arMatch === true);
+            }
+
+            if (!remRange && !remKw) {
+                if (hasAnyVersionFilter) {
+                    if ((cfLiveMode === 'exclude' && track._isLive) ||
+                        (cfRemixMode === 'exclude' && track._isRemix) ||
+                        (cfAcousticMode === 'exclude' && track._isAcoustic) ||
+                        (cfInstrumentalMode === 'exclude' && track._isInstrumental)) {
+                        remStatus = true;
+                    } else if (hasVersionOnly) {
+                        const matchedOnly =
+                            (cfLiveMode === 'require' && track._isLive) ||
+                            (cfRemixMode === 'require' && track._isRemix) ||
+                            (cfAcousticMode === 'require' && track._isAcoustic) ||
+                            (cfInstrumentalMode === 'require' && track._isInstrumental);
+                        if (!matchedOnly) remStatus = true;
+                    }
+                }
+
+                if (!remStatus && hasReleaseTypeFilter && !cfReleaseTypes.has(track._resolvedReleaseType)) {
+                    remStatus = true;
+                }
+
+                if (!remStatus && (hasIncLang || hasExcLang)) {
+                    const keys = track._langFilterKeys;
+                    if (hasExcLang && keys.some(k => cfExcludedLanguages.has(k))) remStatus = true;
+                    else if (hasIncLang && !keys.some(k => cfIncludedLanguages.has(k))) remStatus = true;
+                }
+
+                if (!remStatus && hasKeyFilter && (!track._camelotKey || !cfSelectedKeys.has(track._camelotKey))) {
+                    remStatus = true;
+                }
+
+                if (!remStatus && cfLikedMode !== 'all') {
+                    if (cfLikedMode === 'require' ? !track.isLiked : track.isLiked) remStatus = true;
+                }
+
+                if (!remStatus && cfExplicitMode !== 'all') {
+                    const isExplicit = Boolean(track.explicit);
+                    if (cfExplicitMode === 'require' ? !isExplicit : isExplicit) remStatus = true;
+                }
+
+                if (!remStatus && cfFollowedMode !== 'all') {
+                    const isAnyFollowed = track._artistIds.some(id => followedArtistIds.has(id));
+                    if (cfFollowedMode === 'require' ? !isAnyFollowed : isAnyFollowed) remStatus = true;
+                }
+
+                if (!remStatus && cfRemoveTrashed && track.isTrashed) {
+                    remStatus = true;
                 }
             }
 
-            if (!track.isRemovedByRange && !track.isRemovedByKeyword) {
-                const rawTrackName = track.songTitle || track.name || "";
-                const isLive = STRICT_LIVE_REGEX.test(rawTrackName);
-                const isRemix = STRICT_REMIX_REGEX.test(rawTrackName);
-                const isAcoustic = STRICT_ACOUSTIC_REGEX.test(rawTrackName);
-                const isInstrumental = STRICT_INSTRUMENTAL_REGEX.test(rawTrackName);
-
-                if (cfLiveMode === 'exclude' && isLive) track.isRemovedByStatus = true;
-                if (cfRemixMode === 'exclude' && isRemix) track.isRemovedByStatus = true;
-                if (cfAcousticMode === 'exclude' && isAcoustic) track.isRemovedByStatus = true;
-                if (cfInstrumentalMode === 'exclude' && isInstrumental) track.isRemovedByStatus = true;
-
-                if (!track.isRemovedByStatus) {
-                    const onlyReqs = [];
-                    if (cfLiveMode === 'require') onlyReqs.push(isLive);
-                    if (cfRemixMode === 'require') onlyReqs.push(isRemix);
-                    if (cfAcousticMode === 'require') onlyReqs.push(isAcoustic);
-                    if (cfInstrumentalMode === 'require') onlyReqs.push(isInstrumental);
-
-                    if (onlyReqs.length > 0 && !onlyReqs.some(Boolean)) {
-                        track.isRemovedByStatus = true;
-                    }
-                }
-
-                if (!track.isRemovedByStatus && cfReleaseTypes.size > 0 && cfReleaseTypes.size < 4) {
-                    const type = (track.albumType || track.album_type || track.track?.album?.album_type || 'album').toLowerCase();
-                    const albumName = (track.albumName || track.track?.album?.name || '').toLowerCase();
-                    const artist = (track.artistName || track.artists?.[0]?.name || '').toLowerCase();
-                    const isCompilation = type === 'compilation' || artist.includes('various artists');
-                    const hasEPInName = /\bep\b/i.test(albumName);
-                    
-                    let resolvedType = 'album';
-                    if (isCompilation) resolvedType = 'compilation';
-                    else if (type === 'ep' || ((type === 'single' || type === 'album') && hasEPInName)) resolvedType = 'ep';
-                    else if (type === 'single') resolvedType = 'single';
-                    
-                    if (!cfReleaseTypes.has(resolvedType)) {
-                        track.isRemovedByStatus = true;
-                    }
-                }
-
-                if (!track.isRemovedByStatus && cfSelectedKeys.size > 0) {
-                    const camelot = getCamelotKey(track.features);
-                    if (!camelot || !cfSelectedKeys.has(camelot)) {
-                        track.isRemovedByStatus = true;
-                    }
-                }
-
-                if (!track.isRemovedByStatus && cfLikedMode !== 'all') {
-                    let isLiked = likedSongUris.has(track.uri);
-                    if (!isLiked && track.track?.external_ids?.isrc) {
-                        if (likedIsrcSet.has(track.track.external_ids.isrc)) isLiked = true;
-                    }
-                    if (cfLikedMode === 'require' && !isLiked) track.isRemovedByStatus = true;
-                    if (cfLikedMode === 'exclude' && isLiked) track.isRemovedByStatus = true;
-                }
-
-                if (!track.isRemovedByStatus && cfExplicitMode !== 'all') {
-                    const isExplicit = !!track.explicit;
-                    if (cfExplicitMode === 'require' && !isExplicit) track.isRemovedByStatus = true;
-                    if (cfExplicitMode === 'exclude' && isExplicit) track.isRemovedByStatus = true;
-                }
-
-                if (!track.isRemovedByStatus && cfFollowedMode !== 'all') {
-                    let trackArtistIds = [];
-                    if (track.artistUris) trackArtistIds = track.artistUris.map(u => u.split(':')[2]);
-                    else if (track.artists) trackArtistIds = track.artists.map(a => a.id || (a.uri ? a.uri.split(':')[2] : null)).filter(Boolean);
-                    
-                    const isAnyFollowed = trackArtistIds.some(id => followedArtistIds.has(id));
-                    if (cfFollowedMode === 'require' && !isAnyFollowed) track.isRemovedByStatus = true;
-                    if (cfFollowedMode === 'exclude' && isAnyFollowed) track.isRemovedByStatus = true;
-                }
-
-                if (!track.isRemovedByStatus && cfRemoveTrashed) {
-                    if (trashSongsMap[track.uri]) track.isRemovedByStatus = true;
-                    if (!track.isRemovedByStatus && track.artistUris && track.artistUris.some(uri => trashArtistsMap[uri])) track.isRemovedByStatus = true;
-                }
-            }
-        });
-
-        let survivingTracks = tracks.filter(t => !t.isRemovedByRange && !t.isRemovedByKeyword && !t.isRemovedByStatus);
+            track.isRemovedByRange = remRange;
+            track.isRemovedByKeyword = remKw;
+            track.isRemovedByStatus = remStatus;
+            if (!remRange && !remKw && !remStatus) survivingTracks.push(track);
+        }
 
         if (cfScrobbleMode !== 'all' && survivingTracks.length > 0) {
             if (!fetchPers) {
@@ -40708,26 +45364,19 @@ shadowRoot.innerHTML = `
             } else {
                 const username = loadLastFmUsername();
                 if (username) {
-                    const validUris = new Set();
-                    survivingTracks.forEach(t => {
+                    const nextSurviving = [];
+                    for (let i = 0; i < survivingTracks.length; i++) {
+                        const t = survivingTracks[i];
                         const scrobbles = t.personalScrobbles || 0;
-                        if (cfScrobbleMode === 'require' && scrobbles > 0) validUris.add(t.uri);
-                        if (cfScrobbleMode === 'exclude' && scrobbles === 0) validUris.add(t.uri);
-                    });
-                    tracks.forEach(t => {
-                        if (!t.isRemovedByStatus && !t.isRemovedByRange && !t.isRemovedByKeyword && !validUris.has(t.uri)) {
-                            t.isRemovedByStatus = true;
-                        }
-                    });
-                    survivingTracks = survivingTracks.filter(t => validUris.has(t.uri));
+                        const keep = cfScrobbleMode === 'require' ? scrobbles > 0 : scrobbles === 0;
+                        if (keep) nextSurviving.push(t);
+                        else t.isRemovedByStatus = true;
+                    }
+                    survivingTracks = nextSurviving;
                 } else {
                     showNotification("Please set your Last.fm username in settings to filter by scrobbles.", true);
                     cfScrobbleMode = 'all';
-                    const scrobbleControl = modalContainer.querySelector('#cf-scrobble-control');
-                    if (scrobbleControl) {
-                        scrobbleControl.querySelectorAll('.segment-btn').forEach(b => b.classList.remove('active'));
-                        scrobbleControl.querySelector('[data-value="all"]').classList.add('active');
-                    }
+                    setSegmentedValue('cf-scrobble-control', 'all');
                 }
             }
         }
@@ -40738,35 +45387,30 @@ shadowRoot.innerHTML = `
             } else {
                 const { unique } = await deduplicateTracks(survivingTracks, true, false, () => {}, cfOnePerArtist ? 'filterOnePerArtist' : 'deduplicateOnly');
                 const uniqueSet = new Set(unique);
-                tracks.forEach(t => {
-                    if (!t.isRemovedByStatus && !t.isRemovedByRange && !t.isRemovedByKeyword && !uniqueSet.has(t)) {
-                        t.isRemovedByStatus = true;
-                    }
-                });
+                for (let i = 0; i < survivingTracks.length; i++) {
+                    if (!uniqueSet.has(survivingTracks[i])) survivingTracks[i].isRemovedByStatus = true;
+                }
                 survivingTracks = unique;
             }
         }
 
         if (cfOnePerArtist && survivingTracks.length > 0) {
             const artistBestTrack = new Map();
-            survivingTracks.forEach(track => {
+            for (let i = 0; i < survivingTracks.length; i++) {
+                const track = survivingTracks[i];
                 const rawArtist = track.artists?.[0]?.name || track.artistName || "Unknown Artist";
                 const artistKey = rawArtist.toLowerCase().trim();
                 const currentBest = artistBestTrack.get(artistKey);
-                const getScore = (t) => {
-                    if (t.playCount !== "N/A" && t.playCount != null) return Number(t.playCount);
-                    return t.popularity || 0; 
-                };
-                if (!currentBest || getScore(track) > getScore(currentBest)) {
-                    artistBestTrack.set(artistKey, track);
-                }
-            });
+                const score = (track.playCount !== "N/A" && track.playCount != null) ? Number(track.playCount) : (track.popularity || 0);
+                const bestScore = currentBest
+                    ? ((currentBest.playCount !== "N/A" && currentBest.playCount != null) ? Number(currentBest.playCount) : (currentBest.popularity || 0))
+                    : -Infinity;
+                if (!currentBest || score > bestScore) artistBestTrack.set(artistKey, track);
+            }
             const bestSet = new Set(artistBestTrack.values());
-            tracks.forEach(t => {
-                if (!t.isRemovedByStatus && !t.isRemovedByRange && !t.isRemovedByKeyword && !bestSet.has(t)) {
-                    t.isRemovedByStatus = true;
-                }
-            });
+            for (let i = 0; i < survivingTracks.length; i++) {
+                if (!bestSet.has(survivingTracks[i])) survivingTracks[i].isRemovedByStatus = true;
+            }
             survivingTracks = Array.from(bestSet);
         }
 
@@ -40774,76 +45418,71 @@ shadowRoot.innerHTML = `
         activeNeedsDeferredPersScrobble = needsDeferredPersScrobble;
         activeNeedsDeferredGlobScrobble = needsDeferredGlobScrobble;
 
-        tracks.forEach(track => {
-            const shouldRemove = track.isRemovedByRange || track.isRemovedByKeyword || track.isRemovedByStatus;
-            if (track.isRemoved !== shouldRemove) {
-                track.isRemoved = shouldRemove;
-            }
-        });
+        let survivingDurationMs = 0;
+        for (let i = 0; i < tracks.length; i++) {
+            const t = tracks[i];
+            const shouldRemove = t.isRemovedByRange || t.isRemovedByKeyword || t.isRemovedByStatus;
+            t.isRemoved = shouldRemove;
+            if (!shouldRemove) survivingDurationMs += t._durationNum;
+        }
 
-        const finalSurvivingTracks = tracks.filter(t => !t.isRemoved);
-
-        modalContainer.querySelectorAll('.range-filter-block').forEach(block => {
+        const gradientTargets = [];
+        for (let b = 0; b < allRangeBlocks.length; b++) {
+            const block = allRangeBlocks[b];
+            if (!block.updateGradient || block.dataset.deferred === 'true' || block.dataset.disabled === 'true') continue;
             const type = block.dataset.filterType;
-            if (!block.updateGradient || block.dataset.deferred === 'true' || block.dataset.disabled === 'true') return;
+            gradientTargets.push({
+                block,
+                type,
+                feat: type.startsWith("features.") ? type.slice(9) : null,
+                minVal: Infinity,
+                maxVal: -Infinity
+            });
+        }
 
-            if (finalSurvivingTracks.length === 0) {
-                let p1 = (parseInt(block.querySelector('.slider-min').value) / 1000) * 100;
+        if (survivingTracks.length === 0) {
+            for (let g = 0; g < gradientTargets.length; g++) {
+                const block = gradientTargets[g].block;
+                const p1 = (parseInt(block.querySelector('.slider-min').value, 10) / 1000) * 100;
                 block.updateGradient(p1, p1);
-                return;
             }
-
-            let minVal = Infinity;
-            let maxVal = -Infinity;
-            
-            for (const t of finalSurvivingTracks) {
-                let trackValue = NaN;
-                if (type === 'releaseDate' || type === 'addedAt') {
-                    if (t[type]) {
-                        const d = new Date(t[type]);
-                        if (type === 'releaseDate') {
-                            trackValue = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-                        } else {
-                            trackValue = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-                        }
+        } else if (gradientTargets.length > 0) {
+            for (let i = 0; i < survivingTracks.length; i++) {
+                const t = survivingTracks[i];
+                for (let g = 0; g < gradientTargets.length; g++) {
+                    const gt = gradientTargets[g];
+                    const val = getTrackRangeValue(t, gt.type, gt.feat);
+                    if (!Number.isNaN(val)) {
+                        if (val < gt.minVal) gt.minVal = val;
+                        if (val > gt.maxVal) gt.maxVal = val;
                     }
-                } else if (type === 'durationMs') {
-                    trackValue = t.durationMs || 0;
-                } else if (type === 'playCount') {
-                    trackValue = parseInt(t.playCount, 10) || 0;
-                } else if (type === 'popularity') {
-                    trackValue = t.popularity || 0;
-                } else if (type === 'globalScrobbles') {
-                    trackValue = Math.max(0, t.scrobbles || 0);
-                } else if (type === 'personalScrobbles') {
-                    trackValue = Math.max(0, t.personalScrobbles || 0);
-                } else if (type.startsWith("features.")) {
-                    const feat = type.split('.')[1];
-                    trackValue = t.features?.[feat] ?? 0;
-                }
-                
-                if (!isNaN(trackValue)) {
-                    if (trackValue < minVal) minVal = trackValue;
-                    if (trackValue > maxVal) maxVal = trackValue;
                 }
             }
-            
-            if (minVal === Infinity || maxVal === -Infinity) {
-                let p1 = (parseInt(block.querySelector('.slider-min').value) / 1000) * 100;
-                block.updateGradient(p1, p1);
-            } else {
-                let sPosMin = block.valToPos(minVal);
-                let sPosMax = block.valToPos(maxVal);
-                block.updateGradient(sPosMin, sPosMax);
+            for (let g = 0; g < gradientTargets.length; g++) {
+                const gt = gradientTargets[g];
+                if (gt.minVal === Infinity || gt.maxVal === -Infinity) {
+                    const p1 = (parseInt(gt.block.querySelector('.slider-min').value, 10) / 1000) * 100;
+                    gt.block.updateGradient(p1, p1);
+                } else {
+                    gt.block.updateGradient(gt.block.valToPos(gt.minVal), gt.block.valToPos(gt.maxVal));
+                }
             }
-        });
+        }
 
-        startIndex = 0;
-        isFirstLoad = true;
-        isLastLoad = tracks.length <= pageSize + paginationThreshold;
-        displayedTracks = tracks.slice(startIndex, isLastLoad ? tracks.length : pageSize);
-        updateTable(displayedTracks);
-        updatePlaylistStats();
+        clearTimeout(calculationTimeout);
+        updatePlaylistStats(false, survivingTracks.length, survivingDurationMs);
+
+        if (activeTabName === 'tracklist') {
+            if (isTracklistDirty) {
+                renderVirtualWindow(true);
+                isTracklistDirty = false;
+                isTracklistStatesDirty = false;
+            } else {
+                syncVisibleRowRemovedStates();
+            }
+        } else {
+            isTracklistStatesDirty = true;
+        }
 
         updateSummary();
 
@@ -41063,7 +45702,7 @@ shadowRoot.innerHTML = `
                 sliderMin.dataset.realValue = v;
                 inputMin.value = formatNumber(v, true, type);
                 fillColor();
-                debouncedUpdateTrackFilters();
+                triggerFilterUpdate('slider');
             };
 
             const slideTwo = () => {
@@ -41093,7 +45732,7 @@ shadowRoot.innerHTML = `
                 sliderMax.dataset.realValue = v;
                 inputMax.value = formatNumber(v, false, type);
                 fillColor();
-                debouncedUpdateTrackFilters();
+                triggerFilterUpdate('slider');
             };
 
             const handleInputBlur = () => {
@@ -41185,13 +45824,19 @@ shadowRoot.innerHTML = `
         });
     }
 
-    const debouncedUpdateTrackFilters = debounce(() => {
-        updateTrackFilters().then(() => {
-            setTimeout(() => {
-                setupIntersectionObserver();
-            }, 100);
-        });
-    }, 800);
+    const triggerFilterUpdate = (mode = 'instant') => {
+        updateSummary();
+        clearTimeout(cfFilterTimer);
+        const hasHeavy = cfRemoveDuplicates || cfOnePerArtist;
+        if (mode === 'instant' && !hasHeavy) {
+            updateTrackFilters();
+            return;
+        }
+        const delayMs = mode === 'slider' ? (hasHeavy ? 220 : 80) : 180;
+        cfFilterTimer = setTimeout(() => { updateTrackFilters(); }, delayMs);
+    };
+
+    const debouncedUpdateTrackFilters = () => triggerFilterUpdate('instant');
 
     const rangeFiltersConfig = [
         { group: 'General', id: 'playCount', label: 'Plays', type: 'text' },
@@ -41209,6 +45854,9 @@ shadowRoot.innerHTML = `
         { group: 'Audio Features', id: 'features.instrumentalness', label: 'Instrumentalness', type: 'number' },
         { group: 'Audio Features', id: 'features.speechiness', label: 'Speechiness', type: 'number' }
     ];
+
+    const langAgg = aggregateTrackLanguages(tracks, { includeTracks: false, pinUnknownLast: true });
+    const langBuckets = langAgg.buckets;
 
     const availableCamelotKeys = new Set();
     tracks.forEach(t => {
@@ -41322,19 +45970,6 @@ shadowRoot.innerHTML = `
         `;
     }).join('');
 
-    let canModifyCurrentPlaylist = false;
-    let currentPlaylistDetails = null;
-    if (URI.isPlaylistV1OrV2(currentUri)) {
-        try {
-            const meta = await Spicetify.Platform.PlaylistAPI.getMetadata(currentUri);
-            currentPlaylistDetails = meta;
-            const user = await Spicetify.Platform.UserAPI.getUser();
-            if (meta.owner && (meta.owner.username === user.username || meta.owner.uri.includes(user.username))) {
-                canModifyCurrentPlaylist = true;
-            }
-        } catch(e) {}
-    }
-
     shadowRoot.innerHTML = `
     <style>
       :host { font-family: 'SpotifyMixUI', sans-serif !important; color: #fff; display: flex; flex-direction: column; width: 100%; }
@@ -41368,6 +46003,7 @@ shadowRoot.innerHTML = `
       .tracklist-table th[data-sort-key="trashedStr"], .tracklist-table td[data-col="trashedStr"] { width: 80px; text-align: center; }
       .tracklist-table th[data-sort-key="addedAt"], .tracklist-table td[data-col="addedAt"] { width: 110px; text-align: center; }
       .tracklist-table th[data-sort-key="explicitStr"], .tracklist-table td[data-col="explicitStr"] { width: 80px; text-align: center; }
+      .tracklist-table th[data-sort-key="languageFormatted"], .tracklist-table td[data-col="languageFormatted"] { width: 120px; text-align: center; }
       .tracklist-table th[data-sort-key^="features."], .tracklist-table td.center-text { text-align: center; }
       .tracklist-table th[data-sort-key="features.energy"] { width: 70px; }
       .tracklist-table th[data-sort-key="features.danceability"] { width: 110px; }
@@ -41465,12 +46101,12 @@ shadowRoot.innerHTML = `
       .settings-right-wrapper { background-color: #1c1c1c; border-radius: 12px; padding: 18px 0 18px 20px; grid-column: 3; display: flex; flex-direction: column; gap: 0px; position: relative; overflow-y: hidden; min-height: 0; }
       .settings-right-wrapper .settings-title-wrapper { padding-right: 20px; box-sizing: border-box; }
       
-      .summary-content, .settings-wrapper, .range-filters-items, .keyword-autocomplete-dropdown { scrollbar-width: auto !important; scrollbar-color: auto !important; }
-      .summary-content::-webkit-scrollbar, .settings-wrapper::-webkit-scrollbar, .range-filters-items::-webkit-scrollbar, .keyword-autocomplete-dropdown::-webkit-scrollbar { width: 3px !important; height: 3px !important; background-color: transparent !important; display: block !important; }
-      .summary-content::-webkit-scrollbar-button, .settings-wrapper::-webkit-scrollbar-button, .range-filters-items::-webkit-scrollbar-button, .keyword-autocomplete-dropdown::-webkit-scrollbar-button { display: none !important; height: 0 !important; width: 0 !important; background-color: transparent !important; }
-      .summary-content::-webkit-scrollbar-thumb, .settings-wrapper::-webkit-scrollbar-thumb, .range-filters-items::-webkit-scrollbar-thumb, .keyword-autocomplete-dropdown::-webkit-scrollbar-thumb { background-color: #535353 !important; border-radius: 20px !important; border: none !important; }
-      .summary-content::-webkit-scrollbar-track, .settings-wrapper::-webkit-scrollbar-track, .range-filters-items::-webkit-scrollbar-track, .keyword-autocomplete-dropdown::-webkit-scrollbar-track { background: transparent !important; border: none !important; box-shadow: none !important; margin: 20px 0 !important; }
-      .summary-content::-webkit-scrollbar-corner, .settings-wrapper::-webkit-scrollbar-corner, .range-filters-items::-webkit-scrollbar-corner, .keyword-autocomplete-dropdown::-webkit-scrollbar-corner { background: transparent !important; }
+      .summary-content, .settings-wrapper, .track-status-scroll, .range-filters-items, .keyword-autocomplete-dropdown, .cf-lang-list { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+      .summary-content::-webkit-scrollbar, .settings-wrapper::-webkit-scrollbar, .track-status-scroll::-webkit-scrollbar, .range-filters-items::-webkit-scrollbar, .keyword-autocomplete-dropdown::-webkit-scrollbar, .cf-lang-list::-webkit-scrollbar { width: 3px !important; height: 3px !important; background-color: transparent !important; display: block !important; }
+      .summary-content::-webkit-scrollbar-button, .settings-wrapper::-webkit-scrollbar-button, .track-status-scroll::-webkit-scrollbar-button, .range-filters-items::-webkit-scrollbar-button, .keyword-autocomplete-dropdown::-webkit-scrollbar-button, .cf-lang-list::-webkit-scrollbar-button { display: none !important; height: 0 !important; width: 0 !important; background-color: transparent !important; }
+      .summary-content::-webkit-scrollbar-thumb, .settings-wrapper::-webkit-scrollbar-thumb, .track-status-scroll::-webkit-scrollbar-thumb, .range-filters-items::-webkit-scrollbar-thumb, .keyword-autocomplete-dropdown::-webkit-scrollbar-thumb, .cf-lang-list::-webkit-scrollbar-thumb { background-color: #535353 !important; border-radius: 20px !important; border: none !important; }
+      .summary-content::-webkit-scrollbar-track, .settings-wrapper::-webkit-scrollbar-track, .track-status-scroll::-webkit-scrollbar-track, .range-filters-items::-webkit-scrollbar-track, .keyword-autocomplete-dropdown::-webkit-scrollbar-track, .cf-lang-list::-webkit-scrollbar-track { background: transparent !important; border: none !important; box-shadow: none !important; margin: 20px 0 !important; }
+      .summary-content::-webkit-scrollbar-corner, .settings-wrapper::-webkit-scrollbar-corner, .track-status-scroll::-webkit-scrollbar-corner, .range-filters-items::-webkit-scrollbar-corner, .keyword-autocomplete-dropdown::-webkit-scrollbar-corner, .cf-lang-list::-webkit-scrollbar-corner { background: transparent !important; }
 
       .tooltip-container { position: relative; display: inline-block; vertical-align: middle; cursor: help; }
       .custom-tooltip { visibility: hidden; position: absolute; z-index: 2008; background-color: #373737; color: white; padding: 8px 12px; border-radius: 4px; font-size: 13px; max-width: 200px; width: max-content; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); line-height: 1.4; word-wrap: break-word; text-align: left; opacity: 0; transition: opacity 0.2s, visibility 0.2s; font-weight: normal; }
@@ -41614,6 +46250,15 @@ shadowRoot.innerHTML = `
       .key-filter-header .caret-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
       .key-filter-header .caret-icon { transition: transform 0.2s ease; }
       .key-filter-header .caret-icon.rotated { transform: rotate(90deg); }
+      .tracklist-table tr.cf-virtual-spacer, .tracklist-table tbody tr.cf-virtual-spacer, .tracklist-table.compact-mode tr.cf-virtual-spacer { height: auto; background: transparent !important; pointer-events: none; }
+      .tracklist-table tr.cf-virtual-spacer:hover, .tracklist-table tbody tr.cf-virtual-spacer:hover { background: transparent !important; }
+      .tracklist-table tr.cf-virtual-spacer td, .tracklist-table.compact-mode tr.cf-virtual-spacer td { height: inherit; padding: 0 !important; border: none !important; background: transparent !important; }
+      .track-status-wrapper { padding: 18px 0 18px 20px; display: flex; flex-direction: column; gap: 0; overflow: hidden; flex: 1; min-height: 0; }
+      .track-status-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 20px; display: flex; flex-direction: column; gap: 15px; scrollbar-gutter: stable; }
+      .lang-filter-block { border-top: 1px solid #282828; padding-top: 13px; margin-top: 4px; padding-bottom: 5px; flex-shrink: 0; padding-right: 20px; }
+      .lang-filter-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 26px; cursor: pointer; }
+      .lang-filter-controls { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; justify-content: flex-end; }
+      ${getLanguagePickerCss()}
     </style>
     
     <div class="top-right-controls">
@@ -41734,7 +46379,7 @@ shadowRoot.innerHTML = `
                               Track Versions
                               <span class="tooltip-container" style="display: inline-flex; align-items: center; margin-left: 6px;">
                                   ${infoIconSvg.replace('margin-bottom: 4px;', 'margin-bottom: 0px;')}
-                                  <span class="custom-tooltip custom-tooltip-bottom" style="font-weight: normal; max-width: 260px; font-size: 12px; line-height: 1.5;">Identifies versions based on track titles.<br><br>Selecting multiple ONLYs keeps tracks that match ANY of them (e.g., Live OR Remix).</span>
+                                  <span class="custom-tooltip custom-tooltip-bottom" style="font-weight: normal; max-width: 260px; font-size: 12px; line-height: 1.5;">Identifies versions based on track titles (Instrumental also matches Spotify's instrumental language tag).<br><br>Selecting multiple ONLYs keeps tracks that match ANY of them (e.g., Live OR Remix).</span>
                               </span>
                           </div>
                           <button id="resetTrackVersionsBtn" class="reset-filter-btn" title="Reset Track Versions Filters">
@@ -41780,7 +46425,8 @@ shadowRoot.innerHTML = `
                 </div>
                 
                 <div class="settings-column-wrapper" style="grid-column: 2; grid-row: 1;">
-                    <div class="settings-wrapper track-status-wrapper" style="display: flex; flex-direction: column; gap: 15px; flex: 1;">
+                    <div class="settings-wrapper track-status-wrapper">
+                        <div class="track-status-scroll">
                         <div class="status-col" style="display: flex; flex-direction: column; gap: 15px;">
                             <div class="settings-title-wrapper" style="margin-bottom: 0;">
                                 <div class="settings-title" style="margin-bottom: 0;">Track Status</div>
@@ -41844,6 +46490,21 @@ shadowRoot.innerHTML = `
                                 <div style="display: flex; justify-content: space-between; align-items: center;">
                                     <span style="color: #c1c1c1; font-size: 13px;">Remove Trashed Songs</span>
                                     <label class="switch"><input type="checkbox" id="cf-remove-trashed"><span class="sliderx"></span></label>
+                                </div>
+                            </div>
+                        </div>
+                        </div>
+                        <div class="lang-filter-block" id="cfLangFilterBlock">
+                            <div class="lang-filter-header" id="cfLangFilterHeader">
+                                <div class="settings-title" style="margin: 0; flex-shrink: 0;">Language</div>
+                                <div class="lang-filter-controls">
+                                    <button type="button" id="cfLangTriggerBtn" class="cf-lang-trigger-btn" ${langBuckets.length === 0 ? "disabled" : ""}>
+                                        <span class="cf-lang-trigger-label" id="cfLangTriggerLabel"></span>
+                                        <span class="cf-lang-trigger-caret"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+                                    </button>
+                                    <button id="resetLanguageFilterBtn" class="reset-filter-btn" title="Reset Language Filter">
+                                        ${resetIconSvg}
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -41939,7 +46600,7 @@ shadowRoot.innerHTML = `
                       <option value="200">200</option>
                       <option value="300">300</option>
                       <option value="500">500</option>
-                      <option value="700">800</option>
+                      <option value="800">800</option>
                       <option value="1000">1000</option>
                       <option value="all">All</option>
                   </select>
@@ -42015,6 +46676,13 @@ shadowRoot.innerHTML = `
 
     const onKeyDown = (e) => {
         if (e.key === 'Escape') {
+            if (langPicker?.isOpen()) {
+                e.preventDefault();
+                e.stopPropagation();
+                langPicker.close();
+                modalContainer.querySelector('#cfLangTriggerBtn')?.focus?.();
+                return;
+            }
             const hasVisibleAutocomplete = Array.from(shadowRoot.querySelectorAll('.keyword-autocomplete-dropdown')).some(el => el.style.display !== 'none' && el.offsetParent !== null);
             if (document.getElementById('sort-play-confirmation-overlay') || hasVisibleAutocomplete || shadowRoot.querySelector('.load-keywords-dropdown, .sp-col-selector-dropdown') || document.querySelector('.load-keywords-dropdown, .sp-col-selector-dropdown')) return;
             const openModals = document.querySelectorAll('.sort-play-modal-container, .main-embedWidgetGenerator-container');
@@ -42030,11 +46698,13 @@ shadowRoot.innerHTML = `
         if (isCleanedUp) return;
         isCleanedUp = true;
         clearTimeout(calculationTimeout);
+        clearTimeout(cfFilterTimer);
+        clearTimeout(virtualArtTimer);
+        langPicker?.destroy();
         if (observer) {
             observer.disconnect();
         }
         miniPlayer?.destroy();
-        window.removeEventListener('resize', updatePosition);
         document.removeEventListener('keydown', onKeyDown);
 
         abortController.abort();
@@ -42046,7 +46716,11 @@ shadowRoot.innerHTML = `
     };
     overlay._cleanup = cleanup;
 
-    window.addEventListener('resize', updatePosition);
+    window.addEventListener('resize', () => {
+        updatePosition();
+        langPicker?.onResize();
+        if (activeTabName === 'tracklist') renderVirtualWindow(false);
+    }, { signal: abortController.signal });
     document.addEventListener('keydown', onKeyDown);
 
     requestAnimationFrame(updatePosition);
@@ -42183,6 +46857,30 @@ shadowRoot.innerHTML = `
         });
     }
 
+    const cfLangFilterBlock = modalContainer.querySelector('#cfLangFilterBlock');
+    langPicker = createLanguageFilterPicker({
+        mode: "buckets",
+        shadowRoot,
+        modalContainer,
+        anchorEl: cfLangFilterBlock,
+        cardEl: cfLangFilterBlock?.closest('.track-status-wrapper'),
+        headerEl: modalContainer.querySelector('#cfLangFilterHeader'),
+        triggerBtn: modalContainer.querySelector('#cfLangTriggerBtn'),
+        triggerLabel: modalContainer.querySelector('#cfLangTriggerLabel'),
+        resetBtn: modalContainer.querySelector('#resetLanguageFilterBtn'),
+        scrollContainer: modalContainer.querySelector('.filter-settings-container'),
+        popoverId: "cfLangPopover",
+        signal: abortController.signal,
+        includedSet: cfIncludedLanguages,
+        excludedSet: cfExcludedLanguages,
+        buckets: langBuckets,
+        totalTracks: tracks.length,
+        preferDirection: "up",
+        align: "card",
+        maxButtonWidth: 235,
+        onChange: () => triggerFilterUpdate('instant')
+    });
+
     const setSegmented = (id, callback) => {
         const control = modalContainer.querySelector(`#${id}`);
         if (!control) return;
@@ -42222,13 +46920,23 @@ shadowRoot.innerHTML = `
     const tracklistTable = modalContainer.querySelector('.tracklist-table');
     
     compactBtn.addEventListener('click', () => {
+        const oldRowH = isCompactMode ? 35 : 56;
         isCompactMode = !isCompactMode;
+        const newRowH = isCompactMode ? 35 : 56;
         localStorage.setItem('sort-play-compact-mode', isCompactMode);
         tracklistTable.classList.toggle('compact-mode', isCompactMode);
         
         compactBtn.classList.toggle('active', isCompactMode);
         compactBtn.innerHTML = isCompactMode ? compactIconSvg : normalIconSvg;
         compactBtn.title = isCompactMode ? 'Switch to Normal View' : 'Switch to Compact View';
+
+        const pw = modalContainer.querySelector('.playlist-wrapper');
+        if (pw && activeTabName === 'tracklist') {
+            pw.scrollTop = Math.round(pw.scrollTop * (newRowH / oldRowH));
+            renderVirtualWindow(true);
+        } else {
+            isTracklistDirty = true;
+        }
     });
 
     keepMatchingMode = false;
@@ -42237,7 +46945,8 @@ shadowRoot.innerHTML = `
     artistToggle.checked = localStorage.getItem(STORAGE_KEY_FILTER_ARTIST) !== "false";
     matchWholeWord = localStorage.getItem(STORAGE_KEY_MATCH_WHOLE_WORD) === "true";
     const savedPageSize = localStorage.getItem(STORAGE_KEY_CUSTOM_FILTER_PAGE_SIZE);
-    maxRowsSelect.value = savedPageSize || "100";
+    maxRowsSelect.value = (savedPageSize === "700" ? "800" : savedPageSize) || "100";
+    if (!maxRowsSelect.value) maxRowsSelect.value = "100";
     matchWholeWordToggle.checked = matchWholeWord;
 
     pageSize = maxRowsSelect.value === "all" ? tracks.length : parseInt(maxRowsSelect.value);
@@ -42270,7 +46979,7 @@ shadowRoot.innerHTML = `
     isLastLoad = tracks.length <= pageSize + paginationThreshold;
 
     displayedTracks = tracks.slice(startIndex, isLastLoad ? tracks.length : pageSize);
-    updateTable(displayedTracks);
+    isTracklistDirty = true;
     const loadedKeywords = loadKeywords();
     titleAlbumKeywords = loadedKeywords.titleAlbumKeywords;
     artistKeywords = loadedKeywords.artistKeywords;
@@ -42337,13 +47046,24 @@ shadowRoot.innerHTML = `
                 isFirstLoad = true;
                 isLastLoad = tracks.length <= pageSize + paginationThreshold;
                 displayedTracks = tracks.slice(startIndex, isLastLoad ? tracks.length : pageSize);
+                const pw = modalContainer.querySelector('.playlist-wrapper');
+                if (pw) pw.scrollTop = 0;
                 updateTable(displayedTracks);
             });
         });
     }
 
-    updateTable(displayedTracks);
     attachSortListeners();
+
+    const playlistWrapperEl = modalContainer.querySelector('.playlist-wrapper');
+    playlistWrapperEl?.addEventListener('scroll', () => {
+        if (activeTabName !== 'tracklist' || displayedTracks.length <= VIRTUAL_THRESHOLD || virtualScrollTicking) return;
+        virtualScrollTicking = true;
+        requestAnimationFrame(() => {
+            virtualScrollTicking = false;
+            renderVirtualWindow(false);
+        });
+    }, { passive: true, signal: abortController.signal });
 
     const viewControls = modalContainer.querySelector(".view-controls-container");
     if (viewControls) viewControls.style.display = "flex";
@@ -42403,6 +47123,40 @@ shadowRoot.innerHTML = `
         }
     });
 
+    modalContainer.querySelector('#resetRangeFiltersBtn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        modalContainer.querySelectorAll('.range-filter-block').forEach(block => {
+            if (block.dataset.disabled === "true") return;
+            const type = block.dataset.filterType;
+            if (block.dataset.deferred === 'true') {
+                block.querySelector('.min-val').value = '';
+                block.querySelector('.max-val').value = '';
+            } else {
+                const rawMin = parseFloat(block.dataset.rawMin);
+                const rawMax = parseFloat(block.dataset.rawMax);
+                const sMin = block.querySelector('.slider-min');
+                const sMax = block.querySelector('.slider-max');
+                sMin.value = 0;
+                sMax.value = 1000;
+                sMin.dataset.realValue = rawMin;
+                sMax.dataset.realValue = rawMax;
+                sMin.style.zIndex = '9';
+                sMax.style.zIndex = '10';
+                block.querySelector('.min-val').value = formatNumber(rawMin, true, type);
+                block.querySelector('.max-val').value = formatNumber(rawMax, false, type);
+                if (type === 'releaseDate' || type === 'addedAt') {
+                    const minPicker = block.querySelector('.date-picker-hidden[id^="cf-min-picker"]');
+                    const maxPicker = block.querySelector('.date-picker-hidden[id^="cf-max-picker"]');
+                    if (minPicker) minPicker.value = '';
+                    if (maxPicker) maxPicker.value = '';
+                }
+                if (block.updateGradient) block.updateGradient(null, null);
+            }
+        });
+        triggerFilterUpdate('instant');
+    });
+
     modalContainer.querySelector('#resetTrackVersionsBtn').addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -42435,21 +47189,8 @@ shadowRoot.innerHTML = `
         cfScrobbleMode = 'all';
         setSegmentedValue('cf-scrobble-control', 'all');
 
-        cfLiveMode = 'all';
-        setSegmentedValue('cf-live-control', 'all');
-        cfRemixMode = 'all';
-        setSegmentedValue('cf-remix-control', 'all');
-        cfAcousticMode = 'all';
-        setSegmentedValue('cf-acoustic-control', 'all');
-        cfInstrumentalMode = 'all';
-        setSegmentedValue('cf-instrumental-control', 'all');
-
         cfReleaseTypes = new Set(['album', 'ep', 'single', 'compilation']);
         modalContainer.querySelectorAll('#cf-release-types .pill-btn').forEach(b => b.classList.add('active'));
-
-        cfSelectedKeys.clear();
-        cfPrimaryKeys.clear();
-        modalContainer.querySelectorAll('.key-pill-btn').forEach(b => b.classList.remove('active', 'harmonic-active'));
 
         cfRemoveDuplicates = false;
         const dupToggle = modalContainer.querySelector('#cf-remove-duplicates');
@@ -42500,6 +47241,10 @@ shadowRoot.innerHTML = `
         cfSelectedKeys.clear();
         cfPrimaryKeys.clear();
         modalContainer.querySelectorAll('.key-pill-btn').forEach(b => b.classList.remove('active', 'harmonic-active'));
+
+        cfIncludedLanguages.clear();
+        cfExcludedLanguages.clear();
+        langPicker?.syncUI();
 
         cfRemoveDuplicates = false;
         const dupToggle = modalContainer.querySelector('#cf-remove-duplicates');
@@ -42644,10 +47389,22 @@ shadowRoot.innerHTML = `
 
     modalContainer.querySelectorAll('.sp-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+            langPicker?.close();
+            activeTabName = btn.dataset.tab;
             modalContainer.querySelectorAll('.sp-tab-btn').forEach(b => b.classList.remove('active'));
             modalContainer.querySelectorAll('.sp-tab-content').forEach(c => c.classList.remove('active'));
             btn.classList.add('active');
-            modalContainer.querySelector(`#tab-${btn.dataset.tab}`).classList.add('active');
+            modalContainer.querySelector(`#tab-${activeTabName}`).classList.add('active');
+            if (activeTabName === 'tracklist') {
+                if (isTracklistDirty) {
+                    renderVirtualWindow(true);
+                    isTracklistDirty = false;
+                    isTracklistStatesDirty = false;
+                } else if (isTracklistStatesDirty) {
+                    syncVisibleRowRemovedStates();
+                    isTracklistStatesDirty = false;
+                }
+            }
         });
     });
 
@@ -42670,9 +47427,9 @@ shadowRoot.innerHTML = `
       };
 
       const getTrackFromRow = (row) => {
-        if (!row || row.classList.contains("load-more-row")) return null;
+        if (!row || row.classList.contains("load-more-row") || row.classList.contains("cf-virtual-spacer")) return null;
         const idx = parseInt(row.dataset.rowIndex, 10);
-        return (!isNaN(idx) && originalTracks[idx]) ? originalTracks[idx] : originalTracks.find(t => t.uri === row.dataset.trackUri);
+        return (!isNaN(idx) && originalTracks[idx]) ? originalTracks[idx] : originalTracksByUri.get(row.dataset.trackUri);
       };
 
       const applyRowRemovalState = (row, track, targetState) => {
@@ -42727,6 +47484,13 @@ shadowRoot.innerHTML = `
       window.addEventListener("blur", stopDragging, { signal });
 
       tableBody.addEventListener("click", (event) => {
+        const loadMoreRow = event.target.closest(".load-more-row");
+        if (loadMoreRow) {
+          event.preventDefault();
+          event.stopPropagation();
+          loadMore(loadMoreRow.classList.contains("load-more-row-up") ? "up" : "down");
+          return;
+        }
         const actionsCell = event.target.closest(".actions-col");
         if (actionsCell) {
           if (event.detail > 0) {
@@ -42744,21 +47508,27 @@ shadowRoot.innerHTML = `
         }
 
         const row = event.target.closest("tr");
-        if (!row || row.classList.contains("load-more-row")) return;
-        if (activeRow) activeRow.classList.remove("active");
+        if (!row || row.classList.contains("load-more-row") || row.classList.contains("cf-virtual-spacer")) return;
+        const prevActive = tableBody.querySelector("tr.active");
+        if (prevActive) prevActive.classList.remove("active");
         row.classList.add("active");
         activeRow = row;
+        const idx = parseInt(row.dataset.rowIndex, 10);
+        activeTrackIndex = Number.isNaN(idx) ? null : idx;
       });
 
       tableBody.addEventListener("dblclick", (event) => {
         if (event.target.closest(".actions-col")) return;
         const row = event.target.closest("tr");
-        if (!row || row.classList.contains("load-more-row")) return;
+        if (!row || row.classList.contains("load-more-row") || row.classList.contains("cf-virtual-spacer")) return;
         const trackUri = row.dataset.trackUri;
         if (trackUri) {
-          if (activeRow && activeRow !== row) activeRow.classList.remove("active");
+          const prevActive = tableBody.querySelector("tr.active");
+          if (prevActive && prevActive !== row) prevActive.classList.remove("active");
           row.classList.add("active");
           activeRow = row;
+          const idx = parseInt(row.dataset.rowIndex, 10);
+          activeTrackIndex = Number.isNaN(idx) ? null : idx;
           const track = getTrackFromRow(row);
           miniPlayer?.playTrack(trackUri, track);
         }
@@ -43325,6 +48095,9 @@ shadowRoot.innerHTML = `
 
     const likedFilterMode = filters.likedFilter || (filters.excludeLiked ? 'exclude' : 'all');
     const scrobbleFilterMode = filters.scrobbleFilter || filters.scrobblesFilter || (filters.excludeListened ? 'exclude' : 'all');
+    const includedLanguages = Array.isArray(filters.includedLanguages) ? filters.includedLanguages.map(normalizeLanguageFilterCode).filter(Boolean) : [];
+    const excludedLanguages = Array.isArray(filters.excludedLanguages) ? filters.excludedLanguages.map(normalizeLanguageFilterCode).filter(Boolean) : [];
+    const hasLanguageFilter = includedLanguages.length > 0 || excludedLanguages.length > 0;
 
     if (likedFilterMode !== 'all') {
         if (!isHeadless) setMainButtonProgress("Filtering Liked...");
@@ -43338,7 +48111,7 @@ shadowRoot.innerHTML = `
         for (let i = 0; i < trackUris.length; i += 1000) {
             const batch = trackUris.slice(i, i + 1000);
             try {
-                const res = await fetchCoreMetadataBatch(batch);
+                const res = await fetchCoreMetadataBatch(batch, hasLanguageFilter ? { requireLanguage: true } : undefined);
                 res.forEach((val, key) => fetchedMetaMap.set(key, val));
             } catch(e){}
             if (!isHeadless) setMainButtonProgress(`ISRCs ${Math.floor((i / trackUris.length) * 100)}%`);
@@ -43356,6 +48129,25 @@ shadowRoot.innerHTML = `
             if (likedFilterMode === 'require') return isLiked;
             return true;
         });
+
+        if (hasLanguageFilter && fetchedMetaMap.size > 0) {
+            filteredTracks = filteredTracks.map(t => {
+                if (hasTrackLanguageData(t)) return t;
+                const m = fetchedMetaMap.get(t.uri);
+                if (!m || !hasTrackLanguageData(m)) return t;
+                const langs = normalizeTrackLanguages(m);
+                return { ...t, languages: langs, language: langs[0] || null };
+            });
+        }
+    }
+
+    if (hasLanguageFilter && filteredTracks.length > 0) {
+        if (!isHeadless) setMainButtonProgress("Lang...");
+        const enrichedLangTracks = await enrichTracksWithLanguage(filteredTracks, {
+            mutate: false,
+            onProgress: (p) => { if (!isHeadless) setMainButtonProgress(`Lang ${p}%`); }
+        });
+        filteredTracks = filterTracksByLanguages(enrichedLangTracks, includedLanguages, excludedLanguages);
     }
 
     const hasNotScrobbledWithin = filters.notScrobbledWithinDays !== undefined && filters.notScrobbledWithinDays !== null && filters.notScrobbledWithinDays !== '';
@@ -43423,14 +48215,16 @@ shadowRoot.innerHTML = `
         }
     }
 
-    if (filters.minPlayCount || (filters.maxPlayCount !== undefined && filters.maxPlayCount !== null && filters.maxPlayCount !== '')) {
+    const minPlayCountVal = (filters.minPlayCount !== undefined && filters.minPlayCount !== null && filters.minPlayCount !== '') ? parseInt(filters.minPlayCount, 10) : NaN;
+    const maxPlayCountVal = (filters.maxPlayCount !== undefined && filters.maxPlayCount !== null && filters.maxPlayCount !== '') ? parseInt(filters.maxPlayCount, 10) : NaN;
+    if (!isNaN(minPlayCountVal) || !isNaN(maxPlayCountVal)) {
         if (!isHeadless) setMainButtonProgress("Filtering Plays...");
         const tracksWithPlaycounts = await enrichTracksWithPlayCounts(filteredTracks);
         filteredTracks = tracksWithPlaycounts.filter(t => {
             const playCount = parseInt(t.playCount, 10);
             if (isNaN(playCount)) return true;
-            if (filters.minPlayCount && playCount < parseInt(filters.minPlayCount)) return false;
-            if (filters.maxPlayCount && playCount > parseInt(filters.maxPlayCount)) return false;
+            if (!isNaN(minPlayCountVal) && playCount < minPlayCountVal) return false;
+            if (!isNaN(maxPlayCountVal) && playCount > maxPlayCountVal) return false;
             return true;
         });
     }
@@ -43616,18 +48410,6 @@ shadowRoot.innerHTML = `
         });
     }
 
-    if (filters.maxPlayCount !== undefined && filters.maxPlayCount !== null && filters.maxPlayCount !== '') {
-        if (!isHeadless) setMainButtonProgress("Filtering Plays...");
-        const maxPlays = parseInt(filters.maxPlayCount, 10);
-        if (!isNaN(maxPlays)) {
-            const tracksWithPlaycounts = await enrichTracksWithPlayCounts(filteredTracks);
-            filteredTracks = tracksWithPlaycounts.filter(t => {
-                const playCount = parseInt(t.playCount, 10);
-                return isNaN(playCount) || playCount <= maxPlays;
-            });
-        }
-    }
-
     if (filters.keywordFilterEnabled && (filters.titleAlbumKeywords?.length > 0 || filters.artistKeywords?.length > 0)) {
         if (!isHeadless) setMainButtonProgress("Filtering Keywords...");
     
@@ -43806,22 +48588,7 @@ shadowRoot.innerHTML = `
         case "scrobbles":
         case "personalScrobbles": {
             const tracksWithScrobbles = await handleScrobblesSorting(uniqueTracks, sortType, () => {});
-            const validNonNeg = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? v : null;
-            if (sortType === 'personalScrobbles') {
-                sortedTracks = tracksWithScrobbles.sort((a, b) => {
-                    const cmp = compareNullableNumeric(validNonNeg(a.personalScrobbles), validNonNeg(b.personalScrobbles), isAscending);
-                    if (cmp !== 0) return cmp;
-                    const globCmp = compareNullableNumeric(validNonNeg(a.scrobbles), validNonNeg(b.scrobbles), isAscending);
-                    if (globCmp !== 0) return globCmp;
-                    return (a._origIndex ?? 0) - (b._origIndex ?? 0);
-                });
-            } else {
-                sortedTracks = tracksWithScrobbles.sort((a, b) => {
-                    const cmp = compareNullableNumeric(validNonNeg(a.scrobbles), validNonNeg(b.scrobbles), isAscending);
-                    if (cmp !== 0) return cmp;
-                    return (a._origIndex ?? 0) - (b._origIndex ?? 0);
-                });
-            }
+            sortedTracks = applyStandardSort(tracksWithScrobbles, sortType, isAscending);
             break;
         }
         case "lastScrobbled": {
@@ -46736,7 +51503,7 @@ shadowRoot.innerHTML = `
     });
   }
   
-  async function showDynamicFilterModal(currentFilters) {
+  async function showDynamicFilterModal(currentFilters, sources = [], langScanCache = null) {
     return new Promise((resolve) => {
         const abortController = new AbortController();
         const rangeConfigs = [
@@ -46761,6 +51528,10 @@ shadowRoot.innerHTML = `
         let likedFilterMode = currentFilters.likedFilter || (currentFilters.excludeLiked ? 'exclude' : 'all');
         let scrobbleFilterMode = currentFilters.scrobbleFilter || currentFilters.scrobblesFilter || (currentFilters.excludeListened ? 'exclude' : 'all');
         let followedFilterMode = currentFilters.followedFilter || 'all';
+        const includedLanguages = new Set((currentFilters?.includedLanguages || []).map(normalizeLanguageFilterCode).filter(Boolean));
+        const excludedLanguages = new Set((currentFilters?.excludedLanguages || []).map(normalizeLanguageFilterCode).filter(Boolean));
+        excludedLanguages.forEach(c => includedLanguages.delete(c));
+        let langPicker = null;
 
         const existingFilterOverlay = document.getElementById("filter-overlay");
         if (existingFilterOverlay) {
@@ -46911,6 +51682,9 @@ shadowRoot.innerHTML = `
             .date-picker-hidden { position: absolute; right: 15px; top: 50%; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: none; padding: 0; z-index: -1; }
             .date-icon-btn { position: absolute; right: 2px; color: #b3b3b3; display: flex; align-items: center; justify-content: center; z-index: 2; background: none; border: none; cursor: pointer; padding: 4px; transition: color 0.2s; }
             .date-icon-btn:hover { color: white; }
+            .dp-lang-row { border-top: 1px solid #2a2a2a; margin-top: 6px; padding: 10px 0 2px; cursor: pointer; }
+            .dp-lang-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; width: 315px; max-width: 100%; min-width: 0; --sp-lang-trigger-max-w: min(285px, calc(100% - 30px)); }
+            ${getLanguagePickerCss()}
           </style>
           <div class="sp-filter-header">
               <h1 class="sp-filter-title"><span style='font-size: 25px;'>Track Filtering Options</span></h1>
@@ -46952,6 +51726,16 @@ shadowRoot.innerHTML = `
                               <button class="segment-btn ${scrobbleFilterMode === 'all' ? 'active' : ''}" data-value="all">Any</button>
                               <button class="segment-btn ${scrobbleFilterMode === 'exclude' ? 'active' : ''}" data-value="exclude">Exclude Played</button>
                               <button class="segment-btn ${scrobbleFilterMode === 'require' ? 'active' : ''}" data-value="require">Only Played</button>
+                          </div>
+                      </div>
+                      <div class="setting-row dp-lang-row" id="dpLangFilterRow">
+                          <span class="description">Language</span>
+                          <div class="dp-lang-controls">
+                              <button type="button" id="dpLangTriggerBtn" class="cf-lang-trigger-btn">
+                                  <span class="cf-lang-trigger-label" id="dpLangTriggerLabel"></span>
+                                  <span class="cf-lang-trigger-caret"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+                              </button>
+                              <button type="button" id="dpResetLanguageFilterBtn" class="cf-lang-reset-btn" title="Reset Language Filter">${resetIconSvg}</button>
                           </div>
                       </div>
                   </div>
@@ -47218,6 +52002,13 @@ shadowRoot.innerHTML = `
         const onDynamicFilterKeyDown = (e) => {
             if (e.key === "Escape") {
                 if (document.getElementById("sort-play-confirmation-overlay") || document.getElementById("sort-play-simple-input-overlay") || document.querySelector(".sort-play-simple-input-modal")) return;
+                if (langPicker?.isOpen()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    langPicker.close();
+                    modalContainer.querySelector('#dpLangTriggerBtn')?.focus?.();
+                    return;
+                }
                 const openPresetDropdown = document.querySelector(".load-preset-dropdown");
                 if (openPresetDropdown) {
                     e.preventDefault();
@@ -47233,10 +52024,13 @@ shadowRoot.innerHTML = `
         document.addEventListener("keydown", onDynamicFilterKeyDown, true);
 
         overlay._cleanup = () => {
+            langPicker?.destroy();
             abortController.abort();
             document.removeEventListener("keydown", onDynamicFilterKeyDown, true);
             document.querySelector(".load-preset-dropdown")?.remove();
         };
+
+        window.addEventListener("resize", () => langPicker?.onResize(), { signal: abortController.signal });
 
         const closeModal = (data) => {
             if (isClosing) return;
@@ -47354,6 +52148,8 @@ shadowRoot.innerHTML = `
                             scrobbleFilter: scrobbleFilterMode,
                             scrobblesFilter: scrobbleFilterMode,
                             followedFilter: followedFilterMode,
+                            includedLanguages: Array.from(includedLanguages),
+                            excludedLanguages: Array.from(excludedLanguages),
                             keywordFilterEnabled: modalContainer.querySelector('#keywordFilterToggle').checked,
                             keepMatchingMode,
                             filterTitle,
@@ -47442,6 +52238,15 @@ shadowRoot.innerHTML = `
                     setSegmentedControl('liked-filter-control', likedFilterMode);
                     setSegmentedControl('scrobble-filter-control', scrobbleFilterMode);
                     setSegmentedControl('followed-filter-control', followedFilterMode);
+
+                    includedLanguages.clear();
+                    excludedLanguages.clear();
+                    (state.includedLanguages || []).map(normalizeLanguageFilterCode).filter(Boolean).forEach(c => includedLanguages.add(c));
+                    (state.excludedLanguages || []).map(normalizeLanguageFilterCode).filter(Boolean).forEach(c => {
+                        includedLanguages.delete(c);
+                        excludedLanguages.add(c);
+                    });
+                    langPicker?.syncUI();
 
                     const setVal = (id, val) => { const el = modalContainer.querySelector(`#${id}`); if (el) el.value = val || ''; };
                     rangeConfigs.forEach(cfg => {
@@ -47557,6 +52362,28 @@ shadowRoot.innerHTML = `
             if (scrobbleFilterMode === 'require') badges.push({ text: 'Only Played', clear: () => { scrobbleFilterMode = 'all'; setSegmentedControl('scrobble-filter-control', 'all'); } });
             else if (scrobbleFilterMode === 'exclude') badges.push({ text: 'Exclude Played', clear: () => { scrobbleFilterMode = 'all'; setSegmentedControl('scrobble-filter-control', 'all'); } });
 
+            if (includedLanguages.size > 0) {
+                const incCodes = langPicker ? langPicker.getSortedCodes(includedLanguages) : Array.from(includedLanguages);
+                const incNames = incCodes.map(c => getLanguageDisplayName(c, "full"));
+                const shown = incNames.length > 3 ? `${incNames.slice(0, 3).join(', ')} +${incNames.length - 3}` : incNames.join(', ');
+                badges.push({
+                    text: `Language: ${escapeHtml(shown)}`,
+                    title: incNames.length > 3 ? `Include: ${incNames.join(', ')}` : undefined,
+                    clear: () => { includedLanguages.clear(); langPicker?.syncUI(); }
+                });
+            }
+
+            if (excludedLanguages.size > 0) {
+                const excCodes = langPicker ? langPicker.getSortedCodes(excludedLanguages) : Array.from(excludedLanguages);
+                const excNames = excCodes.map(c => getLanguageDisplayName(c, "full"));
+                const shown = excNames.length > 3 ? `${excNames.slice(0, 3).join(', ')} +${excNames.length - 3}` : excNames.join(', ');
+                badges.push({
+                    text: `Exclude Language: ${escapeHtml(shown)}`,
+                    title: excNames.length > 3 ? `Exclude: ${excNames.join(', ')}` : undefined,
+                    clear: () => { excludedLanguages.clear(); langPicker?.syncUI(); }
+                });
+            }
+
             const getVal = (id) => modalContainer.querySelector(`#${id}`).value;
             const setVal = (id, val) => { const el = modalContainer.querySelector(`#${id}`); if (el) el.value = val; };
 
@@ -47643,6 +52470,7 @@ shadowRoot.innerHTML = `
                 badges.forEach(b => {
                     const badge = document.createElement("span");
                     badge.className = "summary-badge";
+                    if (b.title) badge.title = b.title;
                     badge.innerHTML = `${b.text} <span class="badge-remove" style="margin-left: 6px; cursor: pointer; opacity: 0.7;" title="Remove Filter">&times;</span>`;
                     const removeBtn = badge.querySelector('.badge-remove');
                     removeBtn.addEventListener('click', () => {
@@ -47819,6 +52647,84 @@ shadowRoot.innerHTML = `
             scrobbledWithinEl.addEventListener('change', validateScrobbleWindow);
         }
 
+        const sourceList = Array.isArray(sources) ? sources : [];
+        const hasScannableSources = sourceList.some(s => s?.uri && !isLocalFilesPage(s.uri));
+        const sourceKey = sourceList.map(s => s?.uri).filter(Boolean).sort().join("|");
+        let isLangScanRunning = false;
+        let hasAttemptedAutoLangScan = false;
+
+        const runDynamicLangScan = async (autoOnly) => {
+            if (isLangScanRunning || !sourceKey) return;
+            if (langScanCache?.has(sourceKey)) {
+                langPicker?.setSourceBuckets(langScanCache.get(sourceKey));
+                return;
+            }
+            isLangScanRunning = true;
+            langPicker?.setScanState("scanning", { canScan: true });
+            try {
+                const res = await scanDynamicSourcesLanguages(sourceList, {
+                    autoOnly,
+                    isCancelled: () => abortController.signal.aborted
+                });
+                if (abortController.signal.aborted) return;
+                if (!res.canScan) {
+                    langPicker?.setScanState("hidden", { canScan: false });
+                } else if (res.skippedAuto) {
+                    langPicker?.setScanState("idle", { canScan: true });
+                } else if (res.agg) {
+                    langScanCache?.set(sourceKey, res.agg);
+                    langPicker?.setSourceBuckets(res.agg);
+                } else {
+                    langPicker?.setScanState("error", { canScan: true });
+                }
+            } catch (_) {
+                if (!abortController.signal.aborted) {
+                    langPicker?.setScanState("error", { canScan: true });
+                }
+            } finally {
+                isLangScanRunning = false;
+            }
+        };
+
+        const dpLangRow = modalContainer.querySelector('#dpLangFilterRow');
+        langPicker = createLanguageFilterPicker({
+            mode: "catalog",
+            shadowRoot,
+            modalContainer,
+            anchorEl: dpLangRow,
+            headerEl: dpLangRow,
+            triggerBtn: modalContainer.querySelector('#dpLangTriggerBtn'),
+            triggerLabel: modalContainer.querySelector('#dpLangTriggerLabel'),
+            resetBtn: modalContainer.querySelector('#dpResetLanguageFilterBtn'),
+            scrollContainer: modalContainer.querySelector('.sp-filter-main-section'),
+            popoverId: "dpLangPopover",
+            signal: abortController.signal,
+            includedSet: includedLanguages,
+            excludedSet: excludedLanguages,
+            preferDirection: "down",
+            align: "right",
+            popoverWidth: 380,
+            maxButtonWidth: 285,
+            emptyLabel: "All Languages",
+            muteInactiveReset: true,
+            onChange: () => updateSummary(),
+            onOpen: () => {
+                if (sourceKey && hasScannableSources && !hasAttemptedAutoLangScan && !langScanCache?.has(sourceKey)) {
+                    hasAttemptedAutoLangScan = true;
+                    runDynamicLangScan(true);
+                }
+            },
+            onScanClick: () => runDynamicLangScan(false)
+        });
+
+        if (sourceKey) {
+            if (langScanCache?.has(sourceKey)) {
+                langPicker.setSourceBuckets(langScanCache.get(sourceKey));
+            } else if (hasScannableSources) {
+                langPicker.setScanState("idle", { canScan: true });
+            }
+        }
+
         updateSummary();
         
         modalContainer.querySelector('#save-filters').addEventListener('click', () => {
@@ -47834,6 +52740,8 @@ shadowRoot.innerHTML = `
                 likedFilter: likedFilterMode,
                 scrobbleFilter: scrobbleFilterMode,
                 followedFilter: followedFilterMode,
+                includedLanguages: Array.from(includedLanguages),
+                excludedLanguages: Array.from(excludedLanguages),
                 keywordFilterEnabled: modalContainer.querySelector('#keywordFilterToggle').checked,
                 keepMatchingMode,
                 filterTitle,
@@ -48403,6 +53311,7 @@ shadowRoot.innerHTML = `
         const isEditing = !!jobToEdit;
         let jobFilters = isEditing ? (jobToEdit.filters || {}) : {};
         let sources = isEditing ? [...jobToEdit.sources] : [];
+        const langScanCache = new Map();
         let targetMode = isEditing ? 'existing' : 'new';
         let linkedTargetPlaylist = (isEditing && jobToEdit.targetPlaylistUri) ? {
             uri: jobToEdit.targetPlaylistUri,
@@ -48771,7 +53680,7 @@ shadowRoot.innerHTML = `
 
         if (configureFiltersBtn) {
             configureFiltersBtn.addEventListener('click', async () => {
-                const newFilters = await showDynamicFilterModal(jobFilters);
+                const newFilters = await showDynamicFilterModal(jobFilters, sources, langScanCache);
                 if (newFilters) {
                     jobFilters = { ...jobFilters, ...newFilters };
                 }
@@ -51044,15 +55953,8 @@ shadowRoot.innerHTML = `
                     }
                 }
   
-                sortedTracks = tracksWithScrobbles.sort((a, b) => {
-                    const valA = a[sortType] || 0;
-                    const valB = b[sortType] || 0;
-                    
-                    return sortOrderState[sortType] 
-                        ? valA - valB 
-                        : valB - valA;
-                });
-  
+                sortedTracks = applyStandardSort(tracksWithScrobbles, sortType);
+
                 setMainButtonProgress("100%");
             }
             
@@ -53691,10 +58593,6 @@ shadowRoot.innerHTML = `
       visibility: visible;
       opacity: 1;
     }
-    .main-trackList-trackListRow .sort-play-like-button[aria-checked="true"],
-    div[role="row"][aria-selected] .sort-play-like-button[aria-checked="true"] {
-        opacity: 1 !important;
-    }
     .loader {
       position: relative;
       width: 8px;
@@ -53794,7 +58692,7 @@ shadowRoot.innerHTML = `
     .sp-extra-col-val{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:400;color:inherit;text-align:center}
     .sp-extra-col-val.sp-col-clickable{cursor:pointer}
     .sp-extra-col-val.sp-col-clickable:hover{text-decoration:underline;color:var(--spice-text,#fff)}
-    .sp-extra-col-val.sp-col-clickable:has(.sp-vis-wrap,.sp-listened-icon):hover{text-decoration:none}
+    .sp-extra-col-val.sp-col-clickable:has(.sp-vis-wrap,.sp-listened-icon,.sp-lang-badge,.sp-lang-inst-icon):hover{text-decoration:none}
     .sp-vis-wrap{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
     .sp-vis-num{font-variant-numeric:tabular-nums}
     .sp-pop-bars-svg{display:block;width:30px;height:10px;overflow:visible;flex-shrink:0}
@@ -53816,6 +58714,8 @@ shadowRoot.innerHTML = `
     #sp-tm-cold-tooltip .sp-tm-cold-tip-hint{font-size:10.5px;font-weight:500;color:rgba(255,255,255,.5)}
     @media (prefers-reduced-motion:reduce){.sp-tm-cold-skel{animation:none;opacity:.22}}
     .sp-listened-icon{display:inline-block;vertical-align:middle}
+    .sp-lang-badge{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);font-size:.82em;font-weight:600;line-height:1.3;letter-spacing:.04em;color:inherit;vertical-align:middle;text-decoration:none}
+    .sp-lang-inst-icon{display:inline-block;width:1em;height:1em;vertical-align:-.15em;flex-shrink:0}
     div[data-sp-grid] [data-sp-before-extra="true"]{position:relative}
     div[data-sp-grid] [data-sp-before-extra="true"]>.main-trackList-column{overflow:hidden;min-width:0}
     div[data-sp-grid] [data-sp-before-extra="true"]>.main-trackList-rowSeperator{flex-shrink:0;z-index:3;user-select:none;touch-action:none}
@@ -55920,8 +60820,10 @@ shadowRoot.innerHTML = `
               if (meta.popularity !== undefined && meta.popularity !== null) {
                   result.popularity = meta.popularity;
               }
-              if (meta.language) result.language = meta.language;
-              if (Array.isArray(meta.languages)) result.languages = meta.languages;
+              if (hasTrackLanguageData(meta)) {
+                  result.languages = meta.languages;
+                  result.language = meta.language || null;
+              }
               if (typeof meta.has_lyrics === 'boolean') result.has_lyrics = meta.has_lyrics;
               if (meta.isrc) {
                   result.isrc = meta.isrc;
@@ -57186,6 +62088,17 @@ shadowRoot.innerHTML = `
             {
                 backgroundColor: "transparent",
                 color: "white",
+                text: "Language Filter",
+                sortType: "languageFilter",
+                onClick: async function(event) {
+                    event.stopPropagation();
+                    closeAllMenus();
+                    await handleLanguageFilter();
+                }
+            },
+            {
+                backgroundColor: "transparent",
+                color: "white",
                 text: "Custom Filter",
                 sortType: "customFilter",
                 onClick: async function(event) {
@@ -57200,12 +62113,15 @@ shadowRoot.innerHTML = `
                 sortType: "aiPick",
                 onClick: async function (event) {
                   event.stopPropagation();
-                  if (Ge_mini_Key_Pool.length === 0) await fetchGeminiKeys();
-                  const userApiKey = localStorage.getItem("sort-play-gemini-api-key");
-                  if (!userApiKey || Ge_mini_Key_Pool.includes(userApiKey)) {  
+                  menuButtons.forEach((btn) => {
+                    if (btn.tagName.toLowerCase() === 'button' && !btn.disabled) btn.style.backgroundColor = "transparent";
+                  });
+                  closeAllMenus();
+                  const userApiKey = (localStorage.getItem(STORAGE_KEY_GEMINI_API_KEY) || "").trim();
+                  if (!userApiKey) {
                     const confirmed = await showConfirmationModal({
-                        title: "API Key Warning",
-                        description: "You are using the default API key for AI Pick. For extended usage, please use your own API key.",
+                        title: "API Key Notice",
+                        description: "You are using the shared AI Pick service (limited daily quota). For higher limits and paid models, add your own free Gemini API key.",
                         confirmText: "Set Free API Key",
                         cancelText: "Continue Anyway"
                     });
@@ -57213,17 +62129,9 @@ shadowRoot.innerHTML = `
                     if (confirmed === 'confirm') {
                         setTimeout(() => showGeminiApiKeyModal(), 350);
                     } else if (confirmed === 'cancel') {
-                        menuButtons.forEach((btn) => {
-                            if (btn.tagName.toLowerCase() === 'button' && !btn.disabled) btn.style.backgroundColor = "transparent";
-                        });
                         await handleSortAndCreatePlaylist("aiPick");
                     }
                   } else {
-                    menuButtons.forEach((btn) => {
-                      if (btn.tagName.toLowerCase() === 'button' && !btn.disabled) {
-                        btn.style.backgroundColor = "transparent";
-                      }
-                    });
                     await handleSortAndCreatePlaylist("aiPick");
                   }
                 },
@@ -57547,12 +62455,12 @@ shadowRoot.innerHTML = `
     return acc;
   }
 
-  function getThemeFingerprint() {
+  function getThemeFingerprint(includeExtMenu = true) {
     try {
       const rs = window.getComputedStyle(document.documentElement);
       const mpScheme = document.querySelector('style.marketplaceScheme');
       const mpUser = document.querySelector('style.marketplaceUserCSS');
-      const extMenu = document.querySelector('[role="menu"]:not(.sp-themed-menu):not(.sort-play-font-scope)');
+      const extMenu = includeExtMenu ? document.querySelector('[role="menu"]:not(.sp-themed-menu):not(.sort-play-font-scope)') : null;
       return [
         rs.getPropertyValue('--spice-main').trim(),
         rs.getPropertyValue('--spice-card').trim(),
@@ -57602,10 +62510,11 @@ shadowRoot.innerHTML = `
     return 'rgba(255, 255, 255, 0.9)';
   }
 
+  let lastIdleNativeTertiary = null;
   function getNativeTertiaryButtonColor(effBg = null) {
     const bg = effBg || getEffectiveBgColor(mainButton);
     const tryBtn = (el) => {
-      if (!el) return null;
+      if (!el || !el.getClientRects().length || el.matches(':hover, :focus, :focus-within, :active, [aria-expanded="true"], [aria-pressed="true"]')) return null;
       const cs = window.getComputedStyle(el);
       const elBg = parseThemeColor(cs.backgroundColor);
       if (elBg && elBg.a >= 0.2) return null;
@@ -57618,11 +62527,25 @@ shadowRoot.innerHTML = `
       return op < 1 ? `rgba(${finalCol.r}, ${finalCol.g}, ${finalCol.b}, ${Math.round(finalCol.a * 100) / 100})` : colStr;
     };
 
+    const themeKey = getThemeFingerprint(false);
     const fromSort = tryBtn(document.querySelector('.x-sortBox-sortDropdown'));
-    if (fromSort) return fromSort;
+    if (fromSort) {
+      lastIdleNativeTertiary = { themeKey, color: fromSort };
+      return fromSort;
+    }
 
     const fromSearch = tryBtn(document.querySelector('.x-filterBox-expandButton'));
-    if (fromSearch) return fromSearch;
+    if (fromSearch) {
+      lastIdleNativeTertiary = { themeKey, color: fromSearch };
+      return fromSearch;
+    }
+
+    if (lastIdleNativeTertiary && lastIdleNativeTertiary.themeKey === themeKey) {
+      const cachedParsed = parseThemeColor(lastIdleNativeTertiary.color);
+      if (cachedParsed && getThemeContrastRatio(cachedParsed, bg) >= 3.0) {
+        return lastIdleNativeTertiary.color;
+      }
+    }
 
     const bodyStyles = window.getComputedStyle(document.body);
     const subCol = parseThemeColor(bodyStyles.getPropertyValue('--spice-subtext'));
@@ -59867,8 +64790,19 @@ shadowRoot.innerHTML = `
     };
     updateFetchProgress();
 
+    let tracksWithLangs = tracks;
     const [withDates, statsMap, , tracksWithPlays] = await Promise.all([
-        processReleaseDatesConcurrently(tracks, (p) => { pDates = p; updateFetchProgress(); }, getTrackDetailsWithReleaseDate),
+        (async () => {
+            tracksWithLangs = await enrichTracksWithLanguage(tracks, {
+                mutate: false,
+                onProgress: (p) => { pDates = Math.floor(p * 0.6); updateFetchProgress(); }
+            });
+            return processReleaseDatesConcurrently(
+                tracksWithLangs,
+                (p) => { pDates = 60 + Math.floor(p * 0.4); updateFetchProgress(); },
+                getTrackDetailsWithReleaseDate
+            );
+        })(),
         getBatchTrackStats(trackIds, (p) => { pStats = p; updateFetchProgress(); }),
         ensureAnalysisGenresFetched(analysisGenreConfig, { onProgress: (p) => { pGenres = p; updateFetchProgress(); } }),
         enrichTracksWithPlayCounts(tracks, (p) => { pPlays = p; updateFetchProgress(); })
@@ -59893,6 +64827,7 @@ shadowRoot.innerHTML = `
       let yearCount = 0;
       let totalPlayCount = 0;
       const validPlaysList = [];
+      const streamTrackEntries = [];
 
       const vibePoints = [];
       const tempoList = [];
@@ -60024,6 +64959,12 @@ shadowRoot.innerHTML = `
         if (pc !== undefined) {
             totalPlayCount += pc;
             validPlaysList.push(pc);
+            streamTrackEntries.push({
+                title: trackName,
+                artist: artistName,
+                plays: pc,
+                playable: isTrackItemPlayable(track)
+            });
         }
 
         trackArtists.forEach(a => {
@@ -60125,6 +65066,425 @@ shadowRoot.innerHTML = `
       });
 
       computeAnalysisGenreData();
+
+      const langAgg = aggregateTrackLanguages(tracksWithLangs, { includeTracks: true, pinUnknownLast: true });
+      const knownLangBuckets = langAgg.buckets.filter(b => b.kind !== 'unknown');
+      const unknownLangBucket = langAgg.buckets.find(b => b.kind === 'unknown') || null;
+      const vocalCount = langAgg.taggedCount + langAgg.multilingualCount;
+      const formatSmallPct = (count, denom) => {
+          if (!denom || count <= 0) return '0%';
+          const r = Math.round((count / denom) * 100);
+          return r === 0 ? '<1%' : `${r}%`;
+      };
+      const formatExactPct = (count, denom) => {
+          if (!denom || count <= 0) return '0%';
+          const p = (count / denom) * 100;
+          return p < 0.1 ? '<0.1%' : `${p.toFixed(1)}%`;
+      };
+
+      const vocalLangBuckets = knownLangBuckets.filter(b => b.kind === 'language');
+      let langDiversityLabel = 'N/A';
+      let langDiversityDetail = 'No language metadata available.';
+      if (knownLangBuckets.length > 0) {
+          if (vocalCount === 0 && langAgg.instrumentalCount > 0) {
+              langDiversityLabel = 'Instrumental';
+              langDiversityDetail = `All ${langAgg.instrumentalCount.toLocaleString()} tagged tracks are instrumental.`;
+          } else if (vocalLangBuckets.length <= 1) {
+              const onlyLabel = vocalLangBuckets[0]?.label || 'Multilingual';
+              langDiversityLabel = vocalLangBuckets.length === 1 ? 'Single' : 'Multilingual';
+              langDiversityDetail = vocalLangBuckets.length === 1
+                  ? `All ${vocalCount.toLocaleString()} vocal tracks are tagged ${onlyLabel}.`
+                  : `${vocalCount.toLocaleString()} multilingual vocal tracks.`;
+          } else {
+              const domVocal = vocalLangBuckets[0];
+              const domShare = Math.min(100, (domVocal.count / Math.max(1, vocalCount)) * 100);
+              const otherShare = Math.max(0, 100 - domShare);
+              const otherCount = vocalLangBuckets.length - 1;
+              if (otherShare < 5) langDiversityLabel = 'Focused';
+              else if (otherShare < 20) langDiversityLabel = 'Varied';
+              else if (otherShare < 45) langDiversityLabel = 'Multilingual';
+              else langDiversityLabel = 'Global';
+              const otherPctTxt = otherShare > 0 && Math.round(otherShare) === 0 ? '<1%' : `${Math.round(otherShare)}%`;
+              langDiversityDetail = `${Math.round(domShare)}% ${domVocal.label}, ${otherPctTxt} across ${otherCount} other ${otherCount === 1 ? 'language' : 'languages'} (vocal tracks).`;
+          }
+      }
+
+      const getBucketTopTracks = (bucket, limit = 3) => {
+          if (!Array.isArray(bucket?.tracks) || bucket.tracks.length === 0) return [];
+          const seen = new Set();
+          const items = [];
+          for (const t of bucket.tracks) {
+              const tid = t.trackId || t.id || t.track?.id || (t.uri ? t.uri.split(':')[2] : null);
+              const title = t.songTitle || t.name || t.track?.name || "Unknown Track";
+              const artist = t.artistName || t.artists?.[0]?.name || t.track?.artists?.[0]?.name || "Unknown Artist";
+              const dedupKey = tid || `${title.toLowerCase()}::${artist.toLowerCase()}`;
+              if (seen.has(dedupKey)) continue;
+              seen.add(dedupKey);
+              items.push({ title, artist, plays: tid ? (playCountMap.get(tid) || 0) : 0 });
+          }
+          items.sort((a, b) => (b.plays - a.plays) || a.title.localeCompare(b.title));
+          return items.slice(0, limit);
+      };
+
+      const langTooltipEntries = [];
+      const registerLangTooltip = (bucket, isOther = false, restBuckets = null) => {
+          const idx = langTooltipEntries.length;
+          if (isOther) {
+              langTooltipEntries.push({
+                  isOther: true,
+                  label: bucket.label,
+                  count: bucket.count,
+                  pctExact: formatExactPct(bucket.count, langAgg.total),
+                  restBuckets: (restBuckets || []).map(rb => ({
+                      label: rb.label,
+                      count: rb.count,
+                      pct: formatSmallPct(rb.count, langAgg.total)
+                  }))
+              });
+          } else {
+              const info = getLanguageInfo(bucket.code);
+              langTooltipEntries.push({
+                  isOther: false,
+                  code: bucket.code,
+                  kind: bucket.kind,
+                  info,
+                  count: bucket.count,
+                  pctExact: formatExactPct(bucket.count, langAgg.total),
+                  topTracks: getBucketTopTracks(bucket, 3)
+              });
+          }
+          return idx;
+      };
+
+      const langBucketTipIndex = new Map();
+      langAgg.buckets.forEach(b => {
+          langBucketTipIndex.set(b.code, registerLangTooltip(b));
+      });
+
+      let langListHtml = '<div style="display:flex; height:100%; align-items:center; justify-content:center; color:#888; font-size:13px;">No language metadata available</div>';
+      let langDonutHtml = langListHtml;
+      let langSummaryStripHtml = '';
+      let langDonutDefault = null;
+      let langDonutMeta = [];
+
+      if (knownLangBuckets.length > 0) {
+          const vocalPctStr = formatSmallPct(vocalCount, langAgg.total);
+          const instPctStr = formatSmallPct(langAgg.instrumentalCount, langAgg.total);
+          const langCountDisplay = langAgg.uniqueLanguageCount > 0 ? langAgg.uniqueLanguageCount.toLocaleString() : (langAgg.multilingualCount > 0 ? 'Multi' : '0');
+          const langCountLabel = langAgg.uniqueLanguageCount === 1 ? 'Language' : 'Languages';
+
+          langSummaryStripHtml = `
+              <div class="sp-lang-kpi-bar">
+                  <div class="sp-lang-kpi sp-lang-diversity-pill" style="cursor: help;">
+                      <span class="sp-lang-kpi-val">${langCountDisplay}</span>
+                      <span class="sp-lang-kpi-lbl">${langCountLabel}</span>
+                  </div>
+                  <div class="sp-lang-kpi">
+                      <span class="sp-lang-kpi-val">${vocalPctStr}</span>
+                      <span class="sp-lang-kpi-lbl">Vocal</span>
+                  </div>
+                  <div class="sp-lang-kpi">
+                      <span class="sp-lang-kpi-val">${instPctStr}</span>
+                      <span class="sp-lang-kpi-lbl">Instrumental</span>
+                  </div>
+                  <button id="sp-analysis-open-lang-filter" title="Open in Language Filter" class="sp-analysis-vibe-btn sp-lang-filter-btn">
+                      <div style="width: 16px; height: 16px; pointer-events: none;">${genreFilterIconSvg.replace('width="22px"', 'width="100%"').replace('height="21px"', 'height="100%"')}</div>
+                  </button>
+              </div>
+          `;
+
+          const buildLangRowHtml = (b) => {
+              const tipIdx = langBucketTipIndex.get(b.code);
+              const pctStr = formatSmallPct(b.count, langAgg.total);
+              const rawPct = langAgg.total > 0 ? Math.min(100, (b.count / langAgg.total) * 100) : 0;
+              const barW = b.count > 0 ? Math.max(rawPct, 1) : 0;
+              const isUnk = b.kind === 'unknown';
+              const isInst = b.kind === 'instrumental';
+              const pctColor = isUnk ? 'rgba(255,255,255,0.42)' : (pctStr === '<1%' ? 'rgba(255,255,255,0.55)' : '#fff');
+              const nameHtml = isInst
+                  ? `<span class="sp-lang-name-icon">${spLangInstIconSvg}</span><span>${escapeHtml(b.label)}</span>`
+                  : `<span>${escapeHtml(b.label)}</span>`;
+              return `
+                  <div class="sp-lang-row sp-lang-item${isUnk ? ' is-unknown' : ''}" data-lang-idx="${tipIdx}">
+                      <div class="sp-lang-name">${nameHtml}</div>
+                      <div class="sp-lang-bar-track">
+                          <div class="sp-lang-bar-fill" style="width: ${barW}%; background: ${isUnk ? 'rgba(255,255,255,0.22)' : dominantColorHex};"></div>
+                      </div>
+                      <div class="sp-lang-stats">
+                          <span class="sp-lang-count">${b.count.toLocaleString()}</span>
+                          <span class="sp-lang-pct" style="color: ${pctColor};">${pctStr}</span>
+                      </div>
+                  </div>
+              `;
+          };
+
+          let singleInfoCardHtml = '';
+          if (knownLangBuckets.length === 1 && langAgg.buckets.length <= 2) {
+              const soloInfo = getLanguageInfo(knownLangBuckets[0].code);
+              const soloMeta = [soloInfo.region, soloInfo.family].filter(Boolean).join(' · ');
+              singleInfoCardHtml = `
+                  <div class="sp-lang-single-card">
+                      <div class="sp-lang-single-head">
+                          <span class="sp-lang-single-title">${escapeHtml(soloInfo.name)}${soloInfo.nativeName ? ` <bdi class="sp-lang-single-native">${escapeHtml(soloInfo.nativeName)}</bdi>` : ''}</span>
+                          <span class="sp-lang-single-code">${escapeHtml(soloInfo.codeLabel)}</span>
+                      </div>
+                      ${soloMeta ? `<div class="sp-lang-single-meta">${escapeHtml(soloMeta)}</div>` : ''}
+                      ${soloInfo.note ? `<div class="sp-lang-single-note">${escapeHtml(soloInfo.note)}</div>` : ''}
+                  </div>
+              `;
+          }
+
+          langListHtml = `
+              <div class="sp-lang-list">
+                  ${knownLangBuckets.map(buildLangRowHtml).join('')}
+                  ${unknownLangBucket ? `<div class="sp-lang-divider"></div>${buildLangRowHtml(unknownLangBucket)}` : ''}
+              </div>
+              ${singleInfoCardHtml}
+          `;
+
+          const includeUnknownSlice = Boolean(unknownLangBucket && langAgg.total > 0 && (unknownLangBucket.count / langAgg.total) >= 0.02);
+          const maxKnownSlots = includeUnknownSlice ? 5 : 6;
+          let donutItems = [];
+          if (knownLangBuckets.length > maxKnownSlots) {
+              const directCount = maxKnownSlots - 1;
+              donutItems = knownLangBuckets.slice(0, directCount).map(b => ({
+                  ...b,
+                  tipIdx: langBucketTipIndex.get(b.code)
+              }));
+              const restBuckets = knownLangBuckets.slice(directCount);
+              const restTrackSet = new Set();
+              restBuckets.forEach(rb => (rb.tracks || []).forEach(t => restTrackSet.add(t)));
+              const otherCount = restTrackSet.size > 0 ? restTrackSet.size : restBuckets.reduce((s, x) => s + x.count, 0);
+              const otherBucket = {
+                  code: 'other',
+                  label: `Other (${restBuckets.length})`,
+                  kind: 'other',
+                  count: otherCount,
+                  pct: langAgg.total > 0 ? (otherCount / langAgg.total) * 100 : 0
+              };
+              otherBucket.tipIdx = registerLangTooltip(otherBucket, true, restBuckets);
+              donutItems.push(otherBucket);
+          } else {
+              donutItems = knownLangBuckets.map(b => ({
+                  ...b,
+                  tipIdx: langBucketTipIndex.get(b.code)
+              }));
+          }
+          if (includeUnknownSlice && unknownLangBucket) {
+              donutItems.push({
+                  ...unknownLangBucket,
+                  tipIdx: langBucketTipIndex.get(unknownLangBucket.code)
+              });
+          }
+
+          const { h: baseH, s: baseS } = rgbToHsl(cR, cG, cB);
+          const anchorH = baseS < 0.12 ? 215 : baseH;
+          const vocalHueOffsets = [0, 58, 138, 212, 286, 330];
+          let vocalColorSlot = 0;
+          const getDonutSliceColor = (item, idx) => {
+              if (item.kind === 'other') return 'rgba(255,255,255,0.28)';
+              if (item.kind === 'unknown') return 'rgba(255,255,255,0.16)';
+              if (idx === 0) {
+                  if (item.kind !== 'instrumental') vocalColorSlot = 1;
+                  return dominantColorHex;
+              }
+              if (item.kind === 'instrumental') return baseS < 0.12 ? '#7FA6C9' : '#8FA3B8';
+              const h = Math.round((anchorH + vocalHueOffsets[vocalColorSlot % vocalHueOffsets.length]) % 360);
+              vocalColorSlot++;
+              return `hsl(${h}, 66%, 62%)`;
+          };
+
+          const radius = 38;
+          const circ = 2 * Math.PI * radius;
+          const strokeWidth = 8.5;
+          const gapSize = donutItems.length > 1 ? 3.5 : 0;
+          const totalDrawSpace = Math.max(0, circ - donutItems.length * gapSize);
+          const totalSliceWeight = donutItems.reduce((s, x) => s + x.count, 0) || 1;
+          const rawArcLens = donutItems.map(item => (item.count / totalSliceWeight) * totalDrawSpace);
+          const minArc = donutItems.length > 1 ? 3.2 : totalDrawSpace;
+          const finalArcLens = [...rawArcLens];
+          let deficit = 0;
+          let surplus = 0;
+          for (let i = 0; i < finalArcLens.length; i++) {
+              if (finalArcLens[i] < minArc) {
+                  deficit += (minArc - finalArcLens[i]);
+                  finalArcLens[i] = minArc;
+              } else {
+                  surplus += (finalArcLens[i] - minArc);
+              }
+          }
+          if (deficit > 0 && surplus > 0) {
+              const ratio = Math.min(1, deficit / surplus);
+              for (let i = 0; i < finalArcLens.length; i++) {
+                  if (finalArcLens[i] > minArc) {
+                      finalArcLens[i] -= (finalArcLens[i] - minArc) * ratio;
+                  }
+              }
+          }
+
+          let currentOffset = 0;
+          let donutCirclesHtml = '';
+          let donutLegendHtml = '';
+
+          langDonutMeta = donutItems.map((item, idx) => {
+              const color = getDonutSliceColor(item, idx);
+              const pctStr = formatSmallPct(item.count, langAgg.total);
+              const trackTxt = `${item.count.toLocaleString()} ${item.count === 1 ? 'track' : 'tracks'}`;
+              const drawLen = finalArcLens[idx];
+              const isShadowSafe = !color.startsWith('rgba(');
+              const glowStyle = isShadowSafe ? `filter: drop-shadow(0px 0px 3px ${color}66);` : '';
+
+              donutCirclesHtml += `
+                  <circle cx="50" cy="50" r="${radius}"
+                      fill="none" stroke="${color}" stroke-width="${strokeWidth}"
+                      stroke-linecap="butt"
+                      stroke-dasharray="${drawLen} ${circ}"
+                      stroke-dashoffset="${-currentOffset}"
+                      class="sp-lang-donut-slice sp-lang-donut-el sp-lang-item"
+                      data-donut-idx="${idx}"
+                      data-lang-idx="${item.tipIdx}"
+                      style="transform-origin: center; transform: rotate(-90deg); ${glowStyle}"
+                  />
+              `;
+              currentOffset += drawLen + gapSize;
+
+              const legendNameHtml = item.kind === 'instrumental'
+                  ? `<span class="sp-lang-name-icon">${spLangInstIconSvg}</span><span>${escapeHtml(item.label)}</span>`
+                  : `<span>${escapeHtml(item.label)}</span>`;
+
+              donutLegendHtml += `
+                  <div class="sp-lang-legend-item sp-lang-donut-el sp-lang-item" data-donut-idx="${idx}" data-lang-idx="${item.tipIdx}">
+                      <span class="sp-lang-legend-dot" style="background: ${color};"></span>
+                      <span class="sp-lang-legend-name">${legendNameHtml}</span>
+                      <span class="sp-lang-legend-pct">${pctStr}</span>
+                  </div>
+              `;
+
+              return {
+                  pctStr,
+                  label: item.label,
+                  trackTxt,
+                  color: item.kind === 'other' || item.kind === 'unknown' ? 'rgba(255,255,255,0.75)' : (idx === 0 ? lighterDominantColorHex : color)
+              };
+          });
+
+          langDonutDefault = langDonutMeta[0];
+          const untaggedCaptionHtml = (!includeUnknownSlice && unknownLangBucket && unknownLangBucket.count > 0)
+              ? `<div class="sp-lang-donut-caption">${unknownLangBucket.count.toLocaleString()} untagged ${unknownLangBucket.count === 1 ? 'track' : 'tracks'} excluded</div>`
+              : '';
+
+          langDonutHtml = `
+              <div class="sp-lang-donut-wrap">
+                  <div class="sp-lang-donut-ring-box">
+                      <svg viewBox="0 0 100 100" width="100%" height="100%" style="overflow: visible;">
+                          <circle cx="50" cy="50" r="${radius}" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="${strokeWidth}" />
+                          ${donutCirclesHtml}
+                      </svg>
+                      <div id="sp-lang-donut-center" class="sp-lang-donut-center">
+                          <div id="sp-lang-donut-pct" class="sp-lang-donut-pct">${langDonutDefault.pctStr}</div>
+                          <div id="sp-lang-donut-lbl" class="sp-lang-donut-lbl" style="color: ${langDonutDefault.color};">${escapeHtml(langDonutDefault.label)}</div>
+                          <div id="sp-lang-donut-cnt" class="sp-lang-donut-cnt">${langDonutDefault.trackTxt}</div>
+                      </div>
+                  </div>
+                  <div class="sp-lang-legend${donutItems.length === 1 ? ' is-single' : ''}">
+                      ${donutLegendHtml}
+                  </div>
+                  ${untaggedCaptionHtml}
+              </div>
+          `;
+      }
+
+      const streamTierDefs = [
+          { id: 't0', label: '< 100K', tag: 'Underground', min: 1, max: 100_000 },
+          { id: 't1', label: '100K - 1M', tag: 'Deep Cuts', min: 100_000, max: 1_000_000 },
+          { id: 't2', label: '1M - 10M', tag: 'Cult', min: 1_000_000, max: 10_000_000 },
+          { id: 't3', label: '10M - 100M', tag: 'Popular', min: 10_000_000, max: 100_000_000 },
+          { id: 't4', label: '100M - 500M', tag: 'Big Hits', min: 100_000_000, max: 500_000_000 },
+          { id: 't5', label: '500M - 1B', tag: 'Blockbusters', min: 500_000_000, max: 1_000_000_000 },
+          { id: 't6', label: '1B+', tag: 'Billions Club', min: 1_000_000_000, max: Infinity }
+      ];
+      const streamTiersData = streamTierDefs.map(d => ({ ...d, count: 0, totalStreams: 0, tracks: [] }));
+      for (const entry of streamTrackEntries) {
+          for (const tier of streamTiersData) {
+              if (entry.plays >= tier.min && entry.plays < tier.max) {
+                  tier.count++;
+                  tier.totalStreams += entry.plays;
+                  tier.tracks.push(entry);
+                  break;
+              }
+          }
+      }
+      streamTiersData.forEach(tier => {
+          tier.tracks.sort((a, b) => (b.plays - a.plays) || a.title.localeCompare(b.title));
+          const seen = new Set();
+          tier.topTracks = [];
+          for (const tr of tier.tracks) {
+              const k = `${tr.title.toLowerCase()}::${tr.artist.toLowerCase()}`;
+              if (seen.has(k)) continue;
+              seen.add(k);
+              tier.topTracks.push(tr);
+              if (tier.topTracks.length >= 5) break;
+          }
+      });
+
+      let streamTiersHtml = '<div style="display:flex; height:100%; align-items:center; justify-content:center; color:#888; font-size:13px;">No stream count data available</div>';
+      if (streamTrackEntries.length > 0) {
+          const totalStreamEntries = streamTrackEntries.length;
+          const avgPlays = Math.round(totalPlayCount / totalStreamEntries);
+          const formattedAvgPlays = formatPlayCount(avgPlays, 'abbreviated');
+          const under1MCount = streamTiersData[0].count + streamTiersData[1].count;
+          const midTierCount = streamTiersData[2].count + streamTiersData[3].count;
+          const over100MCount = streamTiersData[4].count + streamTiersData[5].count + streamTiersData[6].count;
+
+          const streamKpiHtml = `
+              <div class="sp-stream-kpi-bar">
+                  <div class="sp-stream-kpi">
+                      <span class="sp-stream-kpi-val">${formatSmallPct(under1MCount, totalStreamEntries)}</span>
+                      <span class="sp-stream-kpi-lbl">Under 1M</span>
+                  </div>
+                  <div class="sp-stream-kpi">
+                      <span class="sp-stream-kpi-val">${formatSmallPct(midTierCount, totalStreamEntries)}</span>
+                      <span class="sp-stream-kpi-lbl">1M - 100M</span>
+                  </div>
+                  <div class="sp-stream-kpi">
+                      <span class="sp-stream-kpi-val">${formatSmallPct(over100MCount, totalStreamEntries)}</span>
+                      <span class="sp-stream-kpi-lbl">100M+ Hits</span>
+                  </div>
+                  <div class="sp-stream-kpi">
+                      <span class="sp-stream-kpi-val">${formattedAvgPlays}</span>
+                      <span class="sp-stream-kpi-lbl">Avg Streams</span>
+                  </div>
+              </div>
+          `;
+
+          const streamRowsHtml = streamTiersData.map((tier, idx) => {
+              const pctStr = formatSmallPct(tier.count, totalStreamEntries);
+              const rawPct = (tier.count / totalStreamEntries) * 100;
+              const barW = tier.count > 0 ? Math.max(rawPct, 0.8) : 0;
+              return `
+                  <div class="sp-stream-row sp-stream-tier-el${tier.count === 0 ? ' is-empty' : ''}" data-tier-idx="${idx}">
+                      <div class="sp-stream-lbl-col">
+                          <span class="sp-stream-range">${tier.label}</span>
+                          <span class="sp-stream-tag">${tier.tag}</span>
+                      </div>
+                      <div class="sp-stream-bar-track">
+                          <div class="sp-stream-bar-fill" style="width: ${barW}%; background: ${dominantColorHex};"></div>
+                      </div>
+                      <div class="sp-stream-stat-col">
+                          <span class="sp-stream-count">${tier.count.toLocaleString()}</span>
+                          <span class="sp-stream-pct">${pctStr}</span>
+                      </div>
+                  </div>
+              `;
+          }).join('');
+
+          streamTiersHtml = `
+              <div class="sp-stream-wrap">
+                  ${streamKpiHtml}
+                  <div class="sp-stream-rows">${streamRowsHtml}</div>
+              </div>
+          `;
+      }
 
       const totalHours = Math.floor(totalDuration / 3600000);
       const totalMins = Math.floor((totalDuration % 3600000) / 60000);
@@ -60330,6 +65690,16 @@ shadowRoot.innerHTML = `
           if (artistStatsMap.size === 1) {
               statsData = statsData.filter(s => s.label !== "Unique Artists");
           }
+          const albumTopLang = knownLangBuckets[0] || null;
+          const albumLangVal = albumTopLang ? escapeHtml(albumTopLang.label) : "N/A";
+          const albumLangLbl = albumTopLang && (knownLangBuckets.length > 1 || langAgg.unknownCount > 0) ? "Primary Language" : "Language";
+          const insertAt = Math.min(statsData.length, statsData.findIndex(s => s.label === "Release Year") + 1 || 1);
+          statsData.splice(insertAt, 0, {
+              val: albumLangVal,
+              label: albumLangLbl,
+              isTextVal: true,
+              extraClass: "sp-album-lang-card"
+          });
       } else if (contextType === 'artist') {
           if (artistStatsMap.size === 1) {
               statsData = statsData.filter(s => s.label !== "Unique Artists");
@@ -60339,14 +65709,17 @@ shadowRoot.innerHTML = `
       const quickStatsHtml = `
           <style>
               .scrollable-content:has(> .quick-stats-container){overflow:hidden !important;}
-              .qs-card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:0;}
+              .qs-card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:0;overflow:hidden;padding:0 6px;}
+              .qs-card.sp-album-lang-card{cursor:help;transition:background 0.2s,border-color 0.2s;}
+              .qs-card.sp-album-lang-card:hover{background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.18);}
               .qs-val{font-size:clamp(16px, 11cqh, 28px);font-weight:800;color:#fff;line-height:1.1;}
+              .qs-val.qs-val-text{font-size:clamp(13px, 8.2cqh, 21px);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;}
               .qs-lbl{font-size:clamp(9px, 4.5cqh, 11px);color:rgba(255,255,255,0.5);font-weight:700;text-transform:uppercase;letter-spacing:1px;line-height:1.2;text-align:center;padding:0 4px;margin-top:2px;}
           </style>
           <div class="quick-stats-container" style="display: flex; flex-direction: column; height: 100%; gap: clamp(4px, 2cqh, 12px); box-sizing: border-box; container-type: size; padding-bottom: 2px;">
               ${statsData.map(s => `
-                  <div class="qs-card">
-                      <span class="qs-val">${s.val}</span>
+                  <div class="qs-card${s.extraClass ? ` ${s.extraClass}` : ''}">
+                      <span class="qs-val${s.isTextVal ? ' qs-val-text' : ''}">${s.val}</span>
                       <span class="qs-lbl">${s.label}</span>
                   </div>
               `).join('')}
@@ -61498,6 +66871,43 @@ shadowRoot.innerHTML = `
         </div>
       `;
 
+      const boxLanguages = `
+        <div class="sp-bento-box">
+          <div class="sp-bento-box-title">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                Languages
+                <span id="lang-title-suffix" style="font-size: 12px; opacity: 0.7; font-weight: 600; text-transform: none; letter-spacing: normal;"></span>
+            </div>
+            <div class="sp-chart-toggle" id="lang-toggle-container">
+                <button data-view="donut" title="Donut Chart (Distribution)">
+                    ${donutChartIconSvg}
+                </button>
+                <button data-view="list" title="List View (Breakdown)">
+                    ${listChartIconSvg}
+                </button>
+            </div>
+          </div>
+          ${langSummaryStripHtml}
+          <div style="flex: 1; min-height: 0; position: relative; margin: 0 -4px -4px;">
+            <div id="lang-chart-donut" style="width: 100%; height: 100%; position: absolute; top: 0; left: 0; padding: 4px; transition: opacity 0.3s;">
+                ${langDonutHtml}
+            </div>
+            <div id="lang-chart-list" class="scrollable-content" style="width: 100%; height: 100%; position: absolute; top: 0; left: 0; padding: 2px 10px 4px 4px; opacity: 0; pointer-events: none; transition: opacity 0.3s;">
+                ${langListHtml}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const boxStreamTiers = `
+        <div class="sp-bento-box">
+          <div class="sp-bento-box-title"><span>Stream Tiers</span></div>
+          <div style="flex: 1; min-height: 0; position: relative;">
+            ${streamTiersHtml}
+          </div>
+        </div>
+      `;
+
       const boxAudio = `
         <div class="sp-bento-box">
           <div class="sp-bento-box-title"><span>Audio Profile</span></div>
@@ -61523,10 +66933,10 @@ shadowRoot.innerHTML = `
               </div>
           `;
           paginationHtml = `
-              <button class="sp-page-dot active" title="Page 1"></button>
-              <button class="sp-page-dot" title="Page 2"></button>
+              <button class="sp-page-dot active" title="Page 1: Vibe, Genres & Stats"></button>
+              <button class="sp-page-dot" title="Page 2: Setting & Audio Profile"></button>
           `;
-      } else {
+      } else if (contextType === 'artist') {
           carouselPagesHtml = `
               <div class="carousel-page page-1">
                   ${boxArtists}
@@ -61538,20 +66948,57 @@ shadowRoot.innerHTML = `
                   ${boxTimeline}
               </div>
               <div class="carousel-page page-3">
+                  ${boxLanguages}
+                  ${boxStreamTiers}
+              </div>
+              <div class="carousel-page page-4">
                   ${boxVibe}
                   ${boxSetting}
               </div>
-              <div class="carousel-page page-4">
+              <div class="carousel-page page-5">
                   ${boxKeys}
                   ${boxTempo}
                   ${boxAudio}
               </div>
           `;
           paginationHtml = `
-              <button class="sp-page-dot active" title="Page 1"></button>
-              <button class="sp-page-dot" title="Page 2"></button>
-              <button class="sp-page-dot" title="Page 3"></button>
-              <button class="sp-page-dot" title="Page 4"></button>
+              <button class="sp-page-dot active" title="Page 1: Collaborators, Genres & Stats"></button>
+              <button class="sp-page-dot" title="Page 2: Albums & Timeline"></button>
+              <button class="sp-page-dot" title="Page 3: Languages & Stream Tiers"></button>
+              <button class="sp-page-dot" title="Page 4: Vibe Map & Setting"></button>
+              <button class="sp-page-dot" title="Page 5: Keys, Tempo & Audio"></button>
+          `;
+      } else {
+          carouselPagesHtml = `
+              <div class="carousel-page page-1">
+                  ${boxArtists}
+                  ${boxGenres}
+                  ${boxStats}
+              </div>
+              <div class="carousel-page page-2">
+                  ${boxLanguages}
+                  ${boxTimeline}
+              </div>
+              <div class="carousel-page page-3">
+                  ${boxAlbums}
+                  ${boxStreamTiers}
+              </div>
+              <div class="carousel-page page-4">
+                  ${boxVibe}
+                  ${boxSetting}
+              </div>
+              <div class="carousel-page page-5">
+                  ${boxKeys}
+                  ${boxTempo}
+                  ${boxAudio}
+              </div>
+          `;
+          paginationHtml = `
+              <button class="sp-page-dot active" title="Page 1: Artists, Genres & Stats"></button>
+              <button class="sp-page-dot" title="Page 2: Languages & Timeline"></button>
+              <button class="sp-page-dot" title="Page 3: Albums & Stream Tiers"></button>
+              <button class="sp-page-dot" title="Page 4: Vibe Map & Setting"></button>
+              <button class="sp-page-dot" title="Page 5: Keys, Tempo & Audio"></button>
           `;
       }
 
@@ -61591,13 +67038,75 @@ shadowRoot.innerHTML = `
           .carousel-track { display: flex; flex-direction: column; gap: 40px; padding: 40px; }
           .carousel-page { flex: 0 0 auto; height: max(400px, 85cqh); scroll-snap-align: center; scroll-snap-stop: always; box-sizing: border-box; display: grid; gap: 20px; }
           .page-1 { grid-template-columns: 2.05fr 2.05fr 0.9fr; }
-          .page-2 { grid-template-columns: 2.05fr 2.05fr 0.9fr; }
-          .page-2 > :nth-child(2) { grid-column: span 2; }
-          .page-3 { grid-template-columns: 1fr 1fr; }
-          .page-4 { grid-template-columns: 1fr 1fr 1fr; }
+          .page-2, .page-3 { grid-template-columns: 2.05fr 2.05fr 0.9fr; }
+          .page-2 > :nth-child(2), .page-3 > :nth-child(2) { grid-column: span 2; }
+          .page-4 { grid-template-columns: 1fr 1fr; }
+          .page-5 { grid-template-columns: 1fr 1fr 1fr; }
           .album-page-1 { grid-template-columns: 2.05fr 2.05fr 0.9fr; }
           .album-page-2 { grid-template-columns: 1fr 1fr; }
-          @media (max-width: 1100px) { .page-1, .page-2, .page-3, .page-4, .album-page-1, .album-page-2 { grid-template-columns: 1fr; } .page-2 > :nth-child(2) { grid-column: auto; } }
+          @media (max-width: 1100px) { .page-1, .page-2, .page-3, .page-4, .page-5, .album-page-1, .album-page-2 { grid-template-columns: 1fr; } .page-2 > :nth-child(2), .page-3 > :nth-child(2) { grid-column: auto; } }
+          .sp-lang-kpi-bar { display: flex; align-items: stretch; gap: 8px; margin-bottom: 14px; flex-shrink: 0; }
+          .sp-lang-kpi { flex: 1; min-width: 0; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 7px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: background 0.18s, border-color 0.18s; }
+          .sp-lang-kpi.sp-lang-diversity-pill:hover { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.18); }
+          .sp-lang-kpi-val { font-size: 15px; font-weight: 800; color: #fff; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+          .sp-lang-kpi-lbl { font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.48); text-transform: uppercase; letter-spacing: 0.7px; line-height: 1.1; white-space: nowrap; }
+          .sp-lang-filter-btn { flex-shrink: 0; width: 34px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; color: rgba(255,255,255,0.68); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+          .sp-lang-list { display: flex; flex-direction: column; gap: 5px; padding: 2px 0; }
+          .sp-lang-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: help; transition: background 0.15s, border-color 0.15s; }
+          .sp-lang-row:hover { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12); }
+          .sp-lang-row.is-unknown .sp-lang-name { color: rgba(255,255,255,0.5); }
+          .sp-lang-name { width: 122px; flex-shrink: 0; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: #e8e8e8; min-width: 0; }
+          .sp-lang-name > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .sp-lang-name-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: ${lighterDominantColorHex}; opacity: 0.9; }
+          .sp-lang-name-icon svg { width: 12px; height: 12px; }
+          .sp-lang-bar-track { flex: 1; min-width: 48px; height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+          .sp-lang-bar-fill { height: 100%; border-radius: 3px; min-width: 3px; }
+          .sp-lang-stats { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
+          .sp-lang-count { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.44); font-variant-numeric: tabular-nums; }
+          .sp-lang-pct { width: 34px; text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+          .sp-lang-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 4px 8px; }
+          .sp-lang-single-card { margin-top: 12px; padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); display: flex; flex-direction: column; gap: 6px; }
+          .sp-lang-single-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+          .sp-lang-single-title { font-size: 14px; font-weight: 800; color: #fff; }
+          .sp-lang-single-native { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.55); margin-left: 4px; }
+          .sp-lang-single-code { font-size: 10px; font-weight: 800; color: ${lighterDominantColorHex}; background: rgba(255,255,255,0.08); padding: 2px 7px; border-radius: 6px; letter-spacing: 0.6px; }
+          .sp-lang-single-meta { font-size: 11px; font-weight: 700; color: ${lighterDominantColorHex}; }
+          .sp-lang-single-note { font-size: 12px; color: rgba(255,255,255,0.62); line-height: 1.45; }
+          .sp-lang-donut-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 3cqh, 18px); padding: 4px; box-sizing: border-box; overflow: hidden; container-type: size; }
+          .sp-lang-donut-ring-box { position: relative; width: clamp(124px, 46cqh, 196px); aspect-ratio: 1; flex-shrink: 0; }
+          .sp-lang-donut-slice { pointer-events: stroke; cursor: pointer; transition: opacity 0.18s ease, stroke-width 0.18s ease; }
+          .sp-lang-donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; padding: 0 14%; text-align: center; }
+          .sp-lang-donut-pct { font-size: clamp(20px, 7cqh, 30px); font-weight: 800; color: #fff; line-height: 1.05; text-shadow: 0 2px 6px rgba(0,0,0,0.45); font-variant-numeric: tabular-nums; }
+          .sp-lang-donut-lbl { font-size: clamp(9px, 2.5cqh, 11px); font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; margin-top: 3px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .sp-lang-donut-cnt { font-size: clamp(9px, 2.3cqh, 11px); font-weight: 600; color: rgba(255,255,255,0.48); margin-top: 2px; white-space: nowrap; }
+          .sp-lang-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; width: 100%; max-width: 420px; flex-shrink: 0; }
+          .sp-lang-legend.is-single { grid-template-columns: minmax(0, 240px); justify-content: center; }
+          .sp-lang-legend-item { display: flex; align-items: center; gap: 7px; padding: 7px 10px; border-radius: 9px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06); cursor: pointer; min-width: 0; transition: background 0.16s, border-color 0.16s, opacity 0.16s; }
+          .sp-lang-legend-item:hover, .sp-lang-legend-item.is-active { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22); }
+          .sp-lang-legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+          .sp-lang-legend-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.9); }
+          .sp-lang-legend-name > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .sp-lang-legend-pct { font-size: 12px; font-weight: 800; color: #fff; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+          .sp-lang-donut-caption { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.42); margin-top: -4px; flex-shrink: 0; }
+          .sp-stream-wrap { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; gap: clamp(12px, 2vh, 18px); padding: 2px 4px 0; box-sizing: border-box; }
+          .sp-stream-kpi-bar { display: flex; align-items: stretch; gap: 10px; flex-shrink: 0; }
+          .sp-stream-kpi { flex: 1; min-width: 0; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 9px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+          .sp-stream-kpi-val { font-size: 16px; font-weight: 800; color: #fff; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+          .sp-stream-kpi-lbl { font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.48); text-transform: uppercase; letter-spacing: 0.8px; line-height: 1.1; white-space: nowrap; }
+          .sp-stream-rows { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: clamp(5px, 1vh, 9px); justify-content: space-between; }
+          .sp-stream-row { display: flex; align-items: center; gap: 16px; flex: 1; min-height: 0; padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.045); cursor: help; transition: background 0.16s, border-color 0.16s, opacity 0.16s; }
+          .sp-stream-row.is-empty { opacity: 0.36; }
+          .sp-stream-row:hover, .sp-stream-row.is-active { background: rgba(255,255,255,0.055); border-color: rgba(${cR}, ${cG}, ${cB}, 0.65); opacity: 1; }
+          .sp-stream-lbl-col { width: 128px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+          .sp-stream-range { font-size: 12px; font-weight: 800; color: #fff; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+          .sp-stream-tag { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.44); line-height: 1.15; white-space: nowrap; }
+          .sp-stream-bar-track { flex: 1; height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+          .sp-stream-bar-fill { height: 100%; border-radius: 4px; transition: filter 0.16s; }
+          .sp-stream-row:hover .sp-stream-bar-fill, .sp-stream-row.is-active .sp-stream-bar-fill { filter: brightness(1.18); }
+          .sp-stream-stat-col { width: 96px; flex-shrink: 0; display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; }
+          .sp-stream-count { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.48); font-variant-numeric: tabular-nums; }
+          .sp-stream-pct { width: 34px; text-align: right; font-size: 13px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+          .sp-stream-row.is-empty .sp-stream-pct { color: rgba(255,255,255,0.4); }
           @media (max-width: 768px) { .carousel-page { height: auto; scroll-snap-align: none; } }
           .sp-bento-box { background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; position: relative; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 8px 32px rgba(0,0,0,0.2); overflow: hidden; }
           .sp-bento-box-title { font-size: 12px; text-transform: uppercase; font-weight: 800; letter-spacing: 1.5px; color: rgba(255,255,255,0.5); margin-bottom: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 12px; position: relative; }
@@ -61706,6 +67215,7 @@ shadowRoot.innerHTML = `
         if (e.target === overlay) closeModal();
       });
 
+      let activeForceHideTooltip = null;
       const setupToggle = (toggleId, storageKey, viewA, viewB, updateCb) => {
           const container = modalContainer.querySelector(toggleId);
           if (!container) return;
@@ -61723,8 +67233,8 @@ shadowRoot.innerHTML = `
           
           applyView();
           
-          btnA.addEventListener('click', (e) => { e.stopPropagation(); currentMode = viewA; localStorage.setItem(storageKey, currentMode); applyView(); });
-          btnB.addEventListener('click', (e) => { e.stopPropagation(); currentMode = viewB; localStorage.setItem(storageKey, currentMode); applyView(); });
+          btnA.addEventListener('click', (e) => { e.stopPropagation(); activeForceHideTooltip?.(); currentMode = viewA; localStorage.setItem(storageKey, currentMode); applyView(); });
+          btnB.addEventListener('click', (e) => { e.stopPropagation(); activeForceHideTooltip?.(); currentMode = viewB; localStorage.setItem(storageKey, currentMode); applyView(); });
       };
 
       const chartBar = modalContainer.querySelector('#timeline-chart-bar');
@@ -61915,6 +67425,27 @@ shadowRoot.innerHTML = `
           });
       }
 
+      const langChartList = modalContainer.querySelector('#lang-chart-list');
+      const langChartDonut = modalContainer.querySelector('#lang-chart-donut');
+      const langTitleSuffix = modalContainer.querySelector('#lang-title-suffix');
+
+      if (knownLangBuckets.length > 0 && langChartList && langChartDonut) {
+          setupToggle('#lang-toggle-container', 'sort-play-language-chart-type', 'donut', 'list', (mode) => {
+              const isDonut = mode === 'donut';
+              langChartDonut.style.opacity = isDonut ? '1' : '0';
+              langChartDonut.style.pointerEvents = isDonut ? 'auto' : 'none';
+              langChartDonut.style.zIndex = isDonut ? '2' : '1';
+              langChartList.style.opacity = isDonut ? '0' : '1';
+              langChartList.style.pointerEvents = isDonut ? 'none' : 'auto';
+              langChartList.style.zIndex = isDonut ? '1' : '2';
+              if (langTitleSuffix) langTitleSuffix.innerText = isDonut ? '(Distribution)' : '(Breakdown)';
+          });
+      } else {
+          const ltc = modalContainer.querySelector('#lang-toggle-container');
+          if (ltc) ltc.style.display = 'none';
+          if (langChartList) langChartList.style.display = 'none';
+      }
+
       const vibeChartRing = modalContainer.querySelector('#vibe-chart-ring');
       const vibeChartHeatmap = modalContainer.querySelector('#vibe-chart-heatmap');
       const vibeTitleSuffix = modalContainer.querySelector('#vibe-title-suffix');
@@ -61946,7 +67477,7 @@ shadowRoot.innerHTML = `
 
       const onKeyDown = (e) => {
         if (e.key === 'Escape') {
-          if (document.querySelector('#sort-play-confirmation-overlay, #sort-play-simple-input-overlay, [id*="vibe-filter"]')) return;
+          if (document.querySelector('#sort-play-confirmation-overlay, #sort-play-simple-input-overlay, [id*="vibe-filter"], #sort-play-language-filter-overlay')) return;
           e.preventDefault();
           e.stopPropagation();
           closeModal();
@@ -62099,6 +67630,34 @@ shadowRoot.innerHTML = `
           });
       }
 
+      const openLangFilterBtn = modalContainer.querySelector('#sp-analysis-open-lang-filter');
+      if (openLangFilterBtn) {
+          openLangFilterBtn.addEventListener('click', async (e) => {
+              e.stopPropagation();
+              let isOwnedPlaylist = false;
+              if (currentEntityUri && URI.isPlaylistV1OrV2(currentEntityUri)) {
+                  try {
+                      const [user, playlistMetadata] = await Promise.all([
+                          Spicetify.Platform.UserAPI.getUser(),
+                          Spicetify.Platform.PlaylistAPI.getMetadata(currentEntityUri)
+                      ]);
+                      const userId = user?.username || user?.id;
+                      const ownerUri = playlistMetadata?.owner?.uri || "";
+                      const ownerUsername = playlistMetadata?.owner?.username || playlistMetadata?.owner?.id;
+                      const isOwner = Boolean(userId && (ownerUsername === userId || ownerUri.includes(userId)));
+                      if (isOwner || playlistMetadata?.canEdit || playlistMetadata?.canModify) isOwnedPlaylist = true;
+                  } catch (_) {}
+              }
+              showLanguageFilterModal({
+                  tracks: tracksWithLangs,
+                  currentUri: currentEntityUri,
+                  sourceName: plName,
+                  artistName: contextType === 'album' ? ownerName : (contextType === 'artist' ? plName : ''),
+                  isOwnedPlaylist
+              });
+          });
+      }
+
       const openVibeFilterBtn = modalContainer.querySelector('#sp-analysis-open-vibe-filter');
       if (openVibeFilterBtn) {
           openVibeFilterBtn.addEventListener('click', (e) => {
@@ -62118,13 +67677,24 @@ shadowRoot.innerHTML = `
       let lastHoveredTarget = null;
       let isTooltipVisible = false;
       let cachedEraElements = null;
+      let cachedStreamElements = null;
+      let cachedDonutSlices = null;
+      let cachedDonutLegends = null;
       let cachedTooltipDims = { w: 0, h: 0 };
-      let cachedTargetRect = { top: 0, left: 0, width: 0, height: 0 };
+      let cachedTargetRect = { top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0 };
       let tooltipHideTimeout = null;
+      let tooltipShowTimeout = null;
+      const donutCenterPctEl = modalContainer.querySelector('#sp-lang-donut-pct');
+      const donutCenterLblEl = modalContainer.querySelector('#sp-lang-donut-lbl');
+      const donutCenterCntEl = modalContainer.querySelector('#sp-lang-donut-cnt');
       extraCleanups.push(() => {
           if (tooltipHideTimeout) {
               clearTimeout(tooltipHideTimeout);
               tooltipHideTimeout = null;
+          }
+          if (tooltipShowTimeout) {
+              clearTimeout(tooltipShowTimeout);
+              tooltipShowTimeout = null;
           }
       });
 
@@ -62143,7 +67713,35 @@ shadowRoot.innerHTML = `
           });
       };
 
+      const resetStreamTierStyles = () => {
+          if (!cachedStreamElements) cachedStreamElements = modalContainer.querySelectorAll('.sp-stream-tier-el');
+          cachedStreamElements.forEach(el => el.classList.remove('is-active'));
+      };
+
+      const resetLangDonutStyles = () => {
+          if (!cachedDonutSlices) cachedDonutSlices = modalContainer.querySelectorAll('.sp-lang-donut-slice');
+          if (!cachedDonutLegends) cachedDonutLegends = modalContainer.querySelectorAll('.sp-lang-legend-item');
+          cachedDonutSlices.forEach(el => {
+              el.style.opacity = '';
+              el.style.strokeWidth = '';
+          });
+          cachedDonutLegends.forEach(el => {
+              el.classList.remove('is-active');
+              el.style.opacity = '';
+          });
+          if (langDonutDefault && donutCenterPctEl && donutCenterLblEl && donutCenterCntEl) {
+              donutCenterPctEl.textContent = langDonutDefault.pctStr;
+              donutCenterLblEl.textContent = langDonutDefault.label;
+              donutCenterLblEl.style.color = langDonutDefault.color;
+              donutCenterCntEl.textContent = langDonutDefault.trackTxt;
+          }
+      };
+
       const forceHideTooltip = () => {
+          if (tooltipShowTimeout) {
+              clearTimeout(tooltipShowTimeout);
+              tooltipShowTimeout = null;
+          }
           if (tooltipHideTimeout) {
               clearTimeout(tooltipHideTimeout);
               tooltipHideTimeout = null;
@@ -62151,11 +67749,106 @@ shadowRoot.innerHTML = `
           if (isTooltipVisible) {
               tooltip.style.display = 'none';
               isTooltipVisible = false;
-              if (lastHoveredTarget && lastHoveredTarget.classList.contains('sp-era-element')) {
-                  resetEraStyles();
-              }
+          }
+          if (lastHoveredTarget) {
+              if (lastHoveredTarget.classList.contains('sp-era-element')) resetEraStyles();
+              if (lastHoveredTarget.classList.contains('sp-stream-tier-el')) resetStreamTierStyles();
+              if (lastHoveredTarget.classList.contains('sp-lang-donut-el')) resetLangDonutStyles();
               lastHoveredTarget = null;
           }
+      };
+      activeForceHideTooltip = forceHideTooltip;
+
+      const dockTooltipToBoxSide = (targetEl, targetRect, w, h, preferSide) => {
+          const box = targetEl.closest?.('.sp-bento-box');
+          const boxRect = box ? box.getBoundingClientRect() : targetRect;
+          const gap = 14;
+          const pad = 10;
+          const leftX = boxRect.left - w - gap;
+          const rightX = boxRect.right + gap;
+          const canLeft = leftX >= pad;
+          const canRight = rightX + w <= window.innerWidth - pad;
+          const wantLeft = preferSide === 'auto'
+              ? (boxRect.left >= (window.innerWidth - boxRect.right))
+              : (preferSide === 'left');
+
+          let tX;
+          let tY = targetRect.top + (targetRect.height / 2) - (h / 2);
+          if (wantLeft && canLeft) {
+              tX = leftX;
+          } else if (!wantLeft && canRight) {
+              tX = rightX;
+          } else if (canLeft) {
+              tX = leftX;
+          } else if (canRight) {
+              tX = rightX;
+          } else {
+              tX = targetRect.left + (targetRect.width / 2) - (w / 2);
+              tY = targetRect.top - h - 10;
+              if (tY < pad) tY = targetRect.bottom + 10;
+          }
+          tX = Math.max(pad, Math.min(window.innerWidth - w - pad, tX));
+          tY = Math.max(pad, Math.min(window.innerHeight - h - pad, tY));
+          return { tX, tY };
+      };
+
+      const positionAnalysisTooltip = (targetEl, flags, clientX, clientY) => {
+          const { isEra, isTimelineSeg, isRadarLabel, isSeg, isAlbumLang, isStreamTier, isLangItem, isLangDiversity, isVibeItem } = flags;
+          const w = cachedTooltipDims.w;
+          const h = cachedTooltipDims.h;
+          const pad = 10;
+          let tX, tY;
+
+          if (isStreamTier) {
+              ({ tX, tY } = dockTooltipToBoxSide(targetEl, cachedTargetRect, w, h, 'left'));
+          } else if (isLangItem || isLangDiversity) {
+              ({ tX, tY } = dockTooltipToBoxSide(targetEl, cachedTargetRect, w, h, 'right'));
+          } else if (isVibeItem) {
+              const side = targetEl.classList.contains('sp-mood-item') ? 'right' : 'auto';
+              ({ tX, tY } = dockTooltipToBoxSide(targetEl, cachedTargetRect, w, h, side));
+          } else if (isAlbumLang) {
+              tX = cachedTargetRect.left - w - 14;
+              if (tX < pad) tX = cachedTargetRect.right + 14;
+              tY = cachedTargetRect.top + (cachedTargetRect.height / 2) - (h / 2);
+              tX = Math.max(pad, Math.min(window.innerWidth - w - pad, tX));
+              tY = Math.max(pad, Math.min(window.innerHeight - h - pad, tY));
+          } else if (isEra) {
+              const isCard = !!targetEl.style.borderTop;
+              tX = cachedTargetRect.left + (cachedTargetRect.width / 2) - (w / 2);
+              if (isCard) {
+                  tY = cachedTargetRect.bottom + 10;
+                  if (tY + h > window.innerHeight - pad) tY = cachedTargetRect.top - h - 10;
+              } else {
+                  const parentAxis = targetEl.closest('.sp-chart-axis-anim');
+                  const topRef = parentAxis ? parentAxis.getBoundingClientRect().top : cachedTargetRect.top;
+                  tY = topRef - h - 10;
+                  if (tY < pad) tY = cachedTargetRect.bottom + 10;
+              }
+              tX = Math.max(pad, Math.min(window.innerWidth - w - pad, tX));
+              tY = Math.max(pad, Math.min(window.innerHeight - h - pad, tY));
+          } else if (isTimelineSeg) {
+              tX = cachedTargetRect.left + (cachedTargetRect.width / 2) - (w / 2);
+              tY = cachedTargetRect.top - h - 10;
+              if (tY < pad) tY = cachedTargetRect.bottom + 10;
+              tX = Math.max(pad, Math.min(window.innerWidth - w - pad, tX));
+          } else if (isRadarLabel) {
+              tX = cachedTargetRect.left + (cachedTargetRect.width / 2) - (w / 2);
+              tY = cachedTargetRect.top - h - 15;
+              if (tY < pad) tY = cachedTargetRect.bottom + 15;
+              tX = Math.max(pad, Math.min(window.innerWidth - w - pad, tX));
+          } else if (isSeg) {
+              tX = clientX - (w / 2);
+              tY = clientY - h - 15;
+              tX = Math.max(pad, Math.min(window.innerWidth - w - pad, tX));
+              if (tY < pad) tY = clientY + 20;
+          } else {
+              tX = cachedTargetRect.left + (cachedTargetRect.width / 2) - (w / 2);
+              tY = cachedTargetRect.top - h - 15;
+              tX = Math.max(pad, Math.min(window.innerWidth - w - pad, tX));
+              if (tY < pad) tY = cachedTargetRect.bottom + 15;
+          }
+
+          tooltip.style.transform = `translate3d(${Math.round(tX)}px, ${Math.round(tY)}px, 0)`;
       };
 
       shadowRoot.addEventListener('mousemove', (e) => {
@@ -62168,19 +67861,32 @@ shadowRoot.innerHTML = `
         let isHex = targetEl.classList.contains('sp-hex-bin');
         let isVibeItem = targetEl.classList.contains('sp-vibe-breakdown-item');
         let isRadarLabel = targetEl.classList.contains('sp-radar-label');
+        let isLangItem = targetEl.classList.contains('sp-lang-item');
+        let isLangDiversity = targetEl.classList.contains('sp-lang-diversity-pill');
+        let isAlbumLang = targetEl.classList.contains('sp-album-lang-card');
+        let isStreamTier = targetEl.classList.contains('sp-stream-tier-el');
 
-        if (!isEra && !isDot && !isSeg && !isHex && !isVibeItem && !isRadarLabel && targetEl.closest) {
-            const eraEl = targetEl.closest('.sp-era-element');
-            if (eraEl) { targetEl = eraEl; isEra = true; }
-            const vibeEl = targetEl.closest('.sp-vibe-breakdown-item');
-            if (vibeEl) { targetEl = vibeEl; isVibeItem = true; }
-            const radarEl = targetEl.closest('.sp-radar-label');
-            if (radarEl) { targetEl = radarEl; isRadarLabel = true; }
+        if (!isEra && !isDot && !isSeg && !isHex && !isVibeItem && !isRadarLabel && !isLangItem && !isLangDiversity && !isAlbumLang && !isStreamTier && targetEl.closest) {
+            const matched = targetEl.closest('.sp-era-element, .sp-vibe-breakdown-item, .sp-radar-label, .sp-lang-item, .sp-lang-diversity-pill, .sp-album-lang-card, .sp-stream-tier-el');
+            if (matched) {
+                targetEl = matched;
+                isEra = matched.classList.contains('sp-era-element');
+                isVibeItem = matched.classList.contains('sp-vibe-breakdown-item');
+                isRadarLabel = matched.classList.contains('sp-radar-label');
+                isLangItem = matched.classList.contains('sp-lang-item');
+                isLangDiversity = matched.classList.contains('sp-lang-diversity-pill');
+                isAlbumLang = matched.classList.contains('sp-album-lang-card');
+                isStreamTier = matched.classList.contains('sp-stream-tier-el');
+            }
         }
         
-        if (!isDot && !isSeg && !isEra && !isHex && !isVibeItem && !isRadarLabel) {
-          if (isTooltipVisible && !tooltipHideTimeout) {
-              tooltipHideTimeout = setTimeout(forceHideTooltip, 150);
+        if (!isDot && !isSeg && !isEra && !isHex && !isVibeItem && !isRadarLabel && !isLangItem && !isLangDiversity && !isAlbumLang && !isStreamTier) {
+          if (tooltipShowTimeout) {
+              clearTimeout(tooltipShowTimeout);
+              tooltipShowTimeout = null;
+          }
+          if ((isTooltipVisible || lastHoveredTarget) && !tooltipHideTimeout) {
+              tooltipHideTimeout = setTimeout(forceHideTooltip, isTooltipVisible ? 150 : 60);
           }
           return;
         }
@@ -62189,15 +67895,171 @@ shadowRoot.innerHTML = `
             clearTimeout(tooltipHideTimeout);
             tooltipHideTimeout = null;
         }
+
+        const isTimelineSeg = isSeg && Boolean(targetEl.closest('#timeline-chart-bar'));
+        const flags = { isDot, isSeg, isTimelineSeg, isEra, isHex, isVibeItem, isRadarLabel, isLangItem, isLangDiversity, isAlbumLang, isStreamTier };
         
         if (targetEl !== lastHoveredTarget) {
-            if (lastHoveredTarget && lastHoveredTarget.classList.contains('sp-era-element') && (!isEra || targetEl.getAttribute('data-era-decade') !== lastHoveredTarget.getAttribute('data-era-decade'))) {
+            if (tooltipShowTimeout) {
+                clearTimeout(tooltipShowTimeout);
+                tooltipShowTimeout = null;
+            }
+            if (lastHoveredTarget?.classList.contains('sp-era-element') && (!isEra || targetEl.getAttribute('data-era-decade') !== lastHoveredTarget.getAttribute('data-era-decade'))) {
                 resetEraStyles();
+            }
+            if (lastHoveredTarget?.classList.contains('sp-stream-tier-el') && (!isStreamTier || targetEl.getAttribute('data-tier-idx') !== lastHoveredTarget.getAttribute('data-tier-idx'))) {
+                resetStreamTierStyles();
+            }
+            if (lastHoveredTarget?.classList.contains('sp-lang-donut-el') && (!targetEl.classList.contains('sp-lang-donut-el') || targetEl.getAttribute('data-donut-idx') !== lastHoveredTarget.getAttribute('data-donut-idx'))) {
+                resetLangDonutStyles();
             }
 
             lastHoveredTarget = targetEl;
+            let nextHtml = '';
 
-            if (isEra) {
+            if (isLangItem) {
+                const isDonutEl = targetEl.classList.contains('sp-lang-donut-el');
+                if (isDonutEl) {
+                    const activeDonutIdx = Number(targetEl.getAttribute('data-donut-idx'));
+                    if (!cachedDonutSlices) cachedDonutSlices = modalContainer.querySelectorAll('.sp-lang-donut-slice');
+                    if (!cachedDonutLegends) cachedDonutLegends = modalContainer.querySelectorAll('.sp-lang-legend-item');
+                    cachedDonutSlices.forEach(el => {
+                        const match = Number(el.getAttribute('data-donut-idx')) === activeDonutIdx;
+                        el.style.opacity = match ? '1' : '0.28';
+                        el.style.strokeWidth = match ? '10' : '';
+                    });
+                    cachedDonutLegends.forEach(el => {
+                        const match = Number(el.getAttribute('data-donut-idx')) === activeDonutIdx;
+                        el.classList.toggle('is-active', match);
+                        el.style.opacity = match ? '1' : '0.5';
+                    });
+                    const dm = langDonutMeta[activeDonutIdx];
+                    if (dm && donutCenterPctEl && donutCenterLblEl && donutCenterCntEl) {
+                        donutCenterPctEl.textContent = dm.pctStr;
+                        donutCenterLblEl.textContent = dm.label;
+                        donutCenterLblEl.style.color = dm.color;
+                        donutCenterCntEl.textContent = dm.trackTxt;
+                    }
+                }
+                const entry = langTooltipEntries[Number(targetEl.getAttribute('data-lang-idx'))];
+                if (entry?.isOther) {
+                    const topRestHtml = entry.restBuckets.slice(0, 8).map(rb => `
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:14px; font-size:12px;">
+                            <span style="color:rgba(255,255,255,0.88); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(rb.label)}</span>
+                            <span style="color:rgba(255,255,255,0.55); font-size:11px; flex-shrink:0; font-variant-numeric:tabular-nums;">${rb.count.toLocaleString()} (${rb.pct})</span>
+                        </div>
+                    `).join('');
+                    const moreCount = entry.restBuckets.length - 8;
+                    nextHtml = `
+                        <div style="display:flex; flex-direction:column; gap:8px; min-width:220px; max-width:280px; padding:4px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:6px; gap:10px;">
+                                <span style="font-weight:800; font-size:14px; color:#fff;">${escapeHtml(entry.label)}</span>
+                                <span style="font-size:11px; font-weight:800; color:${lighterDominantColorHex}; background:rgba(255,255,255,0.1); padding:2px 8px; border-radius:8px;">${entry.pctExact}</span>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:4px;">${topRestHtml}</div>
+                            ${moreCount > 0 ? `<div style="font-size:10px; color:rgba(255,255,255,0.45); font-weight:600;">+${moreCount} more ${moreCount === 1 ? 'language' : 'languages'}</div>` : ''}
+                            <div style="font-size:11px; color:rgba(255,255,255,0.5); border-top:1px solid rgba(255,255,255,0.07); padding-top:6px;">${entry.count.toLocaleString()} ${entry.count === 1 ? 'track' : 'tracks'} total</div>
+                        </div>
+                    `;
+                } else if (entry) {
+                    const info = entry.info;
+                    const metaText = [info.region, info.family].filter(Boolean).join(' · ');
+                    const topTracksHtml = entry.topTracks?.length
+                        ? `<div style="display:flex; flex-direction:column; gap:4px; border-top:1px solid rgba(255,255,255,0.08); padding-top:8px; margin-top:2px;">
+                              <span style="font-size:10px; font-weight:800; color:rgba(255,255,255,0.4); text-transform:uppercase; letter-spacing:0.9px;">Top Tracks</span>
+                              ${entry.topTracks.map((tr, idx) => `
+                                  <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; background:rgba(255,255,255,0.045); padding:4px 8px; border-radius:6px;">
+                                      <div style="display:flex; flex-direction:column; min-width:0;">
+                                          <span style="font-size:11px; font-weight:700; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:175px;">${idx + 1}. ${escapeHtml(tr.title)}</span>
+                                          <span style="font-size:10px; color:rgba(255,255,255,0.5); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:175px;">${escapeHtml(tr.artist)}</span>
+                                      </div>
+                                      ${tr.plays > 0 ? `<span style="font-size:10px; font-weight:800; color:${lighterDominantColorHex}; background:rgba(255,255,255,0.09); padding:2px 6px; border-radius:5px; flex-shrink:0;">${formatPlayCount(tr.plays, 'abbreviated')}</span>` : ''}
+                                  </div>
+                              `).join('')}
+                           </div>`
+                        : '';
+                    nextHtml = `
+                        <div style="display:flex; flex-direction:column; gap:6px; width:275px; box-sizing:border-box; padding:4px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                                <span style="font-weight:800; font-size:14px; color:#fff; white-space:normal;">${escapeHtml(info.name)}${info.nativeName ? ` <bdi style="font-weight:600; font-size:12px; color:rgba(255,255,255,0.58);">${escapeHtml(info.nativeName)}</bdi>` : ''}</span>
+                                <span style="font-size:10px; font-weight:800; color:${lighterDominantColorHex}; background:rgba(255,255,255,0.1); padding:2px 7px; border-radius:6px; flex-shrink:0;">${escapeHtml(info.codeLabel)}</span>
+                            </div>
+                            ${metaText ? `<div style="font-size:11px; font-weight:700; color:${info.isSpecial ? 'rgba(255,255,255,0.52)' : lighterDominantColorHex}; white-space:normal;">${escapeHtml(metaText)}</div>` : ''}
+                            ${info.note ? `<div style="font-size:11px; color:rgba(255,255,255,0.68); line-height:1.4; white-space:normal;">${escapeHtml(info.note)}</div>` : ''}
+                            <div style="font-size:11px; font-weight:700; color:rgba(255,255,255,0.82); margin-top:2px;">${entry.count.toLocaleString()} ${entry.count === 1 ? 'track' : 'tracks'} (${entry.pctExact})</div>
+                            ${topTracksHtml}
+                        </div>
+                    `;
+                }
+            } else if (isLangDiversity) {
+                nextHtml = `
+                    <div style="display:flex; flex-direction:column; gap:7px; min-width:220px; max-width:280px; padding:4px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:6px; gap:10px;">
+                            <span style="font-weight:800; font-size:13px; color:#fff;">Language Diversity</span>
+                            <span style="font-size:11px; font-weight:800; color:${lighterDominantColorHex}; background:rgba(255,255,255,0.1); padding:2px 8px; border-radius:8px;">${escapeHtml(langDiversityLabel)}</span>
+                        </div>
+                        <div style="font-size:11px; color:rgba(255,255,255,0.72); line-height:1.45; white-space:normal;">${escapeHtml(langDiversityDetail)}</div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; color:rgba(255,255,255,0.5); border-top:1px solid rgba(255,255,255,0.07); padding-top:6px;">
+                            <span>Vocal: ${vocalCount.toLocaleString()}</span>
+                            <span>Instrum.: ${langAgg.instrumentalCount.toLocaleString()}</span>
+                            ${langAgg.unknownCount > 0 ? `<span>Unk: ${langAgg.unknownCount.toLocaleString()}</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            } else if (isAlbumLang) {
+                const albumRows = langAgg.buckets.slice(0, 6).map(b => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:14px; font-size:12px;">
+                        <span style="color:${b.kind === 'unknown' ? 'rgba(255,255,255,0.48)' : '#fff'}; font-weight:600;">${escapeHtml(b.label)}</span>
+                        <span style="color:rgba(255,255,255,0.65); font-size:11px; font-variant-numeric:tabular-nums;">${b.count} (${formatSmallPct(b.count, langAgg.total)})</span>
+                    </div>
+                `).join('');
+                const primaryInfo = knownLangBuckets[0] ? getLanguageInfo(knownLangBuckets[0].code) : null;
+                const primaryMeta = primaryInfo ? [primaryInfo.region, primaryInfo.family].filter(Boolean).join(' · ') : '';
+                nextHtml = `
+                    <div style="display:flex; flex-direction:column; gap:7px; min-width:210px; max-width:270px; padding:4px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:6px; gap:8px;">
+                            <span style="font-weight:800; font-size:13px; color:#fff;">Album Languages</span>
+                            ${primaryInfo ? `<span style="font-size:10px; font-weight:800; color:${lighterDominantColorHex}; background:rgba(255,255,255,0.1); padding:2px 7px; border-radius:6px;">${escapeHtml(primaryInfo.codeLabel)}</span>` : ''}
+                        </div>
+                        ${albumRows ? `<div style="display:flex; flex-direction:column; gap:4px;">${albumRows}</div>` : '<div style="font-size:11px; color:rgba(255,255,255,0.55); white-space:normal;">Not tagged with a language by Spotify.</div>'}
+                        ${primaryMeta ? `<div style="font-size:10px; font-weight:700; color:${lighterDominantColorHex}; border-top:1px solid rgba(255,255,255,0.07); padding-top:6px; white-space:normal;">${escapeHtml(primaryMeta)}</div>` : ''}
+                        ${primaryInfo?.note ? `<div style="font-size:11px; color:rgba(255,255,255,0.62); line-height:1.4; white-space:normal;">${escapeHtml(primaryInfo.note)}</div>` : ''}
+                    </div>
+                `;
+            } else if (isStreamTier) {
+                const tierIdx = Number(targetEl.getAttribute('data-tier-idx'));
+                const tier = streamTiersData[tierIdx];
+                if (!cachedStreamElements) cachedStreamElements = modalContainer.querySelectorAll('.sp-stream-tier-el');
+                cachedStreamElements.forEach(el => el.classList.toggle('is-active', Number(el.getAttribute('data-tier-idx')) === tierIdx));
+                const tierPct = formatExactPct(tier.count, streamTrackEntries.length);
+                const topTierHtml = tier.topTracks.length > 0
+                    ? tier.topTracks.map((tr, idx) => `
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px; background:rgba(255,255,255,0.05); padding:4px 8px; border-radius:6px; gap:14px;">
+                            <div style="display:flex; flex-direction:column; min-width:0;">
+                                <span style="font-size:12px; font-weight:700; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:175px;">${idx + 1}. ${escapeHtml(tr.title)}</span>
+                                <span style="font-size:10px; color:rgba(255,255,255,0.5); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:175px;">${escapeHtml(tr.artist)}</span>
+                            </div>
+                            <span style="font-size:10px; font-weight:800; color:${lighterDominantColorHex}; background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:5px; flex-shrink:0; font-variant-numeric:tabular-nums;">${formatPlayCount(tr.plays, 'abbreviated')}</span>
+                        </div>
+                    `).join('')
+                    : '<div style="color:rgba(255,255,255,0.48); font-size:11px;">No tracks in this stream tier</div>';
+                nextHtml = `
+                    <div style="display:flex; flex-direction:column; gap:7px; width:280px; box-sizing:border-box; padding:4px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:6px; gap:8px;">
+                            <span style="font-weight:800; font-size:15px; color:#fff;">${escapeHtml(tier.label)}</span>
+                            <span style="font-size:11px; font-weight:800; color:${lighterDominantColorHex}; background:rgba(255,255,255,0.12); padding:2px 9px; border-radius:10px;">${escapeHtml(tier.tag)}</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:rgba(255,255,255,0.72);">
+                            <span>${tier.count.toLocaleString()} ${tier.count === 1 ? 'track' : 'tracks'} (${tierPct})</span>
+                            ${tier.totalStreams > 0 ? `<span style="color:rgba(255,255,255,0.5);">${formatPlayCount(tier.totalStreams, 'abbreviated')} total</span>` : ''}
+                        </div>
+                        <div style="display:flex; flex-direction:column;">
+                            ${tier.topTracks.length > 0 ? '<span style="font-size:10px; font-weight:800; color:rgba(255,255,255,0.4); text-transform:uppercase; letter-spacing:1px; margin-bottom:5px;">Top Tracks in Tier</span>' : ''}
+                            ${topTierHtml}
+                        </div>
+                    </div>
+                `;
+            } else if (isEra) {
                 const decade = targetEl.getAttribute('data-era-decade');
                 const pct = targetEl.getAttribute('data-era-pct');
                 const artists = targetEl.getAttribute('data-era-artists');
@@ -62226,7 +68088,7 @@ shadowRoot.innerHTML = `
                     }
                 });
 
-                tooltip.innerHTML = `
+                nextHtml = `
                     <div style="display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 320px; padding: 6px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
                             <span style="font-weight: 800; font-size: 20px; color: #fff; letter-spacing: 0.5px;">${decade}s</span>
@@ -62265,7 +68127,7 @@ shadowRoot.innerHTML = `
                             </div>`;
                 }).join('');
                 
-                tooltip.innerHTML = `
+                nextHtml = `
                     <div style="display: flex; flex-direction: column; gap: 10px; min-width: 220px; padding: 6px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">
                             <span style="font-weight: 800; font-size: 14px; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">${escapeHtml(count, "")} Track${count === '1' ? '' : 's'} Here</span>
@@ -62297,7 +68159,7 @@ shadowRoot.innerHTML = `
                     }).join('');
                 }
                 
-                tooltip.innerHTML = `
+                nextHtml = `
                     <div style="display: flex; flex-direction: column; gap: 10px; width: 300px; box-sizing: border-box; padding: 6px;">
                         <div style="display: flex; justify-content: space-between; align-items: center;">
                             <span style="font-weight: 800; font-size: 14px; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">${escapeHtml(vibeName, "")}</span>
@@ -62318,7 +68180,7 @@ shadowRoot.innerHTML = `
                 const fName = targetEl.getAttribute('data-feature-name');
                 const fVal = targetEl.getAttribute('data-feature-val');
                 const fDesc = targetEl.getAttribute('data-feature-desc');
-                tooltip.innerHTML = `
+                nextHtml = `
                     <div style="display: flex; flex-direction: column; gap: 8px; min-width: 180px; max-width: 240px; padding: 4px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 6px;">
                             <span style="font-weight: 800; font-size: 13px; color: #fff;">${escapeHtml(fName, "")}</span>
@@ -62333,99 +68195,41 @@ shadowRoot.innerHTML = `
                 const valText = targetEl.getAttribute('data-val');
                 const artistText = targetEl.getAttribute('data-artist');
                 const titleText = targetEl.getAttribute('data-title');
-                tooltip.innerHTML = `
+                nextHtml = `
                   <span style="color: #fff; font-weight: 700; font-size: 14px;">${escapeHtml(titleText, "")}</span>
                   ${artistText && artistText !== 'null' ? `<span style="color: rgba(255,255,255,0.7); font-size: 12px;">${escapeHtml(artistText, "")}</span>` : ''}
                   ${valText ? `<span style="color: ${lighterDominantColorHex}; margin-top: 4px; font-weight: 600;">${escapeHtml(valText, "")}</span>` : ''}
                 `;
             }
-            
-            tooltip.style.display = 'flex';
-            isTooltipVisible = true;
-            
-            cachedTooltipDims.w = tooltip.offsetWidth;
-            cachedTooltipDims.h = tooltip.offsetHeight;
-            
-            const rect = targetEl.getBoundingClientRect();
-            cachedTargetRect = { top: rect.top, left: rect.left, bottom: rect.bottom, width: rect.width, height: rect.height };
-        }
-        
-        let tX, tY;
-        const isTimelineSeg = isSeg && targetEl.closest('#timeline-chart-bar');
 
-        if (isEra) {
-            const isCard = !!targetEl.style.borderTop;
-            tX = cachedTargetRect.left + (cachedTargetRect.width / 2) - (cachedTooltipDims.w / 2);
+            if (!nextHtml) return;
+            const isRichCard = isStreamTier || isLangItem || isLangDiversity || isAlbumLang || isEra || isHex || isVibeItem;
+            const commitTooltip = () => {
+                if (lastHoveredTarget !== targetEl || !targetEl.isConnected) return;
+                tooltip.innerHTML = nextHtml;
+                tooltip.style.display = 'flex';
+                isTooltipVisible = true;
+                cachedTooltipDims.w = tooltip.offsetWidth;
+                cachedTooltipDims.h = tooltip.offsetHeight;
+                const rect = targetEl.getBoundingClientRect();
+                cachedTargetRect = { top: rect.top, left: rect.left, bottom: rect.bottom, right: rect.right, width: rect.width, height: rect.height };
+                positionAnalysisTooltip(targetEl, flags, e.clientX, e.clientY);
+            };
 
-            if (isCard) {
-                tY = cachedTargetRect.bottom + 10;
-                if (tY + cachedTooltipDims.h > window.innerHeight - 10) {
-                    tY = cachedTargetRect.top - cachedTooltipDims.h - 10;
-                }
+            if (!isRichCard || isTooltipVisible) {
+                commitTooltip();
             } else {
-                const parentAxis = targetEl.closest('.sp-chart-axis-anim');
-                const topRef = parentAxis ? parentAxis.getBoundingClientRect().top : cachedTargetRect.top;
-                tY = topRef - cachedTooltipDims.h - 10;
-                
-                if (tY < 10) {
-                    tY = cachedTargetRect.bottom + 10;
-                }
+                tooltipShowTimeout = setTimeout(() => {
+                    tooltipShowTimeout = null;
+                    commitTooltip();
+                }, 240);
             }
-            
-            if (tX < 10) tX = 10;
-            if (tX + cachedTooltipDims.w > window.innerWidth - 10) tX = window.innerWidth - cachedTooltipDims.w - 10;
-            
-        } else if (isTimelineSeg) {
-            const svgContainer = targetEl.closest('svg');
-            const svgRect = svgContainer ? svgContainer.getBoundingClientRect() : cachedTargetRect;
-            
-            tX = cachedTargetRect.left + (cachedTargetRect.width / 2) - (cachedTooltipDims.w / 2);
-            tY = svgRect.top - cachedTooltipDims.h - 10;
-            
-            if (tY < 10) {
-                tY = svgRect.bottom + 10;
-            }
-            if (tX < 10) tX = 10;
-            if (tX + cachedTooltipDims.w > window.innerWidth - 10) tX = window.innerWidth - cachedTooltipDims.w - 10;
-            
-        } else if (isRadarLabel) {
-            tX = cachedTargetRect.left + (cachedTargetRect.width / 2) - (cachedTooltipDims.w / 2);
-            tY = cachedTargetRect.top - cachedTooltipDims.h - 15;
-            
-            if (tY < 10) {
-                tY = cachedTargetRect.bottom + 15;
-            }
-            if (tX < 10) tX = 10;
-            if (tX + cachedTooltipDims.w > window.innerWidth - 10) tX = window.innerWidth - cachedTooltipDims.w - 10;
-            
-        } else if (isSeg) {
-            tX = e.clientX - (cachedTooltipDims.w / 2);
-            tY = e.clientY - cachedTooltipDims.h - 15;
-        } else if (isVibeItem) {
-            tX = e.clientX + 15;
-            tY = e.clientY - (cachedTooltipDims.h / 2);
-            
-            if (tX + cachedTooltipDims.w > window.innerWidth - 10) {
-                tX = e.clientX - cachedTooltipDims.w - 15;
-            }
-            if (tY + cachedTooltipDims.h > window.innerHeight - 10) {
-                tY = window.innerHeight - cachedTooltipDims.h - 10;
-            }
-            if (tY < 10) tY = 10;
-        } else {
-            tX = cachedTargetRect.left + (cachedTargetRect.width / 2) - (cachedTooltipDims.w / 2);
-            tY = cachedTargetRect.top - cachedTooltipDims.h - 15;
+            return;
         }
-        
-        if (!isEra && !isTimelineSeg && !isRadarLabel) {
-            if (tX < 10) tX = 10;
-            if (tX + cachedTooltipDims.w > window.innerWidth - 10) tX = window.innerWidth - cachedTooltipDims.w - 10;
-            if (tY < 10) {
-                tY = isSeg ? e.clientY + 20 : cachedTargetRect.bottom + 15;
-            }
+
+        if (isTooltipVisible && isSeg && !isTimelineSeg) {
+            positionAnalysisTooltip(targetEl, flags, e.clientX, e.clientY);
         }
-        
-        tooltip.style.transform = `translate3d(${Math.round(tX)}px, ${Math.round(tY)}px, 0)`;
       });
 
       shadowRoot.addEventListener('mouseleave', forceHideTooltip);
@@ -65240,9 +71044,7 @@ shadowRoot.innerHTML = `
               item.moods = Array.isArray(cachedData.moods) ? cachedData.moods : [];
               item._isArtistFallback = Boolean(cachedData._isArtistFallback);
               item.isrc = cachedData.isrc || item.track.isrc || item.track.external_ids?.isrc || null;
-              item.languages = Array.isArray(cachedData.languages)
-                  ? [...new Set(cachedData.languages.map(normalizeLanguageCode).filter(Boolean))]
-                  : (cachedData.language ? [normalizeLanguageCode(cachedData.language)].filter(Boolean) : []);
+              item.languages = normalizeTrackLanguages(cachedData);
               item.language = item.languages[0] || null;
               item.hasLyrics = typeof cachedData.hasLyrics === 'boolean' ? cachedData.hasLyrics : null;
               
@@ -65264,10 +71066,7 @@ shadowRoot.innerHTML = `
               item.playCount = playCounts.get(uri) ?? prevCached?.playCount ?? 0;
               item.isrc = trackIsrcs.get(uri) || item.track.isrc || item.track.external_ids?.isrc || prevCached?.isrc || null;
               const fetchedLangs = trackLanguages.get(uri);
-              const rawItemLangs = Array.isArray(fetchedLangs)
-                  ? fetchedLangs
-                  : (Array.isArray(prevCached?.languages) ? prevCached.languages : (prevCached?.language ? [prevCached.language] : []));
-              item.languages = [...new Set(rawItemLangs.map(normalizeLanguageCode).filter(Boolean))];
+              item.languages = normalizeTrackLanguages(Array.isArray(fetchedLangs) ? fetchedLangs : prevCached);
               item.language = item.languages[0] || null;
               item.hasLyrics = trackHasLyrics.has(uri)
                   ? trackHasLyrics.get(uri)
@@ -67304,7 +73103,7 @@ shadowRoot.innerHTML = `
           if (!localAiMap.has(id)) netAiIds.push(id);
           if (!localPcMap.has(id)) netPcIds.push(id);
           const m = localMetaMap.get(id);
-          const hasExt10 = Boolean(m?.language != null || Array.isArray(m?.languages));
+          const hasExt10 = hasTrackLanguageData(m);
           const hasArtists = Boolean(item.artists?.length || item.track?.artists?.length || item.artistUris?.length || m?.artists?.length);
           if (!hasExt10 || !hasArtists) netCoreIds.push(id);
           if (!localGenreMap.has(id)) {
@@ -67399,6 +73198,10 @@ shadowRoot.innerHTML = `
           const artists = item.artists?.length ? item.artists : (item.track?.artists?.length ? item.track.artists : (meta?.artists?.length ? meta.artists : []));
           const artistUris = item.artistUris?.length ? item.artistUris : artists.map(a => a?.uri || (a?.id ? `spotify:artist:${a.id}` : null)).filter(Boolean);
 
+          const normLangs = hasTrackLanguageData(meta)
+              ? normalizeTrackLanguages(meta)
+              : (hasTrackLanguageData(item) ? normalizeTrackLanguages(item) : []);
+
           prepared.push({
               id,
               uri,
@@ -67406,8 +73209,8 @@ shadowRoot.innerHTML = `
               playCount,
               genres: extracted.genres,
               moods: extracted.moods,
-              language: meta?.language || item.language || null,
-              languages: Array.isArray(meta?.languages) ? meta.languages : (Array.isArray(item.languages) ? item.languages : []),
+              language: normLangs[0] || null,
+              languages: normLangs,
               has_lyrics: typeof meta?.has_lyrics === 'boolean' ? meta.has_lyrics : (typeof item.has_lyrics === 'boolean' ? item.has_lyrics : null),
               isrc: meta?.external_ids?.isrc || meta?.isrc || item.isrc || null,
               releaseDate: meta?.album?.release_date || meta?.releaseDate || item.releaseDate || null,
@@ -67465,7 +73268,7 @@ shadowRoot.innerHTML = `
       const missingMetaUris = [];
       for (const t of tracks) {
           if (!t?.uri?.startsWith("spotify:track:")) continue;
-          const needsLang = !t.language && !Array.isArray(t.languages);
+          const needsLang = !hasTrackLanguageData(t);
           const needsIsrc = !t.isrc && !t.external_ids?.isrc && !t.track?.external_ids?.isrc;
           const needsRelDate = !t.releaseDate && !t.album?.release_date && !t.track?.album?.release_date;
           const needsArtists = !t.artists?.length && !t.artistUris?.length && !t.artistId && !t.track?.artists?.length;
@@ -68318,7 +74121,7 @@ shadowRoot.innerHTML = `
                     return true;
                 });
 
-                const missingMetaUris = cheapFiltered.filter(t => !t.isrc || (!t.language && !Array.isArray(t.languages))).map(t => t.uri);
+                const missingMetaUris = cheapFiltered.filter(t => !t.isrc || !hasTrackLanguageData(t)).map(t => t.uri);
                 if (missingMetaUris.length > 0) {
                     try {
                         const metaMap = await fetchCoreMetadataBatch(missingMetaUris, { requireLanguage: true });
@@ -68403,7 +74206,7 @@ shadowRoot.innerHTML = `
             const missingLangUris = allUrisForGenres.filter(u => {
                 const match = candByUri.get(u);
                 if (match && !match.isrc) return true;
-                return !match?.language && !Array.isArray(match?.languages);
+                return !hasTrackLanguageData(match);
             });
 
             const [tasteProfile, allAudioStats, nativeGenresMap, langMetaMap] = await Promise.all([
@@ -69426,7 +75229,7 @@ shadowRoot.innerHTML = `
                 return true;
             });
 
-            const recommendedUris = cheapFiltered.filter(t => !t.isrc || (!t.language && !Array.isArray(t.languages))).map(t => t.uri);
+            const recommendedUris = cheapFiltered.filter(t => !t.isrc || !hasTrackLanguageData(t)).map(t => t.uri);
             const fetchedRecommendedMetaMap = new Map();
             for (let i = 0; i < recommendedUris.length; i += 500) {
                 const batch = recommendedUris.slice(i, i + 500);
@@ -70227,7 +76030,7 @@ shadowRoot.innerHTML = `
                 return true;
             });
 
-            const recommendedUris = cheapFiltered.filter(t => !t.isrc || (!t.language && !Array.isArray(t.languages))).map(t => t.uri);
+            const recommendedUris = cheapFiltered.filter(t => !t.isrc || !hasTrackLanguageData(t)).map(t => t.uri);
             const fetchedRecommendedMetaMap = new Map();
             for (let i = 0; i < recommendedUris.length; i += 500) {
                 const batch = recommendedUris.slice(i, i + 500);
@@ -74482,56 +80285,18 @@ shadowRoot.innerHTML = `
     }
 
     if (sortType === "aiPick") {
-        if (!isHeadless && !progressCallback) startProcessing();
-        else if (progressCallback) progressCallback("Preparing...");
-    
-        try {
-            const currentUri = getCurrentUri();
-            if (!currentUri) {
-                throw new Error("Please select a playlist or artist first");
-            }
-    
-            let tracks;
-            let isArtistPage = false;
-
-            if (URI.isPlaylistV1OrV2(currentUri)) {
-                tracks = await getPlaylistTracks(currentUri.split(":")[2]);
-            } else if (URI.isArtist(currentUri)) {
-                const updateProgressText = progressCallback || ((msg) => { if (!isHeadless) setMainButtonProgress(msg); });
-                tracks = await getArtistTracks(currentUri, isHeadless, updateProgressText);
-                isArtistPage = true;
-            } else if (isLikedSongsPage(currentUri)) {
-                tracks = await getLikedSongs();
-            } else if (isLocalFilesPage(currentUri)) {
-                tracks = await getLocalFilesTracks();
-            } else if (URI.isAlbum(currentUri)) {
-                tracks = await getAlbumTracks(currentUri.split(":")[2]);
-            } else {
-                throw new Error('Invalid page for AI Pick');
-            }
-    
-            if (!tracks || tracks.length === 0) {
-                throw new Error('No tracks found to analyze');
-            }
-
-            if (isArtistPage) {
-                tracks = await processArtistPageTracks(tracks, isHeadless, sortType, progressCallback);
-            }
-            
-            const openModal = async () => {
-                await showAiPickModal(tracks, currentUri);
-                if (!isHeadless && !progressCallback) resetButtons();
-            };
-
-            await openModal();
-
+        const currentUri = getCurrentUri();
+        if (!currentUri) {
+            showNotification("Please select a playlist or artist first", true);
             return;
-    
-        } catch (error) {
-            console.error("Error preparing AI Pick:", error);
-            showNotification(error.message, true);
-            if (!isHeadless && !progressCallback) resetButtons();
         }
+        const isSupported = URI.isPlaylistV1OrV2(currentUri) || URI.isArtist(currentUri) || isLikedSongsPage(currentUri) || isLocalFilesPage(currentUri) || URI.isAlbum(currentUri);
+        if (!isSupported) {
+            showNotification("Invalid page for AI Pick", true);
+            return;
+        }
+        closeAllMenus();
+        await showAiPickModal(null, currentUri);
         return;
     }
     
@@ -74607,8 +80372,11 @@ shadowRoot.innerHTML = `
           'removeTrashed', 'excludeByPlaylist', 'filterFollowedMain', 'filterFollowedAny', 
           'removeFollowed'
       ];
+      const isQuickFilter = quickFilterTypes.includes(sortType);
+      const isGroupingReorder = GROUPING_SORT_TYPES.has(sortType) && isAscending;
+      const isFilterOnly = isQuickFilter && !isGroupingReorder;
 
-      if (isDirectSortType(sortType) && !quickFilterTypes.includes(sortType) && isArtistPage && createPlaylistAfterSort && showArtistDiscographyDuplicateWarning && !isHeadless) {
+      if (isDirectSortType(sortType) && !isQuickFilter && isArtistPage && createPlaylistAfterSort && showArtistDiscographyDuplicateWarning && !isHeadless) {
           updateProgressText("Checking...");
           const { sourceName: artistName } = await fetchSourceNameAndArtist(currentUriAtStart);
           const userPlaylists = await getUserOwnedPlaylistsInternal();
@@ -74733,9 +80501,23 @@ shadowRoot.innerHTML = `
       if (hardwareLimit <= 200) massiveThreshold = 800;
 
       if (canModifyCurrentPlaylist && !isHeadless && !targetPlaylistUriToReplace) {
+        const removesTracksOnSort = (sortType === 'personalScrobbles' || sortType === 'personalScrobblesRange') && Boolean(options.rangeConfig?.excludeUnlistened);
+        const confirmModalCopy = isFilterOnly
+            ? {
+                title: "Filter Current Playlist?",
+                description: "This removes filtered-out tracks directly from this playlist while keeping the remaining tracks in their current order."
+              }
+            : (isQuickFilter || removesTracksOnSort)
+                ? {
+                    title: "Modify Current Playlist?",
+                    description: "This removes filtered-out tracks and reorders the remaining tracks in this playlist, overwriting the original order."
+                  }
+                : {
+                    title: "Sort Current Playlist?",
+                    description: "This replaces all tracks in the playlist with the sorted version, overwriting the original order."
+                  };
         const userChoice = await showConfirmationModal({
-            title: "Sort Current Playlist?",
-            description: `This replaces all tracks in the playlist with the sorted version, overwriting the original order.`,
+            ...confirmModalCopy,
             confirmText: "Modify Current",
             cancelText: "Cancel",
             neutralText: "Create New",
@@ -74743,7 +80525,7 @@ shadowRoot.innerHTML = `
 
         if (userChoice === 'cancel') {
             isPlaylistFetchCancelled = true;
-            showNotification("Sorting cancelled.");
+            showNotification(isFilterOnly ? "Filtering cancelled." : "Sorting cancelled.");
             if (!isHeadless && !progressCallback) resetButtons();
             return;
         }
@@ -74763,9 +80545,6 @@ shadowRoot.innerHTML = `
             const trackCount = tracks.length;
             let extremeIgnored = localStorage.getItem('sort-play-ignore-extreme-warning') === 'true';
             let finalChoice = null;
-    
-            const isGrouping = ['filterAlbums', 'filterAlbumsEPs', 'filterAlbumsCompilations', 'filterAlbumsEPsCompilations', 'filterAlbumsEPsSingles'].includes(sortType);
-            const isFilterOnly = ['deduplicateOnly', 'filterOnePerArtist', 'filterLiked', 'keepLiked', 'filterSingles', 'filterEPs', 'filterSinglesEPs', 'filterAlbumsEPs', 'filterAlbums', 'filterAlbumsCompilations', 'filterAlbumsEPsCompilations', 'filterAlbumsEPsSingles', 'filterCompilations', 'removeTrashed', 'excludeByPlaylist', 'filterFollowedMain', 'filterFollowedAny', 'removeFollowed'].includes(sortType) && !(isGrouping && isAscending);
     
             if (isFilterOnly) {
                 finalChoice = 'preserve';
@@ -75814,15 +81593,8 @@ shadowRoot.innerHTML = `
             };
         }
 
-        const filterOnlyTypes = [
-            'deduplicateOnly', 'filterOnePerArtist', 'filterLiked', 'keepLiked', 'filterSingles', 'filterEPs', 
-            'filterSinglesEPs', 'filterAlbumsEPs', 'filterAlbums', 'filterAlbumsCompilations', 
-            'filterAlbumsEPsCompilations', 'filterAlbumsEPsSingles', 'filterCompilations', 
-            'removeTrashed', 'excludeByPlaylist', 'filterFollowedMain', 'filterFollowedAny', 
-            'removeFollowed'
-        ];
-        const actionVerbPast = filterOnlyTypes.includes(sortType) ? "Filtered" : "Sorted";
-        const actionVerbPresent = filterOnlyTypes.includes(sortType) ? "filtered" : "sorted";
+        const actionVerbPast = isQuickFilter ? "Filtered" : "Sorted";
+        const actionVerbPresent = isQuickFilter ? "filtered" : "sorted";
 
         if (canModifyCurrentPlaylist || targetPlaylistUriToReplace) {
             const playlistIdToModify = targetPlaylistUriToReplace ? targetPlaylistUriToReplace.split(":")[2] : currentUriAtStart.split(":")[2];
@@ -75878,10 +81650,7 @@ shadowRoot.innerHTML = `
 
                 updateProgressText("Saving...");
 
-                const isGroupingSort = ['filterAlbums', 'filterAlbumsEPs', 'filterAlbumsCompilations', 'filterAlbumsEPsCompilations', 'filterAlbumsEPsSingles'].includes(sortType);
-                const isOrderChanged = isGroupingSort && isAscending;
-
-                if (filterOnlyTypes.includes(sortType) && !isOrderChanged) {
+                if (isFilterOnly) {
                     const keptUids = new Set(sortedTracks.map(t => t.uid));
                     const toRemove = originalTracksForRemoval
                         .filter(t => !keptUids.has(t.uid))
@@ -77396,6 +83165,20 @@ shadowRoot.innerHTML = `
 
             return trackNumA - trackNumB;
         });
+    } else if (sortType === "scrobbles" || sortType === "personalScrobbles") {
+        const validNonNeg = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? v : null;
+        return uniqueTracks
+            .map((track, idx) => ({ track, idx: track._origIndex ?? idx }))
+            .sort((a, b) => {
+                const cmp = compareNullableNumeric(validNonNeg(a.track[sortType]), validNonNeg(b.track[sortType]), isAsc);
+                if (cmp !== 0) return cmp;
+                if (sortType === "personalScrobbles") {
+                    const globCmp = compareNullableNumeric(validNonNeg(a.track.scrobbles), validNonNeg(b.track.scrobbles), isAsc);
+                    if (globCmp !== 0) return globCmp;
+                }
+                return a.idx - b.idx;
+            })
+            .map(item => item.track);
     } else if (sortType === "shuffle") {
         return shuffleArray(uniqueTracks);
     }
@@ -79677,6 +85460,7 @@ shadowRoot.innerHTML = `
               metaEntries.push({ key: tid, val: mergedMeta });
               if (extracted.popularity !== undefined && extracted.popularity !== null) setExtraColMem('popularity', tid, extracted.popularity);
               if (mergedMeta.album?.album_type) setExtraColMem('releaseTypes', tid, { albumType: mergedMeta.album.album_type, albumName: mergedMeta.album.name || '' });
+              if (hasTrackLanguageData(mergedMeta)) setExtraColMem('languages', tid, { languages: mergedMeta.languages, ...(typeof mergedMeta.has_lyrics === 'boolean' ? { has_lyrics: mergedMeta.has_lyrics } : {}) });
               if (extracted.releaseDate) {
                   const normRd = normalizeReleaseDateWithPrecision(extracted.releaseDate, extracted.datePrecision);
                   const rdPrec = extracted.datePrecision || inferDatePrecision(normRd);
@@ -80098,8 +85882,19 @@ shadowRoot.innerHTML = `
 
     let curr = getReactFiber(trackElement);
     if (curr) {
+        const rowRoot = trackElement.closest?.('[role="row"]') || trackElement;
         let depth = 0;
         while (curr && depth < 10) {
+            const sn = curr.stateNode;
+            if (sn instanceof Element && sn !== trackElement && sn !== rowRoot && sn.contains(rowRoot) && (
+                sn.getAttribute('role') === 'grid' ||
+                sn.getAttribute('role') === 'rowgroup' ||
+                sn.classList.contains('main-trackList-trackList') ||
+                sn.classList.contains('main-trackList-indexable') ||
+                sn.tagName === 'SECTION' ||
+                sn.tagName === 'MAIN' ||
+                sn.children.length > 1
+            )) break;
             const found = findItem(curr.memoizedProps, 6) || findItem(curr.pendingProps, 6);
             if (found) return found;
             curr = curr.return;
@@ -81503,6 +87298,10 @@ shadowRoot.innerHTML = `
           const lineG = Math.min(255, bgG + 35);
           const lineB = Math.min(255, bgB + 35);
           const threadLineColor = `rgb(${lineR}, ${lineG}, ${lineB})`;
+          const lightR = Math.round(cR + (255 - cR) * 0.45);
+          const lightG = Math.round(cG + (255 - cG) * 0.45);
+          const lightB = Math.round(cB + (255 - cB) * 0.45);
+          const accentLightColor = `rgb(${lightR}, ${lightG}, ${lightB})`;
           
           modalContainer.style.setProperty('background-color', `rgb(${bgR}, ${bgG}, ${bgB})`, 'important');
           modalContainer.style.setProperty('border-color', 'rgba(255,255,255,0.1)', 'important');
@@ -81674,7 +87473,7 @@ shadowRoot.innerHTML = `
             <style>
               :host { font-family: 'SpotifyMixUI', sans-serif !important; color: #fff; }
               *, *::before, *::after { box-sizing: border-box; font-family: 'SpotifyMixUI', sans-serif !important; }
-              .loader { border: 3px solid rgba(255,255,255,0.1); border-radius: 50%; border-top: 3px solid #1ed760; width: 30px; height: 30px; animation: spin 1s linear infinite; }
+              .loader { border: 3px solid rgba(${cR}, ${cG}, ${cB}, 0.22); border-radius: 50%; border-top-color: rgb(${cR}, ${cG}, ${cB}); width: 30px; height: 30px; animation: spin 1s linear infinite; }
               @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
               @keyframes fadeInLfmModal { 0% { opacity: 0; } 100% { opacity: 1; } }
               .lfm-fade-in-wrapper { animation: fadeInLfmModal 0.2s ease forwards; height: 100%; width: 100%; display: flex; flex-direction: row; position: relative; }
@@ -81773,7 +87572,7 @@ shadowRoot.innerHTML = `
                         <div class="lfm-info">
                             <div class="lfm-title" title="${escapeHtml(titleStr, "")}">
                                 <span class="lfm-title-text">${escapeHtml(titleStr, "")}</span>
-                                ${(trackId && !isArtistContext) ? `<div style="display:inline-flex; align-items:center; gap:6px; margin-left:8px; flex-shrink:0; transform:translateY(2px);"><button id="lfm-fix-match-btn-header" title="${activeOverride ? `Custom match active: ${escapeHtml(activeOverride.artist)} - ${escapeHtml(activeOverride.track)}` : 'Fix Match (Override Link)'}" style="background:none; border:none; cursor:pointer; color:${activeOverride ? '#1ed760' : 'rgba(255,255,255,0.6)'}; padding:0; display:flex; align-items:center; justify-content:center; transition: color 0.2s;">${penIconSvg}</button>${activeOverride ? `<span id="lfm-override-badge" title="Custom match active: ${escapeHtml(activeOverride.artist)} - ${escapeHtml(activeOverride.track)}" style="font-size: 9px; font-weight: 700; text-transform: uppercase; background: rgba(30, 215, 96, 0.2); color: #1ed760; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">OVERRIDE</span>` : ''}</div>` : ''}
+                                ${(trackId && !isArtistContext) ? `<div style="display:inline-flex; align-items:center; gap:6px; margin-left:8px; flex-shrink:0; transform:translateY(2px);"><button id="lfm-fix-match-btn-header" title="${activeOverride ? `Custom match active: ${escapeHtml(activeOverride.artist)} - ${escapeHtml(activeOverride.track)}` : 'Fix Match (Override Link)'}" style="background:none; border:none; cursor:pointer; color:${activeOverride ? accentLightColor : 'rgba(255,255,255,0.6)'}; padding:0; display:flex; align-items:center; justify-content:center; transition: color 0.2s;">${penIconSvg}</button>${activeOverride ? `<span id="lfm-override-badge" title="Custom match active: ${escapeHtml(activeOverride.artist)} - ${escapeHtml(activeOverride.track)}" style="font-size: 9px; font-weight: 700; text-transform: uppercase; background: rgba(${cR}, ${cG}, ${cB}, 0.28); border: 1px solid rgba(${lightR}, ${lightG}, ${lightB}, 0.3); color: ${accentLightColor}; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">OVERRIDE</span>` : ''}</div>` : ''}
                             </div>
                             <div class="lfm-artist">${escapeHtml(artistStr, "")}</div>
                         </div>
@@ -81867,7 +87666,7 @@ shadowRoot.innerHTML = `
           if (fixBtnHeader) {
               fixBtnHeader.onclick = triggerFixMatch;
               fixBtnHeader.onmouseover = () => fixBtnHeader.style.color = '#fff';
-              fixBtnHeader.onmouseout = () => fixBtnHeader.style.color = activeOverride ? '#1ed760' : 'rgba(255,255,255,0.6)';
+              fixBtnHeader.onmouseout = () => fixBtnHeader.style.color = activeOverride ? accentLightColor : 'rgba(255,255,255,0.6)';
           }
 
           const overrideBadge = modalContainer.querySelector('#lfm-override-badge');
@@ -82313,7 +88112,7 @@ shadowRoot.innerHTML = `
   }
 
   function getViewSortDefaultCycle(colType) {
-      return (colType === 'key' || colType === 'djInfo') ? ['ASC', 'DESC', null] : ['DESC', 'ASC', null];
+      return (colType === 'key' || colType === 'djInfo' || colType === 'language') ? ['ASC', 'DESC', null] : ['DESC', 'ASC', null];
   }
 
   function parseViewSortReleaseDateMs(dateVal) {
@@ -82677,6 +88476,45 @@ shadowRoot.innerHTML = `
                   }
               }
           }
+      } else if (colType === 'language') {
+          const missIdbItems = [];
+          for (const item of eligibleItems) {
+              const tid = item.uri.split(':')[2];
+              const mem = tid ? getExtraColMem('languages', tid, CACHE_EXPIRE_METADATA) : undefined;
+              if (mem && !mem._missing && hasTrackLanguageData(mem)) {
+                  valuesMap.set(item.uri, mem);
+              } else {
+                  missIdbItems.push(item);
+              }
+          }
+          if (missIdbItems.length > 0) {
+              const ids = missIdbItems.map(i => i.uri.split(':')[2]).filter(Boolean);
+              const cachedMap = await idb.getMany('trackMetadata', ids, CACHE_EXPIRE_METADATA);
+              if (isCancelled()) return null;
+              const missingUris = [];
+              for (const item of missIdbItems) {
+                  const tid = item.uri.split(':')[2];
+                  const meta = tid ? cachedMap.get(tid) : null;
+                  if (hasTrackLanguageData(meta)) {
+                      const langObj = { languages: normalizeTrackLanguages(meta), ...(typeof meta.has_lyrics === 'boolean' ? { has_lyrics: meta.has_lyrics } : {}) };
+                      if (tid) setExtraColMem('languages', tid, langObj);
+                      valuesMap.set(item.uri, langObj);
+                  } else {
+                      missingUris.push(item.uri);
+                  }
+              }
+              if (missingUris.length > 0 && !isCancelled()) {
+                  const fetchedMap = await fetchCoreMetadataBatch(missingUris, { requireLanguage: true, isCancelled });
+                  if (isCancelled()) return null;
+                  for (const item of missIdbItems) {
+                      if (valuesMap.has(item.uri)) continue;
+                      const meta = fetchedMap.get(item.uri);
+                      if (hasTrackLanguageData(meta)) {
+                          valuesMap.set(item.uri, { languages: meta.languages, ...(typeof meta.has_lyrics === 'boolean' ? { has_lyrics: meta.has_lyrics } : {}) });
+                      }
+                  }
+              }
+          }
       } else if (colType === 'tasteMatch') {
           const profile = await getOrBuildTasteProfile(false, () => {}, { allowStale: true });
           if (isCancelled() || !profile?.clusters?.length) return isCancelled() ? null : valuesMap;
@@ -82764,6 +88602,15 @@ shadowRoot.innerHTML = `
               if (rA == null) return 1;
               if (rB == null) return -1;
               return isAsc ? rA - rB : rB - rA;
+          }
+
+          if (colType === 'language') {
+              const kA = getTrackLanguageSortKey(valA);
+              const kB = getTrackLanguageSortKey(valB);
+              if (kA == null && kB == null) return 0;
+              if (kA == null) return 1;
+              if (kB == null) return -1;
+              return isAsc ? kA.localeCompare(kB) : kB.localeCompare(kA);
           }
 
           if (colType === 'key') {
@@ -83012,6 +88859,7 @@ shadowRoot.innerHTML = `
       const needPC = colTypes.has('playCount');
       const needPop = colTypes.has('popularity');
       const needRT = colTypes.has('releaseType');
+      const needLang = colTypes.has('language');
       const needArtistML = colTypes.has('artistMonthlyListeners');
       const needRD = colTypes.has('releaseDate') || activeCols.some(c => c.type === 'trueReleaseDate' && c.opts?.markEditionDiff);
       const needTRD = colTypes.has('trueReleaseDate');
@@ -83076,6 +88924,9 @@ shadowRoot.innerHTML = `
       if (needRT) {
           for (const id of trackIds) if (getExtraColMem('releaseTypes', id, CACHE_EXPIRE_METADATA) === undefined) missMemMetaSet.add(id);
       }
+      if (needLang) {
+          for (const id of trackIds) if (getExtraColMem('languages', id, CACHE_EXPIRE_METADATA) === undefined) missMemMetaSet.add(id);
+      }
       if (warmTasteMatch) {
           for (const id of trackIds) missMemMetaSet.add(id);
       }
@@ -83123,6 +88974,7 @@ shadowRoot.innerHTML = `
                   if (!meta) continue;
                   if (meta.popularity !== undefined && meta.popularity !== null) { setExtraColMem('popularity', id, meta.popularity); warmedCount++; }
                   if (meta.albumType) { setExtraColMem('releaseTypes', id, { albumType: meta.albumType, albumName: meta.albumName || meta.album?.name || '' }); warmedCount++; }
+                  if (hasTrackLanguageData(meta)) { setExtraColMem('languages', id, { languages: normalizeTrackLanguages(meta), ...(typeof meta.has_lyrics === 'boolean' ? { has_lyrics: meta.has_lyrics } : {}) }); warmedCount++; }
               }
           }));
       }
@@ -83214,6 +89066,7 @@ shadowRoot.innerHTML = `
       const needPC = colTypes.has('playCount');
       const needPop = colTypes.has('popularity');
       const needRT = colTypes.has('releaseType');
+      const needLang = colTypes.has('language');
       const needArtistML = colTypes.has('artistMonthlyListeners');
       const needRD = colTypes.has('releaseDate') || activeCols.some(c => c.type === 'trueReleaseDate' && c.opts?.markEditionDiff);
       const needFullAudio = activeCols.some(c => FULL_AUDIO_FEATURE_TYPES.has(c.type) || (c.type === 'djInfo' && djInfoNeedsFullAudio(c.opts)));
@@ -83243,6 +89096,9 @@ shadowRoot.innerHTML = `
       }
       if (fastAllowed && needRT) {
           for (const id of trackIds) if (getExtraColMem('releaseTypes', id, CACHE_EXPIRE_METADATA) === undefined) missCoreSet.add(id);
+      }
+      if (fastAllowed && needLang) {
+          for (const id of trackIds) if (getExtraColMem('languages', id, CACHE_EXPIRE_METADATA) === undefined) missCoreSet.add(id);
       }
       const missCore = Array.from(missCoreSet);
       const missArtistML = (fastAllowed && needArtistML)
@@ -83304,7 +89160,8 @@ shadowRoot.innerHTML = `
                       const coreIds = chunk.core.filter(id => !extraColInFlight.core.has(id) && (
                           (needRD && getExtraColMem('releaseDates', id, CACHE_EXPIRE_RELEASE_DATE) === undefined) ||
                           (needPop && getExtraColMem('popularity', id, CACHE_EXPIRE_METADATA) === undefined) ||
-                          (needRT && getExtraColMem('releaseTypes', id, CACHE_EXPIRE_METADATA) === undefined)
+                          (needRT && getExtraColMem('releaseTypes', id, CACHE_EXPIRE_METADATA) === undefined) ||
+                          (needLang && getExtraColMem('languages', id, CACHE_EXPIRE_METADATA) === undefined)
                       ));
                       const tkIds = chunk.tk.filter(id => !extraColInFlight.tempoKey.has(id) && getExtraColMem('tempoKey', id, CACHE_EXPIRE_AI_DATA) === undefined);
                       if (!pcIds.length && !coreIds.length && !tkIds.length) continue;
@@ -83492,6 +89349,8 @@ shadowRoot.innerHTML = `
   const EXTRA_COL_CONTEXT_ORDER = ['playlist', 'album', 'artist'];
   const EXTRA_COL_CONTEXT_LABELS = { playlist: 'Playlists', album: 'Albums', artist: 'Artists' };
   const VALID_EXTRA_COL_CLICK_ACTIONS = new Set(['none', 'copy', 'openAlbum', 'openArtist', 'openLastFm', 'openLastFmDirect', 'openGenreDetails', 'openTasteMatch']);
+  const EXTRA_COL_DATE_SIBLING = { releaseDate: 'trueReleaseDate', trueReleaseDate: 'releaseDate' };
+  const EXTRA_COL_NUMBER_LOCALE_TYPES = new Set(['playCount', 'scrobbles', 'artistMonthlyListeners', 'personalScrobbles']);
 
   function createDefaultExtraColumnsConfig() {
       return {
@@ -83506,7 +89365,18 @@ shadowRoot.innerHTML = `
       return Boolean(col && !col.enabled && !col.opts && !col.format && !col.label && !col.clickAction && !col.clickRequiresCtrl && /^(playlist[12]|album1|artist1)$/.test(col.id));
   }
 
-  function normalizeExtraColumnPreset(type, raw) {
+  function isExtraColumnConfigDefault(type, cfg) {
+      if (!EXTRA_COLUMN_TYPES[type] || !cfg || typeof cfg !== 'object') return true;
+      const opts = normalizeFormatOptions(type, cfg.opts, 'ec');
+      const defOpts = getDefaultFormatOptions(type, 'ec');
+      const label = typeof cfg.label === 'string' ? cfg.label.trim().slice(0, 32) : '';
+      const defClick = getDefaultExtraColClickAction(type);
+      const clickAction = (typeof cfg.clickAction === 'string' && VALID_EXTRA_COL_CLICK_ACTIONS.has(cfg.clickAction)) ? cfg.clickAction : defClick;
+      const clickRequiresCtrl = clickAction !== 'none' && Boolean(cfg.clickRequiresCtrl);
+      return JSON.stringify(opts) === JSON.stringify(defOpts) && !label && clickAction === defClick && !clickRequiresCtrl;
+  }
+
+  function normalizeExtraColumnPreset(type, raw, allowDefault = false) {
       if (!EXTRA_COLUMN_TYPES[type] || !raw || typeof raw !== 'object') return null;
       const opts = raw.opts && typeof raw.opts === 'object'
           ? normalizeFormatOptions(type, raw.opts, 'ec')
@@ -83518,7 +89388,7 @@ shadowRoot.innerHTML = `
       const defClick = getDefaultExtraColClickAction(type);
       const clickAction = (typeof raw.clickAction === 'string' && VALID_EXTRA_COL_CLICK_ACTIONS.has(raw.clickAction)) ? raw.clickAction : defClick;
       const clickRequiresCtrl = clickAction !== 'none' && Boolean(raw.clickRequiresCtrl);
-      if (JSON.stringify(opts) === JSON.stringify(defOpts) && !label && clickAction === defClick && !clickRequiresCtrl) return null;
+      if (!allowDefault && JSON.stringify(opts) === JSON.stringify(defOpts) && !label && clickAction === defClick && !clickRequiresCtrl) return null;
       const preset = { opts };
       if (label) preset.label = label;
       if (clickAction !== defClick) preset.clickAction = clickAction;
@@ -83526,24 +89396,275 @@ shadowRoot.innerHTML = `
       return preset;
   }
 
-  function getRememberedExtraColumnConfig(type) {
+  function extractExtraColConfigEntry(col) {
+      if (!col || !EXTRA_COLUMN_TYPES[col.type]) return null;
+      const defClick = getDefaultExtraColClickAction(col.type);
+      const clickAction = (typeof col.clickAction === 'string' && VALID_EXTRA_COL_CLICK_ACTIONS.has(col.clickAction)) ? col.clickAction : defClick;
+      return {
+          type: col.type,
+          opts: getExtraColumnEffectiveOptions(col),
+          label: typeof col.label === 'string' ? col.label.trim().slice(0, 32) : '',
+          clickAction,
+          clickRequiresCtrl: clickAction !== 'none' && Boolean(col.clickRequiresCtrl)
+      };
+  }
+
+  function collectExtraColumnCandidates(matchFn, { context = null, sourceCol = null, excludeColId = null } = {}) {
+      const out = [];
+      const pushCol = (col) => {
+          if (!col || (excludeColId && col.id === excludeColId) || !matchFn(col.type)) return;
+          const entry = extractExtraColConfigEntry(col);
+          if (entry) out.push(entry);
+      };
+      if (sourceCol && matchFn(sourceCol.type)) {
+          const entry = extractExtraColConfigEntry(sourceCol);
+          if (entry) out.push(entry);
+      }
+      const pushCtxCols = (ctxName) => {
+          const cols = extraColumnsConfig?.[ctxName]?.columns || [];
+          for (const enabledOnly of [true, false]) {
+              for (let i = cols.length - 1; i >= 0; i--) {
+                  const col = cols[i];
+                  if (isUntouchedDefaultExtraCol(col) || Boolean(col.enabled) !== enabledOnly) continue;
+                  pushCol(col);
+              }
+          }
+      };
+      if (context && extraColumnsConfig?.[context]) pushCtxCols(context);
+      const typeDefs = extraColumnsConfig?.typeDefaults;
+      if (typeDefs && typeof typeDefs === 'object') {
+          const keys = Object.keys(typeDefs);
+          for (let i = keys.length - 1; i >= 0; i--) {
+              const t = keys[i];
+              if (!matchFn(t)) continue;
+              const preset = typeDefs[t];
+              const defClick = getDefaultExtraColClickAction(t);
+              const clickAction = (typeof preset?.clickAction === 'string' && VALID_EXTRA_COL_CLICK_ACTIONS.has(preset.clickAction)) ? preset.clickAction : defClick;
+              out.push({
+                  type: t,
+                  opts: normalizeFormatOptions(t, preset?.opts, 'ec'),
+                  label: typeof preset?.label === 'string' ? preset.label : '',
+                  clickAction,
+                  clickRequiresCtrl: clickAction !== 'none' && Boolean(preset?.clickRequiresCtrl)
+              });
+          }
+      }
+      for (const ctxName of EXTRA_COL_CONTEXT_ORDER) {
+          if (ctxName !== context) pushCtxCols(ctxName);
+      }
+      return out;
+  }
+
+  function buildSiblingSeededExtraColConfig(type, options = {}) {
+      if (!EXTRA_COLUMN_TYPES[type]) return null;
+      const defOpts = getDefaultFormatOptions(type, 'ec');
+      const defClick = getDefaultExtraColClickAction(type);
+      const wrapIfNonDefault = (opts, clickAction = defClick, clickRequiresCtrl = false) => {
+          const normClick = VALID_EXTRA_COL_CLICK_ACTIONS.has(clickAction) ? clickAction : defClick;
+          const res = {
+              opts: normalizeFormatOptions(type, opts, 'ec'),
+              label: '',
+              clickAction: normClick,
+              clickRequiresCtrl: normClick !== 'none' && Boolean(clickRequiresCtrl)
+          };
+          return isExtraColumnConfigDefault(type, res) ? null : res;
+      };
+
+      const dateSib = EXTRA_COL_DATE_SIBLING[type];
+      if (dateSib) {
+          const src = collectExtraColumnCandidates(t => t === dateSib, options)[0];
+          if (!src) return null;
+          return wrapIfNonDefault(
+              { ...defOpts, order: src.opts.order, sep: src.opts.sep, yearLen: src.opts.yearLen, zeroPad: src.opts.zeroPad },
+              src.clickAction,
+              src.clickRequiresCtrl
+          );
+      }
+
+      if (PERCENT_AUDIO_FEATURE_TYPES.has(type)) {
+          const src = collectExtraColumnCandidates(t => t !== type && PERCENT_AUDIO_FEATURE_TYPES.has(t), options)[0];
+          if (!src) return null;
+          return wrapIfNonDefault(
+              { ...defOpts, style: src.opts.style, barMode: src.opts.barMode },
+              src.clickAction,
+              src.clickRequiresCtrl
+          );
+      }
+
+      if (type === 'key') {
+          const src = collectExtraColumnCandidates(t => t === 'djInfo', options)[0];
+          if (!src) return null;
+          return wrapIfNonDefault({ ...defOpts, notation: src.opts.keyNotation, accidental: src.opts.keyAccidental, minorStyle: src.opts.keyMinorStyle });
+      }
+
+      if (type === 'tempo') {
+          const src = collectExtraColumnCandidates(t => t === 'djInfo', options)[0];
+          if (!src || src.opts.tempoStyle === getDefaultFormatOptions('djInfo', 'ec').tempoStyle) return null;
+          return wrapIfNonDefault({ ...defOpts, style: src.opts.tempoStyle });
+      }
+
+      if (type === 'djInfo') {
+          const merged = { ...defOpts };
+          const keySrc = collectExtraColumnCandidates(t => t === 'key', options)[0];
+          if (keySrc) {
+              merged.keyNotation = keySrc.opts.notation;
+              merged.keyAccidental = keySrc.opts.accidental;
+              merged.keyMinorStyle = keySrc.opts.minorStyle;
+          }
+          const tempoSrc = collectExtraColumnCandidates(t => t === 'tempo', options)[0];
+          if (tempoSrc && tempoSrc.opts.style !== getDefaultFormatOptions('tempo', 'ec').style && ['note', 'with_unit', 'raw'].includes(tempoSrc.opts.style)) {
+              merged.tempoStyle = tempoSrc.opts.style;
+          }
+          return wrapIfNonDefault(merged);
+      }
+
+      if (EXTRA_COL_NUMBER_LOCALE_TYPES.has(type)) {
+          const cands = collectExtraColumnCandidates(t => t !== type && EXTRA_COL_NUMBER_LOCALE_TYPES.has(t), options);
+          if (!cands.length) return null;
+          const merged = { ...defOpts };
+          const grpSrc = cands.find(c => c.opts.groupSep !== 'comma');
+          if (grpSrc) merged.groupSep = grpSrc.opts.groupSep;
+          const unitSrc = cands.find(c => c.opts.unitCase !== 'upper');
+          if (unitSrc) merged.unitCase = unitSrc.opts.unitCase;
+          return wrapIfNonDefault(merged);
+      }
+
+      return null;
+  }
+
+  function pruneRedundantExtraColumnTypeDefaults() {
+      const defs = extraColumnsConfig?.typeDefaults;
+      if (!defs || typeof defs !== 'object') return;
+      for (let pass = 0; pass < 2; pass++) {
+          let removed = false;
+          for (const [t, preset] of Object.entries(defs)) {
+              if (!isExtraColumnConfigDefault(t, preset)) continue;
+              if (!buildSiblingSeededExtraColConfig(t)) {
+                  delete defs[t];
+                  removed = true;
+              }
+          }
+          if (!removed) break;
+      }
+  }
+
+  function hasRememberedExtraColumnConfig(type, options = {}) {
+      return Boolean(extraColumnsConfig?.typeDefaults?.[type] || buildSiblingSeededExtraColConfig(type, options));
+  }
+
+  function getRememberedExtraColumnConfig(type, options = {}) {
       const preset = extraColumnsConfig?.typeDefaults?.[type];
       const defClick = getDefaultExtraColClickAction(type);
-      const clickAction = (typeof preset?.clickAction === 'string' && VALID_EXTRA_COL_CLICK_ACTIONS.has(preset.clickAction)) ? preset.clickAction : defClick;
+      if (preset) {
+          const clickAction = (typeof preset.clickAction === 'string' && VALID_EXTRA_COL_CLICK_ACTIONS.has(preset.clickAction)) ? preset.clickAction : defClick;
+          return {
+              opts: normalizeFormatOptions(type, preset.opts, 'ec'),
+              label: typeof preset.label === 'string' ? preset.label : '',
+              clickAction,
+              clickRequiresCtrl: clickAction !== 'none' && Boolean(preset.clickRequiresCtrl)
+          };
+      }
+      const existingSame = collectExtraColumnCandidates(t => t === type, { ...options, sourceCol: null })[0];
+      if (existingSame) {
+          return {
+              opts: existingSame.opts,
+              label: existingSame.label,
+              clickAction: existingSame.clickAction,
+              clickRequiresCtrl: existingSame.clickRequiresCtrl
+          };
+      }
+      const seeded = buildSiblingSeededExtraColConfig(type, options);
+      if (seeded) return seeded;
       return {
-          opts: normalizeFormatOptions(type, preset?.opts, 'ec'),
-          label: typeof preset?.label === 'string' ? preset.label : '',
-          clickAction,
-          clickRequiresCtrl: clickAction !== 'none' && Boolean(preset?.clickRequiresCtrl)
+          opts: getDefaultFormatOptions(type, 'ec'),
+          label: '',
+          clickAction: defClick,
+          clickRequiresCtrl: false
       };
   }
 
   function saveExtraColumnTypeDefault(type, saved) {
       if (!EXTRA_COLUMN_TYPES[type] || !saved || typeof saved !== 'object') return;
       if (!extraColumnsConfig.typeDefaults || typeof extraColumnsConfig.typeDefaults !== 'object') extraColumnsConfig.typeDefaults = {};
-      const norm = normalizeExtraColumnPreset(type, saved);
-      if (norm) extraColumnsConfig.typeDefaults[type] = norm;
-      else delete extraColumnsConfig.typeDefaults[type];
+      const norm = normalizeExtraColumnPreset(type, saved, false);
+      delete extraColumnsConfig.typeDefaults[type];
+      if (norm) {
+          extraColumnsConfig.typeDefaults[type] = norm;
+      } else if (buildSiblingSeededExtraColConfig(type)) {
+          const pinned = normalizeExtraColumnPreset(type, saved, true);
+          if (pinned) extraColumnsConfig.typeDefaults[type] = pinned;
+      }
+      pruneRedundantExtraColumnTypeDefaults();
+  }
+
+  function getExtraColumnSiblingMatchConfig(context, type, { excludeColId = null, sourceCol = null } = {}) {
+      const sibType = EXTRA_COL_DATE_SIBLING[type];
+      if (!sibType) return null;
+      const src = collectExtraColumnCandidates(t => t === sibType, { context, sourceCol, excludeColId })[0];
+      if (!src) return null;
+      return {
+          type: sibType,
+          buttonLabel: sibType === 'releaseDate' ? 'Match Rel. Date' : 'Match True Date',
+          fullLabel: EXTRA_COLUMN_TYPES[sibType].fullLabel,
+          opts: src.opts,
+          clickAction: src.clickAction,
+          clickRequiresCtrl: src.clickRequiresCtrl
+      };
+  }
+
+  function getExtraColumnSiblingSyncLabel(context, type, excludeColId = null) {
+      const sibType = EXTRA_COL_DATE_SIBLING[type];
+      if (!sibType) return '';
+      const views = [];
+      for (const ctxName of EXTRA_COL_CONTEXT_ORDER) {
+          const hasMatch = (extraColumnsConfig?.[ctxName]?.columns || []).some(c => c.type === sibType && c.id !== excludeColId && !isUntouchedDefaultExtraCol(c));
+          if (hasMatch) views.push({ id: ctxName, label: EXTRA_COL_CONTEXT_LABELS[ctxName] });
+      }
+      if (!views.length) return '';
+      const sibName = EXTRA_COLUMN_TYPES[sibType].fullLabel;
+      if (views.length === 1 && views[0].id === context) return `Also apply style to ${sibName}`;
+      if (!views.some(v => v.id === context)) return `Also apply style to ${sibName} in ${views.map(v => v.label).join(' & ')}`;
+      return `Also apply style to ${sibName} (${views.map(v => v.label).join(' & ')})`;
+  }
+
+  function applyExtraColumnStyleToSibling(sourceType, saved, skipRefresh = false) {
+      const sibType = EXTRA_COL_DATE_SIBLING[sourceType];
+      if (!sibType || !saved || typeof saved !== 'object') return [];
+      const srcOpts = normalizeFormatOptions(sourceType, (saved.opts && typeof saved.opts === 'object') ? saved.opts : saved, 'ec');
+      const sharedDate = { order: srcOpts.order, sep: srcOpts.sep, yearLen: srcOpts.yearLen, zeroPad: srcOpts.zeroPad };
+      const clickAction = (typeof saved.clickAction === 'string' && VALID_EXTRA_COL_CLICK_ACTIONS.has(saved.clickAction))
+          ? saved.clickAction
+          : getDefaultExtraColClickAction(sibType);
+      const clickRequiresCtrl = clickAction !== 'none' && Boolean(saved.clickRequiresCtrl);
+      const touched = [];
+      for (const ctxName of EXTRA_COL_CONTEXT_ORDER) {
+          const cols = extraColumnsConfig?.[ctxName]?.columns || [];
+          let changedCtx = false;
+          for (const col of cols) {
+              if (col.type !== sibType || isUntouchedDefaultExtraCol(col)) continue;
+              const nextOpts = normalizeFormatOptions(sibType, { ...getExtraColumnEffectiveOptions(col), ...sharedDate }, 'ec');
+              applySavedConfigToExtraCol(col, sibType, { opts: nextOpts, label: col.label || '', clickAction, clickRequiresCtrl });
+              document.querySelectorAll(`[data-sp-col-val="${col.id}"]`).forEach(resetExtraColumnCell);
+              changedCtx = true;
+          }
+          if (changedCtx) touched.push(ctxName);
+      }
+      const curPreset = extraColumnsConfig?.typeDefaults?.[sibType];
+      const curPresetOpts = normalizeFormatOptions(sibType, curPreset?.opts, 'ec');
+      saveExtraColumnTypeDefault(sibType, {
+          opts: normalizeFormatOptions(sibType, { ...curPresetOpts, ...sharedDate }, 'ec'),
+          label: typeof curPreset?.label === 'string' ? curPreset.label : '',
+          clickAction,
+          clickRequiresCtrl
+      });
+      if (touched.length > 0) {
+          saveSettings();
+          syncOpenExtraColumnsUi();
+          if (!skipRefresh) {
+              for (const ctxName of touched) refreshExtraColumnsForContext(ctxName);
+          }
+      }
+      return touched;
   }
 
   function applySavedConfigToExtraCol(col, targetType, saved) {
@@ -83595,6 +89716,7 @@ shadowRoot.innerHTML = `
           if (changedCtx) touched.push(ctxName);
       }
       if (touched.length > 0) {
+          pruneRedundantExtraColumnTypeDefaults();
           saveSettings();
           syncOpenExtraColumnsUi();
           if (!skipRefresh) {
@@ -83752,9 +89874,10 @@ shadowRoot.innerHTML = `
               };
               if (parsed?.typeDefaults && typeof parsed.typeDefaults === 'object' && !Array.isArray(parsed.typeDefaults)) {
                   for (const [t, preset] of Object.entries(parsed.typeDefaults)) {
-                      const norm = normalizeExtraColumnPreset(t, preset);
+                      const norm = normalizeExtraColumnPreset(t, preset, true);
                       if (norm) extraColumnsConfig.typeDefaults[t] = norm;
                   }
+                  pruneRedundantExtraColumnTypeDefaults();
               } else {
                   for (const enabledOnly of [true, false]) {
                       for (const ctxName of EXTRA_COL_CONTEXT_ORDER) {
@@ -83843,6 +89966,12 @@ shadowRoot.innerHTML = `
           contentPx = effOpts.barMode === 'bar_val' ? 88 : 58;
       } else if (type === 'personalScrobbles' && effOpts.style === 'sign') {
           contentPx = 30;
+      } else if (type === 'language' && effOpts.style === 'badge') {
+          const sample = formatDataSampleDisplay(type, effOpts, 'ec', true);
+          contentPx = Math.ceil((sample.text || 'PT').length * 7.4) + 26;
+      } else if (type === 'language' && effOpts.style === 'full' && effOpts.instDisplay === 'label') {
+          const sample = formatDataSampleDisplay(type, effOpts, 'ec', true);
+          contentPx = Math.ceil(Math.max((sample.text || '').length, 12) * 7.4) + 20;
       } else {
           const sample = formatDataSampleDisplay(type, effOpts, 'ec', true);
           contentPx = Math.ceil((sample.text || '').length * 7.4) + 18;
@@ -83874,8 +90003,8 @@ shadowRoot.innerHTML = `
 
   function pickNextExtraColumnType(context) {
       const order = context === 'playlist'
-          ? ['playCount', 'scrobbles', 'releaseDate', 'tasteMatch', 'artistMonthlyListeners', 'releaseType', 'tempo', 'key', 'popularity', 'personalScrobbles', 'lastScrobbled', 'trueReleaseDate', 'djInfo', 'energy', 'danceability', 'valence', 'loudness', 'acousticness', 'instrumentalness', 'speechiness', 'liveness']
-          : ['scrobbles', 'releaseDate', 'tasteMatch', 'artistMonthlyListeners', 'releaseType', 'popularity', 'tempo', 'key', 'personalScrobbles', 'lastScrobbled', 'trueReleaseDate', 'djInfo', 'energy', 'danceability', 'valence', 'loudness', 'acousticness', 'instrumentalness', 'speechiness', 'liveness'];
+          ? ['playCount', 'scrobbles', 'releaseDate', 'tasteMatch', 'artistMonthlyListeners', 'releaseType', 'language', 'tempo', 'key', 'popularity', 'personalScrobbles', 'lastScrobbled', 'trueReleaseDate', 'djInfo', 'energy', 'danceability', 'valence', 'loudness', 'acousticness', 'instrumentalness', 'speechiness', 'liveness']
+          : ['scrobbles', 'releaseDate', 'tasteMatch', 'artistMonthlyListeners', 'releaseType', 'language', 'popularity', 'tempo', 'key', 'personalScrobbles', 'lastScrobbled', 'trueReleaseDate', 'djInfo', 'energy', 'danceability', 'valence', 'loudness', 'acousticness', 'instrumentalness', 'speechiness', 'liveness'];
       const used = new Set((extraColumnsConfig?.[context]?.columns || []).map(c => c.type));
       return order.find(t => !used.has(t)) || order[0];
   }
@@ -83892,6 +90021,10 @@ shadowRoot.innerHTML = `
       if (type === 'personalScrobbles') {
           const effOpts = getExtraColumnEffectiveOptions(type, formatOrOpts);
           return effOpts.style === 'sign' ? 'Listened' : 'My Scrobbles';
+      }
+      if (type === 'language') {
+          const effOpts = getExtraColumnEffectiveOptions(type, formatOrOpts);
+          return (effOpts.style === 'short' || effOpts.style === 'badge') ? 'Lang' : 'Language';
       }
       return EXTRA_COLUMN_TYPES[type]?.label || 'Plays';
   }
@@ -83958,12 +90091,12 @@ shadowRoot.innerHTML = `
           if (ctx.columns.length === 0) {
               const defType = context === 'playlist' ? 'playCount' : 'scrobbles';
               const newCol = { id: `col_${context[0]}_${Date.now().toString(36)}`, type: defType, enabled: true };
-              applySavedConfigToExtraCol(newCol, defType, getRememberedExtraColumnConfig(defType));
+              applySavedConfigToExtraCol(newCol, defType, getRememberedExtraColumnConfig(defType, { context }));
               ctx.columns.push(newCol);
           } else if (!ctx.columns.some(c => c.enabled)) {
               const firstCol = ctx.columns[0];
-              if (isUntouchedDefaultExtraCol(firstCol) && extraColumnsConfig.typeDefaults?.[firstCol.type]) {
-                  applySavedConfigToExtraCol(firstCol, firstCol.type, getRememberedExtraColumnConfig(firstCol.type));
+              if (isUntouchedDefaultExtraCol(firstCol) && hasRememberedExtraColumnConfig(firstCol.type, { context, excludeColId: firstCol.id })) {
+                  applySavedConfigToExtraCol(firstCol, firstCol.type, getRememberedExtraColumnConfig(firstCol.type, { context, excludeColId: firstCol.id }));
               }
               firstCol.enabled = true;
           }
@@ -83990,7 +90123,7 @@ shadowRoot.innerHTML = `
       } else if (typeof format === 'string' && format.trim()) {
           col.opts = migrateLegacyFormatToOptions(safeType, format.trim(), 'ec');
       } else {
-          applySavedConfigToExtraCol(col, safeType, getRememberedExtraColumnConfig(safeType));
+          applySavedConfigToExtraCol(col, safeType, getRememberedExtraColumnConfig(safeType, { context }));
       }
       if (align === 'left' || align === 'right') col.align = align;
       if (insertIndex >= 0 && insertIndex <= ctx.columns.length) ctx.columns.splice(insertIndex, 0, col);
@@ -84022,6 +90155,13 @@ shadowRoot.innerHTML = `
       const col = getExtraColumnById(context, colId);
       if (!col || !EXTRA_COLUMN_TYPES[newType]) return false;
       if ((context === 'album' || context === 'artist') && newType === 'playCount') return false;
+      const prevColSnap = {
+          type: col.type,
+          opts: col.opts ? { ...col.opts } : undefined,
+          format: col.format,
+          clickAction: col.clickAction,
+          clickRequiresCtrl: col.clickRequiresCtrl
+      };
       col.type = newType;
       delete col.format;
       delete col.label;
@@ -84033,7 +90173,7 @@ shadowRoot.innerHTML = `
       } else if (typeof formatOrSaved === 'string' && formatOrSaved.trim()) {
           col.opts = migrateLegacyFormatToOptions(newType, formatOrSaved.trim(), 'ec');
       } else {
-          applySavedConfigToExtraCol(col, newType, getRememberedExtraColumnConfig(newType));
+          applySavedConfigToExtraCol(col, newType, getRememberedExtraColumnConfig(newType, { context, sourceCol: prevColSnap, excludeColId: colId }));
       }
       syncLegacyFromExtraColumns();
       saveSettings();
@@ -84048,8 +90188,8 @@ shadowRoot.innerHTML = `
   function setExtraColumnEnabled(context, colId, enabled, skipRefresh = false) {
       const col = getExtraColumnById(context, colId);
       if (!col) return false;
-      if (enabled && isUntouchedDefaultExtraCol(col) && extraColumnsConfig.typeDefaults?.[col.type]) {
-          applySavedConfigToExtraCol(col, col.type, getRememberedExtraColumnConfig(col.type));
+      if (enabled && isUntouchedDefaultExtraCol(col) && hasRememberedExtraColumnConfig(col.type, { context, excludeColId: col.id })) {
+          applySavedConfigToExtraCol(col, col.type, getRememberedExtraColumnConfig(col.type, { context, excludeColId: col.id }));
       }
       col.enabled = !!enabled;
       if (enabled) extraColumnsConfig[context].enabled = true;
@@ -84843,8 +90983,10 @@ shadowRoot.innerHTML = `
                     clickAction: targetCol.clickAction,
                     clickRequiresCtrl: targetCol.clickRequiresCtrl
                 };
-                const remembered = isCurrent ? null : getRememberedExtraColumnConfig(typeKey);
+                const remembered = isCurrent ? null : getRememberedExtraColumnConfig(typeKey, { context: ctx, sourceCol: targetCol, excludeColId: targetCol.id });
                 const otherViews = getOtherViewsWithExtraColumnType(ctx, typeKey);
+                const siblingMatch = getExtraColumnSiblingMatchConfig(ctx, typeKey, { excludeColId: targetCol.id, sourceCol: isCurrent ? null : targetCol });
+                const syncSiblingLabel = getExtraColumnSiblingSyncLabel(ctx, typeKey, targetCol.id);
                 settingsBtn.classList.add('open');
                 showDataCustomizeWindow({
                     mode: 'ec',
@@ -84854,6 +90996,8 @@ shadowRoot.innerHTML = `
                     clickAction: isCurrent ? (targetCol.clickAction || getDefaultExtraColClickAction(typeKey)) : remembered.clickAction,
                     clickRequiresCtrl: isCurrent ? Boolean(targetCol.clickRequiresCtrl) : remembered.clickRequiresCtrl,
                     syncViewsLabel: otherViews.map(v => v.label).join(' & '),
+                    siblingMatch,
+                    syncSiblingLabel,
                     anchorEl: menu,
                     preferSide: 'right',
                     owner: 'column-selector',
@@ -84873,6 +91017,9 @@ shadowRoot.innerHTML = `
                         }
                         if (saved.applyToOtherViews) {
                             applyExtraColumnConfigToOtherViews(ctx, typeKey, saved);
+                        }
+                        if (saved.applyToSibling) {
+                            applyExtraColumnStyleToSibling(typeKey, saved);
                         }
                         allRowsByType.forEach((r, tk) => r.classList.toggle('selected', tk === targetCol.type && targetCol.enabled));
                         syncTopBarState();
@@ -85029,6 +91176,7 @@ shadowRoot.innerHTML = `
     const hasTempoKeyCol = columnConfigs.some(isColTempoKey);
     const hasFullAudioCol = columnConfigs.some(isColFullAudio);
     const hasReleaseType = hasType('releaseType');
+    const hasLanguage = hasType('language');
     const hasArtistML = hasType('artistMonthlyListeners');
     const hasTasteMatch = hasType('tasteMatch');
     const needRdForDiff = columnConfigs.some(c => c.type === 'trueReleaseDate' && c.opts?.markEditionDiff);
@@ -85355,6 +91503,13 @@ shadowRoot.innerHTML = `
             if (rt === undefined) return { val: undefined };
             if (rt?._missing) return { val: "―" };
             return { val: rt };
+        }
+        if (type === 'language') {
+            let lg = getExtraColMem('languages', id, CACHE_EXPIRE_METADATA);
+            if (lg?._missing) lg = getExtraColMem('languages', id, 5 * 60 * 1000);
+            if (lg === undefined) return { val: undefined };
+            if (lg?._missing) return { val: "―" };
+            return { val: lg };
         }
         if (type === 'artistMonthlyListeners') {
             const artists = getRowArtists(row);
@@ -85690,6 +91845,7 @@ shadowRoot.innerHTML = `
         const rdIdbIds = hasReleaseDateNeed ? collectPendingIds((c, r) => c.type === 'releaseDate' || (c.type === 'trueReleaseDate' && c.opts?.markEditionDiff && getExtraColMem('releaseDates', r.id, CACHE_EXPIRE_RELEASE_DATE) === undefined)) : [];
         const popIdbIds = hasType('popularity') ? collectPendingIds(c => c.type === 'popularity') : [];
         const rtIdbIds = hasReleaseType ? collectPendingIds(c => c.type === 'releaseType') : [];
+        const langIdbIds = hasLanguage ? collectPendingIds(c => c.type === 'language') : [];
         const trdIdbIds = hasType('trueReleaseDate') ? collectPendingIds(c => c.type === 'trueReleaseDate') : [];
         const tkIdbIds = hasTempoKeyCol ? collectPendingIds(c => isColTempoKey(c)) : [];
         const fullAudioIdbIds = hasFullAudioCol ? collectPendingIds(c => isColFullAudio(c)) : [];
@@ -85699,7 +91855,7 @@ shadowRoot.innerHTML = `
                 return !r.trackInfo && (c.type === 'trueReleaseDate' || c.type === 'scrobbles' || c.type === 'personalScrobbles' || c.type === 'lastScrobbled');
             })
             : [];
-        const metaIdbIds = [...new Set([...popIdbIds, ...rtIdbIds, ...needMetaForNoPropsIds])];
+        const metaIdbIds = [...new Set([...popIdbIds, ...rtIdbIds, ...langIdbIds, ...needMetaForNoPropsIds])];
         const initialArtistMlUris = hasArtistML ? collectMissingArtistUris() : [];
 
         const knownLfmScrobbleKeys = new Set();
@@ -85747,6 +91903,7 @@ shadowRoot.innerHTML = `
                     existingMetaMap.set(id, meta);
                     if (meta.popularity !== undefined && meta.popularity !== null) setExtraColMem('popularity', id, meta.popularity);
                     if (meta.albumType) setExtraColMem('releaseTypes', id, { albumType: meta.albumType, albumName: meta.albumName || meta.album?.name || '' });
+                    if (hasTrackLanguageData(meta)) setExtraColMem('languages', id, { languages: normalizeTrackLanguages(meta), ...(typeof meta.has_lyrics === 'boolean' ? { has_lyrics: meta.has_lyrics } : {}) });
                     const rows = rowsById.get(id);
                     if (rows) {
                         for (const row of rows) {
@@ -85774,6 +91931,7 @@ shadowRoot.innerHTML = `
                 }
                 if (popIdbIds.length) paintFromMemForIds(popIdbIds, c => c.type === 'popularity');
                 if (rtIdbIds.length) paintFromMemForIds(rtIdbIds, c => c.type === 'releaseType');
+                if (langIdbIds.length) paintFromMemForIds(langIdbIds, c => c.type === 'language');
             }));
         }
         if (initialArtistMlUris.length) {
@@ -85889,7 +92047,8 @@ shadowRoot.innerHTML = `
         const missRD = hasReleaseDateNeed ? collectPendingIds((c, r) => c.type === 'releaseDate' || (c.type === 'trueReleaseDate' && c.opts?.markEditionDiff && getExtraColMem('releaseDates', r.id, CACHE_EXPIRE_RELEASE_DATE) === undefined)) : [];
         const missPop = hasType('popularity') ? collectPendingIds(c => c.type === 'popularity') : [];
         const missRT = hasReleaseType ? collectPendingIds(c => c.type === 'releaseType') : [];
-        const missCore = [...new Set([...missRD, ...missPop, ...missRT])];
+        const missLang = hasLanguage ? collectPendingIds(c => c.type === 'language') : [];
+        const missCore = [...new Set([...missRD, ...missPop, ...missRT, ...missLang])];
         const missTK = hasTempoKeyCol ? collectPendingIds(c => isColTempoKey(c)) : [];
         const missFullAudio = hasFullAudioCol ? collectPendingIds(c => isColFullAudio(c)) : [];
         const missTasteMatch = hasTasteMatch ? collectPendingIds(c => c.type === 'tasteMatch') : [];
@@ -85921,7 +92080,7 @@ shadowRoot.innerHTML = `
                 const CHUNK = 500;
                 const espJobs = [];
                 const maxLen = Math.max(fetchPC.length, fetchCore.length, fetchTK.length);
-                const isCoreType = (c) => c.type === 'releaseDate' || c.type === 'popularity' || c.type === 'releaseType' || (c.type === 'trueReleaseDate' && c.opts?.markEditionDiff);
+                const isCoreType = (c) => c.type === 'releaseDate' || c.type === 'popularity' || c.type === 'releaseType' || c.type === 'language' || (c.type === 'trueReleaseDate' && c.opts?.markEditionDiff);
                 for (let i = 0; i < maxLen; i += CHUNK) {
                     const pcSlice = fetchPC.slice(i, i + CHUNK);
                     const coreSlice = fetchCore.slice(i, i + CHUNK);
@@ -85949,7 +92108,7 @@ shadowRoot.innerHTML = `
                 if (espJobs.length) await Promise.all(espJobs);
 
                 const stillMissPC = missPC.length ? collectPendingIds(c => c.type === 'playCount').filter(id => missPC.includes(id)) : [];
-                const stillMissCore = missCore.length ? collectPendingIds(c => c.type === 'releaseDate' || c.type === 'popularity' || c.type === 'releaseType').filter(id => missCore.includes(id)) : [];
+                const stillMissCore = missCore.length ? collectPendingIds(c => c.type === 'releaseDate' || c.type === 'popularity' || c.type === 'releaseType' || c.type === 'language').filter(id => missCore.includes(id)) : [];
                 const stillMissTK = missTK.length ? collectPendingIds(c => isColTempoKey(c)).filter(id => missTK.includes(id)) : [];
 
                 const fbTasks = [];
@@ -85985,7 +92144,7 @@ shadowRoot.innerHTML = `
                             while (q.length) {
                                 const id = q.shift();
                                 try {
-                                    const t = await fetchInternalTrackMetadata(id);
+                                    const t = await fetchInternalTrackMetadata(id, { requireLanguage: hasLanguage });
                                     if (t) {
                                         const merged = mergeTrackCacheData(existingMetaMap.get(id), t, Boolean(t.albumType || t.album?.album_type));
                                         idb.set('trackMetadata', t.id, merged).catch(() => {});
@@ -85993,12 +92152,16 @@ shadowRoot.innerHTML = `
                                         if (t.album?.release_date) await setCachedReleaseDate(id, t.album.release_date, t.track_number || 0, t.disc_number || 1, t.album?.release_date_precision || null);
                                         const albType = merged?.albumType || t.album?.album_type || t.albumType || null;
                                         if (albType) setExtraColMem('releaseTypes', id, { albumType: albType, albumName: merged?.albumName || t.album?.name || '' });
+                                        if (hasTrackLanguageData(merged)) setExtraColMem('languages', id, { languages: merged.languages, ...(typeof merged.has_lyrics === 'boolean' ? { has_lyrics: merged.has_lyrics } : {}) });
+                                        else if (hasLanguage) setExtraColMem('languages', id, { _missing: true }, 5 * 60 * 1000);
+                                    } else if (hasLanguage) {
+                                        setExtraColMem('languages', id, { _missing: true }, 5 * 60 * 1000);
                                     }
                                     paintFromMemForIds([id], isCoreType);
                                     for (const row of (rowsById.get(id) || [])) {
                                         if (!isRowValid(row.element, row.uri)) continue;
                                         for (const { config, dataElement } of row.asyncCols) {
-                                            if (!dataElement.dataset.spProcessed && (config.type === 'releaseDate' || config.type === 'popularity' || config.type === 'releaseType')) {
+                                            if (!dataElement.dataset.spProcessed && (config.type === 'releaseDate' || config.type === 'popularity' || config.type === 'releaseType' || config.type === 'language')) {
                                                 paintCell(row, config, dataElement, "―");
                                             }
                                         }
@@ -86226,6 +92389,7 @@ shadowRoot.innerHTML = `
                             if (t.popularity !== undefined && t.popularity !== null) setExtraColMem('popularity', t.id, t.popularity);
                             const albType = merged?.albumType || t.album?.album_type || t.albumType || null;
                             if (albType) setExtraColMem('releaseTypes', t.id, { albumType: albType, albumName: merged?.albumName || t.album?.name || '' });
+                            if (hasTrackLanguageData(merged)) setExtraColMem('languages', t.id, { languages: merged.languages, ...(typeof merged.has_lyrics === 'boolean' ? { has_lyrics: merged.has_lyrics } : {}) });
                         }
                     }
                     if (!t) return;
@@ -86396,16 +92560,31 @@ shadowRoot.innerHTML = `
   function getTracklistTrackUri(tracklistElement) {
     try {
       const isValidTrackUri = (u) => typeof u === 'string' && (u.startsWith('spotify:track:') || u.startsWith('spotify:local:'));
+      const rowRoot = tracklistElement.closest?.('[role="row"]') || tracklistElement;
+      const isOuterContainer = (sn, el) => Boolean(
+          sn instanceof Element && sn !== el && sn !== rowRoot && sn.contains(rowRoot) && (
+              sn.getAttribute('role') === 'grid' ||
+              sn.getAttribute('role') === 'rowgroup' ||
+              sn.classList.contains('main-trackList-trackList') ||
+              sn.classList.contains('main-trackList-indexable') ||
+              sn.tagName === 'SECTION' ||
+              sn.tagName === 'MAIN' ||
+              sn.children.length > 1
+          )
+      );
       const scanFiber = (el) => {
           let curr = getReactFiber(el);
           for (let depth = 0; curr && depth < 8; depth++, curr = curr.return) {
+              if (isOuterContainer(curr.stateNode, el)) break;
               const mp = curr.memoizedProps;
               const pp = curr.pendingProps;
-              const u = mp?.uri || pp?.uri || mp?.item?.uri || pp?.item?.uri || mp?.track?.uri || pp?.track?.uri || mp?.value?.item?.uri || pp?.value?.item?.uri;
+              const itemUri = mp?.item?.uri || pp?.item?.uri;
+              if (typeof itemUri === 'string' && itemUri.startsWith('spotify:') && !isValidTrackUri(itemUri)) return null;
+              const u = mp?.uri || pp?.uri || itemUri || mp?.track?.uri || pp?.track?.uri || mp?.value?.item?.uri || pp?.value?.item?.uri;
               if (isValidTrackUri(u)) return u;
 
               const pChildren = pp?.children || mp?.children;
-              if (pChildren) {
+              if (pChildren && !(Array.isArray(pChildren) && pChildren.length > 3)) {
                   const firstChild = Array.isArray(pChildren) ? pChildren[0] : pChildren;
                   const fp = firstChild?.props;
                   if (fp) {
@@ -88465,10 +94644,11 @@ shadowRoot.innerHTML = `
         const style = document.createElement('style');
         style.id = visibilityStyleId;
         style.innerHTML = `
-.main-trackList-trackListRow .sort-play-like-button[aria-checked="true"],div[role="row"] .sort-play-like-button[aria-checked="true"],.main-trackList-trackListRow:hover .sort-play-like-button,div[role="row"]:hover .sort-play-like-button,div[role="row"]:focus-within .sort-play-like-button{opacity:1!important}
-div[role="row"] .sort-play-like-button[aria-checked="false"]{opacity:0}
-div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row"]:focus-within .sort-play-like-button[aria-checked="false"]{opacity:1!important}
+.main-trackList-trackListRow .sort-play-like-button[aria-checked="true"],div[role="row"] .sort-play-like-button[aria-checked="true"],.main-trackList-trackListRow:hover .sort-play-like-button,div[role="row"]:hover .sort-play-like-button,.main-trackList-trackListRow:focus-within .sort-play-like-button,div[role="row"]:focus-within .sort-play-like-button{opacity:1!important}
+.main-trackList-trackListRow .sort-play-like-button[aria-checked="false"],div[role="row"] .sort-play-like-button[aria-checked="false"]{opacity:0}
+.main-trackList-trackListRow:hover .sort-play-like-button[aria-checked="false"],div[role="row"]:hover .sort-play-like-button[aria-checked="false"],.main-trackList-trackListRow:focus-within .sort-play-like-button[aria-checked="false"],div[role="row"]:focus-within .sort-play-like-button[aria-checked="false"]{opacity:1!important}
 .likeControl-wrapper[data-sp-has-add="1"]>.sort-play-like-button{margin-inline-end:12px!important}
+.likeControl-wrapper[data-sp-has-add="gap"]>.sort-play-like-button{margin-inline-end:0!important}
 .likeControl-wrapper[data-sp-has-add="0"]>.sort-play-like-button{margin-inline-end:var(--sp-like-reserved-margin,44px)!important}
 .likeControl-wrapper>.sort-play-like-button[data-sp-row-like="1"] svg{fill:var(--text-subdued);transition:filter .1s ease-in-out}
 .likeControl-wrapper>.sort-play-like-button[data-sp-row-like="1"][aria-checked="true"] svg{fill:var(--text-bright-accent)}
@@ -88511,9 +94691,11 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
         likeButton_trackMetaCache.set(trackId, entry);
     };
 
+    const likeButton_isClassicAddBtn = (el) => Boolean(el?.isConnected && el.closest?.('.main-trackList-trackListRow, .main-trackList-rowSectionEnd'));
+
     function likeButton_scheduleMarginMeasure(btn = null) {
         if (likeButton_marginMeasured) return;
-        if (btn && btn.isConnected) likeButton_marginMeasureCandidate = btn;
+        if (likeButton_isClassicAddBtn(btn)) likeButton_marginMeasureCandidate = btn;
         if (likeButton_marginMeasureRaf) return;
         likeButton_marginMeasureRaf = requestAnimationFrame(() => {
             likeButton_marginMeasureRaf = null;
@@ -88521,16 +94703,17 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
                 likeButton_marginMeasureCandidate = null;
                 return;
             }
-            const target = (likeButton_marginMeasureCandidate?.isConnected ? likeButton_marginMeasureCandidate : null)
-                || document.querySelector('.main-trackList-trackListRow button[data-testid="add-button"], div[role="row"] button[data-testid="add-button"], .main-trackList-trackListRow button[aria-checked]:not(.sort-play-like-button), div[role="row"] button[aria-checked]:not(.sort-play-like-button)');
+            const target = (likeButton_isClassicAddBtn(likeButton_marginMeasureCandidate) ? likeButton_marginMeasureCandidate : null)
+                || document.querySelector('.main-trackList-rowSectionEnd button[data-testid="add-button"], .main-trackList-trackListRow button[data-testid="add-button"], .main-trackList-rowSectionEnd button[aria-checked]:not(.sort-play-like-button), .main-trackList-trackListRow button[aria-checked]:not(.sort-play-like-button)');
             likeButton_marginMeasureCandidate = null;
-            if (!target || !target.isConnected) return;
+            if (!likeButton_isClassicAddBtn(target)) return;
             const rect = target.getBoundingClientRect();
             if (rect.width > 0) {
                 const comp = window.getComputedStyle(target);
                 const mr = parseFloat(comp.marginRight) || 0;
                 const ml = parseFloat(comp.marginLeft) || 0;
-                likeButton_cachedReservedMargin = Math.round(rect.width + mr + ml + 12);
+                const parentGap = target.parentElement ? (parseFloat(window.getComputedStyle(target.parentElement).columnGap) || 0) : 0;
+                likeButton_cachedReservedMargin = Math.round(rect.width + mr + ml + parentGap + 12);
                 document.documentElement.style.setProperty('--sp-like-reserved-margin', `${likeButton_cachedReservedMargin}px`);
                 likeButton_marginMeasured = true;
             }
@@ -89476,6 +95659,7 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
         const [isHovered, setIsHovered] = Spicetify.React.useState(false);
         const buttonRef = Spicetify.React.useRef(null);
         const prevTrackIdRef = Spicetify.React.useRef(trackId);
+        const busyRef = Spicetify.React.useRef(false);
 
         const hasISRCLiked = savedCount > 0 && !isLiked;
 
@@ -89637,7 +95821,9 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
 
         const handleClick = async function () {
             likeButton_hideTooltip();
-            if (!Spicetify.Platform?.LibraryAPI?.add || !Spicetify.Platform?.LibraryAPI?.remove) return;
+            if (busyRef.current || !Spicetify.Platform?.LibraryAPI?.add || !Spicetify.Platform?.LibraryAPI?.remove) return;
+            busyRef.current = true;
+            try {
             if (isLiked) {
                 try {
                     await Spicetify.Platform.LibraryAPI.remove({ uris: [uri] });
@@ -89713,6 +95899,9 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
                 } catch (error) {
                     showNotification("Failed to like song.", true);
                 }
+            }
+            } finally {
+                busyRef.current = false;
             }
         };
 
@@ -89812,6 +96001,7 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
         }
 
         if (mountLikeButton_isRunning) {
+            mountLikeButton_pendingUri = uriParam ?? '__latest__';
             return;
         }
         mountLikeButton_isRunning = true;
@@ -89824,10 +96014,17 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
             const getNowPlayingWidget = () => document.querySelector(
                 '.main-nowPlayingWidget-nowPlaying, [data-testid="now-playing-widget"], [data-testid="now-playing-widget-v2"], .main-nowPlayingBar-left [data-testid^="now-playing-widget"]:not([data-testid*="byline"]), [data-testid="now-playing-bar"] [data-testid^="now-playing-widget"]:not([data-testid*="byline"]), .main-nowPlayingBar-left [role="region"][aria-label]'
             );
+            const pickLastNonHide = (nodes) => {
+                for (let i = nodes.length - 1; i >= 0; i--) {
+                    const lbl = nodes[i].getAttribute('aria-label') || '';
+                    if (!/\b(hide|dislike|thumbs down|remove from this playlist)\b/i.test(lbl)) return nodes[i];
+                }
+                return nodes[nodes.length - 1] || null;
+            };
             const getNativeActionButton = (widget) =>
-                widget.querySelector('.main-nowPlayingWidget-actionButtonWrapper button:not(.sort-play-like-button)') ||
+                pickLastNonHide(widget.querySelectorAll('.main-nowPlayingWidget-actionButtonWrapper button:not(.sort-play-like-button)')) ||
                 widget.querySelector('button[aria-label*="Liked Songs"]:not(.sort-play-like-button), button[aria-label*="Add to playlist"]:not(.sort-play-like-button)') ||
-                widget.querySelector('button[aria-checked="false"]:not(.sort-play-like-button), button[aria-checked="true"]:not(.sort-play-like-button)');
+                pickLastNonHide(widget.querySelectorAll('button[aria-checked="false"]:not(.sort-play-like-button), button[aria-checked="true"]:not(.sort-play-like-button)'));
 
             let nowPlayingWidget = getNowPlayingWidget();
             let container = nowPlayingWidget ? nowPlayingWidget.querySelector(".likeControl-wrapper") : null;
@@ -89838,7 +96035,6 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
                     Spicetify.ReactDOM.unmountComponentAtNode(container);
                     container.remove();
                 }
-                mountLikeButton_isRunning = false;
                 return;
             }
 
@@ -89924,7 +96120,6 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
                     container.dataset.renderedUri = uri;
                     
                     mountLikeButton_failedAttempts = 0;
-                    mountLikeButton_isRunning = false;
                     return;
                     
                 } catch (error) {
@@ -89940,6 +96135,11 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
             }
         } finally {
             mountLikeButton_isRunning = false;
+            if (mountLikeButton_pendingUri !== null) {
+                const nextUri = mountLikeButton_pendingUri === '__latest__' ? null : mountLikeButton_pendingUri;
+                mountLikeButton_pendingUri = null;
+                mountLikeButton(true, nextUri);
+            }
         }
     }
 
@@ -90760,6 +96960,26 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
         return cached;
     };
 
+    const likeButton_isHeaderRow = (el) => Boolean(
+        el && (
+            el.classList?.contains('main-trackList-trackListHeaderRow') ||
+            ((!el.hasAttribute?.('aria-rowindex') || el.getAttribute('aria-rowindex') === '1') && el.querySelector?.('[role="columnheader"]'))
+        )
+    );
+
+    const likeButton_isHideActionBtn = (ariaLabel) => /\b(hide|dislike|thumbs down|remove from this playlist)\b/i.test(ariaLabel);
+
+    const likeButton_removeRowWrapper = (row, existingWrapper) => {
+        const existing = existingWrapper || row?.querySelector?.('.likeControl-wrapper');
+        if (existing) {
+            if (!existing.dataset.spVanillaRow) Spicetify.ReactDOM.unmountComponentAtNode(existing);
+            likeButton_activeRowWrappers.delete(existing);
+            likeButton_pendingIsrcWrappers.delete(existing);
+            existing.remove();
+        }
+        row?.classList?.remove("sort-play-like-button-injected");
+    };
+
     const likeButton_addLikeButtonToRow = (row) => {
         if (!likeButtonConfig.trackRows || !row || !row.isConnected) return;
         let targetRow = row;
@@ -90769,12 +96989,13 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
                 : row.querySelector('.main-trackList-trackListRow');
             if (inner) targetRow = inner;
         }
+        if (likeButton_isHeaderRow(targetRow)) return;
 
         const parentEl = targetRow.parentElement;
         const listContainer = (parentEl?.getAttribute('role') === 'row') ? parentEl.parentElement : parentEl;
         let listMeta = listContainer ? likeButton_listContainerCache.get(listContainer) : null;
         if (!listMeta) {
-            const valid = Boolean(targetRow.closest('.main-trackList-indexable, .main-trackList-trackList, div[data-testid="track-list"], div[aria-label*="search results" i], div[role="grid"]:not([aria-colcount="1"])'));
+            const valid = Boolean(targetRow.closest('.main-trackList-indexable, .main-trackList-trackList, div[data-testid="track-list"], div[role="grid"][aria-label*="search results" i], div[role="grid"]:not([aria-colcount="1"])'));
             const recommended = valid && Boolean(targetRow.closest('[data-testid*="recommend" i], [aria-label*="recommend" i], .playlist-playlist-playlistRecommendations'));
             listMeta = { valid, recommended };
             if (listContainer) likeButton_listContainerCache.set(listContainer, listMeta);
@@ -90788,9 +97009,13 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
         }
         if (!actionButtonsContainer) return;
 
+        const isClassicTracklistRow = targetRow.classList.contains('main-trackList-trackListRow') ||
+            actionButtonsContainer.classList.contains('main-trackList-rowSectionEnd');
+
         let existingWrapper = null;
         let durationEl = null;
         let nativeAddBtn = null;
+        let nativeAddSlot = null;
         let fallbackTemplateBtn = null;
         let isRecRow = listMeta.recommended;
 
@@ -90806,43 +97031,102 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
                 durationEl = child;
                 continue;
             }
-            const btn = child.tagName === 'BUTTON' ? child : child.querySelector?.('button');
-            if (btn && !btn.classList.contains('sort-play-like-button')) {
-                if (!fallbackTemplateBtn) fallbackTemplateBtn = btn;
-                if (!nativeAddBtn) {
-                    const ariaLabel = btn.getAttribute('aria-label') || '';
-                    const isMore = btn.hasAttribute('aria-haspopup') ||
-                        btn.getAttribute('data-testid') === 'more-button' ||
-                        ariaLabel.toLowerCase().includes('more');
-                    const isAdd = !isMore && (
-                        btn.hasAttribute('aria-checked') ||
-                        btn.getAttribute('data-testid') === 'add-button' ||
-                        /add|save|playlist|library|liked/i.test(ariaLabel)
-                    );
-                    if (isAdd) nativeAddBtn = btn;
+            if (isClassicTracklistRow) {
+                const btns = child.tagName === 'BUTTON' ? [child] : (child.querySelectorAll ? child.querySelectorAll('button') : []);
+                for (let b = 0; b < btns.length; b++) {
+                    const btn = btns[b];
+                    if (btn.classList.contains('sort-play-like-button')) continue;
+                    if (!fallbackTemplateBtn) fallbackTemplateBtn = btn;
+                    if (!durationEl) {
+                        const ariaLabel = btn.getAttribute('aria-label') || '';
+                        const isMore = btn.hasAttribute('aria-haspopup') ||
+                            btn.getAttribute('data-testid') === 'more-button' ||
+                            ariaLabel.toLowerCase().includes('more');
+                        const isAdd = !isMore && !likeButton_isHideActionBtn(ariaLabel) && (
+                            btn.hasAttribute('aria-checked') ||
+                            btn.getAttribute('data-testid') === 'add-button' ||
+                            /add|save|playlist|library|liked/i.test(ariaLabel)
+                        );
+                        if (isAdd) {
+                            nativeAddBtn = btn;
+                            nativeAddSlot = child;
+                        }
+                    }
                 }
             }
         }
 
+        if (!existingWrapper && !isClassicTracklistRow) {
+            existingWrapper = targetRow.querySelector('.likeControl-wrapper');
+        }
+
         if (isRecRow) {
-            const existing = existingWrapper || targetRow.querySelector('.likeControl-wrapper');
-            if (existing) {
-                if (!existing.dataset.spVanillaRow) Spicetify.ReactDOM.unmountComponentAtNode(existing);
-                likeButton_activeRowWrappers.delete(existing);
-                likeButton_pendingIsrcWrappers.delete(existing);
-                existing.remove();
-            }
-            targetRow.classList.remove("sort-play-like-button-injected");
+            likeButton_removeRowWrapper(targetRow, existingWrapper);
             return;
         }
 
-        let uri = targetRow.getAttribute("data-sp-track-uri");
+        let uri = isClassicTracklistRow ? targetRow.getAttribute("data-sp-track-uri") : null;
         if (typeof uri !== "string" || !(uri.startsWith("spotify:track:") || uri.startsWith("spotify:local:"))) {
             uri = getTracklistTrackUri(targetRow);
         }
-        if (typeof uri !== "string" || !(uri.startsWith("spotify:track:") || uri.startsWith("spotify:local:"))) return;
+        if (typeof uri !== "string" || !(uri.startsWith("spotify:track:") || uri.startsWith("spotify:local:"))) {
+            likeButton_removeRowWrapper(targetRow, existingWrapper);
+            return;
+        }
 
-        if (!likeButton_marginMeasured) {
+        let insertionParent = actionButtonsContainer;
+        let insertionTarget = nativeAddSlot || durationEl || actionButtonsContainer.firstElementChild;
+        let hasAddFlag = nativeAddBtn ? '1' : '0';
+
+        if (!isClassicTracklistRow) {
+            const allBtns = targetRow.querySelectorAll('button');
+            for (let b = 0; b < allBtns.length; b++) {
+                const btn = allBtns[b];
+                if (btn.classList.contains('sort-play-like-button')) continue;
+                if (btn.closest('.main-playButton-PlayButton')) continue;
+                const ariaLabel = btn.getAttribute('aria-label') || '';
+                if (/^(play|pause|follow|following)\b/i.test(ariaLabel)) continue;
+                const isMore = btn.hasAttribute('aria-haspopup') ||
+                    btn.getAttribute('data-testid') === 'more-button' ||
+                    ariaLabel.toLowerCase().includes('more');
+                if (!fallbackTemplateBtn && !isMore) fallbackTemplateBtn = btn;
+                if (isMore || likeButton_isHideActionBtn(ariaLabel)) continue;
+                const isAdd = Boolean(
+                    btn.closest('[data-testid="save-button"]') ||
+                    btn.getAttribute('data-testid') === 'add-button' ||
+                    btn.hasAttribute('aria-checked') ||
+                    /add|save|playlist|library|liked/i.test(ariaLabel)
+                );
+                if (isAdd) nativeAddBtn = btn;
+            }
+
+            if (nativeAddBtn) {
+                const addParent = nativeAddBtn.parentElement;
+                if (addParent?.getAttribute('role') === 'gridcell' && addParent.parentElement && window.getComputedStyle(addParent.parentElement).display.includes('flex')) {
+                    insertionParent = addParent.parentElement;
+                    insertionTarget = addParent;
+                } else if (addParent && window.getComputedStyle(addParent).display.includes('flex')) {
+                    insertionParent = addParent;
+                    insertionTarget = nativeAddBtn;
+                } else if (window.getComputedStyle(actionButtonsContainer).display.includes('flex')) {
+                    insertionParent = actionButtonsContainer;
+                    insertionTarget = nativeAddBtn.parentElement === actionButtonsContainer ? nativeAddBtn : (durationEl || actionButtonsContainer.firstElementChild);
+                } else {
+                    likeButton_removeRowWrapper(targetRow, existingWrapper);
+                    return;
+                }
+                const parentCs = window.getComputedStyle(insertionParent);
+                const parentGap = parseFloat(parentCs.columnGap) || parseFloat(parentCs.gap) || 0;
+                hasAddFlag = parentGap > 0 ? 'gap' : '1';
+            } else if (durationEl && window.getComputedStyle(actionButtonsContainer).display.includes('flex')) {
+                insertionParent = actionButtonsContainer;
+                insertionTarget = durationEl;
+                hasAddFlag = '0';
+            } else {
+                likeButton_removeRowWrapper(targetRow, existingWrapper);
+                return;
+            }
+        } else if (!likeButton_marginMeasured) {
             if (nativeAddBtn) {
                 likeButton_scheduleMarginMeasure(nativeAddBtn);
             } else if (!likeButton_marginFallbackChecked) {
@@ -90851,26 +97135,28 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
             }
         }
 
-        const hasAddFlag = nativeAddBtn ? '1' : '0';
-        const insertionTarget = nativeAddBtn || durationEl || actionButtonsContainer.firstElementChild;
-
         if (existingWrapper && existingWrapper.dataset.spVanillaRow === '1' && existingWrapper.firstElementChild) {
             const existingBtn = existingWrapper.firstElementChild;
-            if (existingWrapper.dataset.renderedUri === uri) {
-                if (insertionTarget && existingWrapper.nextElementSibling !== insertionTarget && existingWrapper !== insertionTarget) {
-                    actionButtonsContainer.insertBefore(existingWrapper, insertionTarget);
+            const needsReposition = existingWrapper.parentElement !== insertionParent ||
+                (insertionTarget && existingWrapper.nextElementSibling !== insertionTarget && existingWrapper !== insertionTarget);
+            if (needsReposition) {
+                if (insertionTarget && insertionTarget.parentElement === insertionParent) {
+                    insertionParent.insertBefore(existingWrapper, insertionTarget);
+                } else {
+                    insertionParent.appendChild(existingWrapper);
                 }
-                if (existingWrapper.dataset.spHasAdd !== hasAddFlag) existingWrapper.dataset.spHasAdd = hasAddFlag;
+            }
+            if (existingWrapper.dataset.spHasAdd !== hasAddFlag) {
+                existingWrapper.dataset.spHasAdd = hasAddFlag;
+                if (nativeAddBtn) existingBtn.className = getCleanRowButtonClass(nativeAddBtn);
+            }
+            if (existingWrapper.dataset.renderedUri === uri) {
                 if (!targetRow.classList.contains("sort-play-like-button-injected")) targetRow.classList.add("sort-play-like-button-injected");
                 return;
             }
             const trackId = uri.startsWith("spotify:local:") ? uri : uri.replace("spotify:track:", "");
             if (likeButton_tooltipAnchor === existingBtn) likeButton_hideTooltip();
             existingWrapper.dataset.renderedUri = uri;
-            existingWrapper.dataset.spHasAdd = hasAddFlag;
-            if (insertionTarget && existingWrapper.nextElementSibling !== insertionTarget && existingWrapper !== insertionTarget) {
-                actionButtonsContainer.insertBefore(existingWrapper, insertionTarget);
-            }
             const computed = likeButton_computeRowButtonState(trackId, null, null, targetRow);
             existingBtn._spRowState.uri = uri;
             existingBtn._spRowState.trackId = trackId;
@@ -90920,10 +97206,10 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
         btn.onmouseleave = handleRowLikeMouseLeave;
 
         targetRow.classList.add("sort-play-like-button-injected");
-        if (insertionTarget) {
-            actionButtonsContainer.insertBefore(likeButtonWrapper, insertionTarget);
+        if (insertionTarget && insertionTarget.parentElement === insertionParent) {
+            insertionParent.insertBefore(likeButtonWrapper, insertionTarget);
         } else {
-            actionButtonsContainer.appendChild(likeButtonWrapper);
+            insertionParent.appendChild(likeButtonWrapper);
         }
 
         likeButton_activeRowWrappers.add(likeButtonWrapper);
@@ -90942,11 +97228,13 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
             if (trackRows.length > 0) {
                 for (let i = 0; i < trackRows.length; i++) likeButton_addLikeButtonToRow(trackRows[i]);
             } else {
-                const roleRows = root.querySelectorAll('div[role="row"]:not([aria-rowindex="1"])');
-                for (let i = 0; i < roleRows.length; i++) likeButton_addLikeButtonToRow(roleRows[i]);
+                const roleRows = root.querySelectorAll('div[role="row"]');
+                for (let i = 0; i < roleRows.length; i++) {
+                    if (!likeButton_isHeaderRow(roleRows[i])) likeButton_addLikeButtonToRow(roleRows[i]);
+                }
             }
         };
-        const tracklists = mainView.querySelectorAll('.main-trackList-indexable, .main-trackList-trackList, div[data-testid="track-list"], div[aria-label*="search results" i], div[role="grid"]:not([aria-colcount="1"])');
+        const tracklists = mainView.querySelectorAll('.main-trackList-indexable, .main-trackList-trackList, div[data-testid="track-list"], div[role="grid"][aria-label*="search results" i], div[role="grid"]:not([aria-colcount="1"])');
         if (tracklists.length > 0) {
             for (let i = 0; i < tracklists.length; i++) {
                 const tracklist = tracklists[i];
@@ -91018,7 +97306,7 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
                     ? el.firstElementChild
                     : el.querySelector?.('.main-trackList-trackListRow');
                 if (inner) set.add(inner);
-                else if (el.getAttribute('aria-rowindex') !== '1') set.add(el);
+                else if (!likeButton_isHeaderRow(el)) set.add(el);
             }
         };
 
@@ -91049,7 +97337,7 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
                             if (innerRows.length > 0) {
                                 for (let k = 0; k < innerRows.length; k++) rowsToProcess.add(innerRows[k]);
                             } else {
-                                const roleRows = node.querySelectorAll('div[role="row"]:not([aria-rowindex="1"])');
+                                const roleRows = node.querySelectorAll('div[role="row"]');
                                 for (let k = 0; k < roleRows.length; k++) addNormalizedRow(rowsToProcess, roleRows[k]);
                             }
                         }
@@ -91070,7 +97358,7 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
                 if (!targetInGrid) hasNonGridExternalMutation = true;
 
                 if (!(target.getAttribute('role') === 'presentation' && target.parentElement?.getAttribute('role') === 'grid')) {
-                    const parentRow = target.closest?.('.main-trackList-trackListRow, div[role="row"]:not([aria-rowindex="1"])');
+                    const parentRow = target.closest?.('.main-trackList-trackListRow, div[role="row"]');
                     if (parentRow) addNormalizedRow(rowsToProcess, parentRow);
                 }
             }
@@ -91419,7 +97707,6 @@ div[role="row"]:hover .sort-play-like-button[aria-checked="false"],div[role="row
   loadSettings();
   getGenreMapping().catch(() => {});
   fetchLastFmKeys();
-  fetchGeminiKeys();
 
   if (showLikeButton) {
     initializeLikeButtonFeature();
