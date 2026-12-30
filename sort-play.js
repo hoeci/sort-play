@@ -12,7 +12,7 @@
     return;
   }
 
-  const SORT_PLAY_VERSION = "6.20.0";
+  const SORT_PLAY_VERSION = "6.21.0";
 
   const SCHEDULER_INTERVAL_MINUTES = 10;
   const RANDOM_GENRE_HISTORY_SIZE = 200;
@@ -160,6 +160,7 @@
   const STORAGE_KEY_GENRE_BLACKLIST_CONFIG = "sort-play-genre-blacklist-config";
   const STORAGE_KEY_ANALYSIS_GENRE_SOURCES = "sort-play-analysis-genre-sources";
   const STORAGE_KEY_NOTIFICATION_CONFIG = "sort-play-notification-config";
+  const STORAGE_KEY_LFM_TOP_TRACKS_CONFIG = "sort-play-lfm-top-tracks-config";
 
   const SYNCABLE_SETTINGS_KEYS = [
     STORAGE_KEY_SHOW_GENRE_TAGS, STORAGE_KEY_SHOW_GENRE_TAGS_NP, STORAGE_KEY_SHOW_GENRE_TAGS_AP,
@@ -223,8 +224,139 @@
     STORAGE_KEY_PRESERVE_DATE_ADDED, STORAGE_KEY_DEDICATED_OVERRIDES, STORAGE_KEY_BACKUP_UNAVAILABLE_ON_REMOVE,
     STORAGE_KEY_BACKUP_DUPLICATES_ON_REMOVE, STORAGE_KEY_BACKUP_LANGUAGE_ON_REMOVE, STORAGE_KEY_GENRE_BLACKLIST, STORAGE_KEY_GENRE_BLACKLIST_ENABLED,
     STORAGE_KEY_GENRE_BLACKLIST_NOTIFY, STORAGE_KEY_GENRE_BLACKLIST_PROTECT_LIKED, STORAGE_KEY_GENRE_BLACKLIST_CONFIG,
-    STORAGE_KEY_ANALYSIS_GENRE_SOURCES, STORAGE_KEY_NOTIFICATION_CONFIG
+    STORAGE_KEY_ANALYSIS_GENRE_SOURCES, STORAGE_KEY_NOTIFICATION_CONFIG, STORAGE_KEY_LFM_TOP_TRACKS_CONFIG
   ];
+
+  const GATEWAY_URL = "https://gateway.niko2nio2.workers.dev/?url=";
+  const LFM_SHOUTBOX_GATEWAY_URL = "https://shoutbox.niko2nio2.workers.dev/";
+  const TURSO_GATEWAY_URL = "https://turso-genre-proxy.niko2nio2.workers.dev";
+  const EVERYNOISE_GATEWAY_URL = "https://everynoise.niko2nio2.workers.dev/api/";
+  const DEEZER_GATEWAY_URL = "https://deezer-proxy.hunqo.workers.dev/?url=";
+  const DEEZER_GATEWAY_URL_2 = "https://deezer-proxy-2.hoeci.workers.dev/?url=";
+  const DEEZER_GATEWAY_URL_3 = "https://deezer-proxy-3.spaceman-0e6.workers.dev/?url=";
+  const STATS_URL = "https://sp-stats.niko2nio2.workers.dev";
+  const TOKEN_SP_PROXY_URL = "https://sp-token-proxy.niko2nio2.workers.dev"; 
+  const CHAT_API_URL = "https://sort-play-chat.niko2nio2.workers.dev";
+  const ALLMUSIC_RELAY_URL = "https://vercel-allmusic-relay.vercel.app/";
+  const AI_PICK_PROXY_URL = "https://sp-pick.niko2nio2.workers.dev";
+
+  const GRAPHQL_DEFINITIONS = {
+    queryArtistDiscographyAll: {
+      name: "queryArtistDiscographyAll",
+      operation: "query",
+      sha256Hash: "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599",
+      value: null
+    },
+    queryArtistAppearsOn: {
+      name: "queryArtistAppearsOn",
+      operation: "query",
+      sha256Hash: "9a4bb7a20d6720fe52d7b47bc001cfa91940ddf5e7113761460b4a288d18a4c1",
+      value: null
+    },
+    queryArtistOverview: {
+      name: "queryArtistOverview",
+      operation: "query",
+      sha256Hash: "7bdc7185c219898c7a2b659cfff2f8ce066dd2d9a97f8b7c4bde92ccfec28310",
+      value: null
+    },
+    searchTracks: {
+      name: "searchTracks",
+      operation: "query",
+      sha256Hash: "59ee4a659c32e9ad894a71308207594a65ba67bb6b632b183abe97303a51fa55",
+      value: null
+    },
+    searchDesktop: {
+      name: "searchDesktop",
+      operation: "query",
+      sha256Hash: "db61238974d27839a136c9dc02bfdbe3fab7635f21cf85976ebff9a1ee281345",
+      value: null
+    },
+    userTopContent: {
+      name: "userTopContent",
+      operation: "query",
+      sha256Hash: "49ee15704de4a7fdeac65a02db20604aa11e46f02e809c55d9a89f6db9754356",
+      value: null
+    },
+    queryArtistRelated: {
+      name: "queryArtistRelated",
+      operation: "query",
+      sha256Hash: "3d031d6cb22a2aa7c8d203d49b49df731f58b1e2799cc38d9876d58771aa66f3",
+      value: null
+    },
+    fetchExtractedColorForPlaylistEntity: {
+      name: "fetchExtractedColorForPlaylistEntity",
+      operation: "query",
+      sha256Hash: "b2d6d99fb6237952dfa6638385f9c6085f1b1fb9d0468753ca6ad98ff45adc6f",
+      value: null
+    },
+    fetchExtractedColorForAlbumEntity: {
+      name: "fetchExtractedColorForAlbumEntity",
+      operation: "query",
+      sha256Hash: "b2d6d99fb6237952dfa6638385f9c6085f1b1fb9d0468753ca6ad98ff45adc6f",
+      value: null
+    },
+    fetchExtractedColorForArtistEntity: {
+      name: "fetchExtractedColorForArtistEntity",
+      operation: "query",
+      sha256Hash: "b2d6d99fb6237952dfa6638385f9c6085f1b1fb9d0468753ca6ad98ff45adc6f",
+      value: null
+    },
+    getAlbum: {
+      name: "getAlbum",
+      operation: "query",
+      sha256Hash: "6a74b456cd1735c9193d9e8ec8cc5184cad7ce13572210315229db3975964361",
+      value: null
+    },
+    queryAlbumTracks: {
+      name: "queryAlbumTracks",
+      operation: "query",
+      sha256Hash: "6a74b456cd1735c9193d9e8ec8cc5184cad7ce13572210315229db3975964361",
+      value: null
+    },
+    getTrack: {
+      name: "getTrack",
+      operation: "query",
+      sha256Hash: "a8ef9e9f02b836feb0da3003c31dbb30decc6f4b473ef89ca88c882386d668de",
+      value: null
+    },
+    decorateContextTracks: {
+      name: "decorateContextTracks",
+      operation: "query",
+      sha256Hash: "383de00240775c39a6afe0b1055dc562b2a3930894201f9762f3fc32a74971c7",
+      value: null
+    },
+    similarAlbumsBasedOnThisTrack: {
+      name: "similarAlbumsBasedOnThisTrack",
+      operation: "query",
+      sha256Hash: "1d1f93a737498adca2c892c73af87fc0b052afe4e1a33c989540c32413dfae17",
+      value: null
+    }
+  };
+
+  GraphQL.Definitions = GraphQL.Definitions || {};
+  for (const [key, def] of Object.entries(GRAPHQL_DEFINITIONS)) {
+    if (!GraphQL.Definitions[key]) {
+      GraphQL.Definitions[key] = def;
+    }
+  }
+  
+  const DEVELOPER_HAS_SPOTIFY_PREMIUM = false;
+  const SPOTIFY_TRACK_GENRES_WORKING = true;
+
+  const CACHE_EXPIRE_PLAYCOUNTS = 1 * 60 * 60 * 1000;
+  const CACHE_EXPIRE_PERSONAL_SCROBBLES = 30 * 60 * 1000;
+  const CACHE_EXPIRE_GLOBAL_SCROBBLES = 2 * 24 * 60 * 60 * 1000; 
+  const CACHE_EXPIRE_RELEASE_DATE = null;
+  const CACHE_EXPIRE_AI_DATA = null;
+  const CACHE_EXPIRE_PALETTE = null;
+  const CACHE_EXPIRE_METADATA = 24 * 60 * 60 * 1000; 
+  const CACHE_EXPIRE_ARTIST_LISTENERS = 1 * 60 * 60 * 1000;
+  const CACHE_EXPIRE_GENRES = 7 * 24 * 60 * 60 * 1000;
+  const CACHE_EXPIRE_EVERYNOISE = null;
+  const CACHE_EXPIRE_SHOUTBOX = 60 * 60 * 1000;
+  const CACHE_EXPIRE_MODAL_ASSETS = 60 * 60 * 1000;
+  const CACHE_EXPIRE_LFM_DETAILS = 30 * 1000;
+
   const AI_MODELS = [
     { id: "gemini-flash-latest", label: "Gemini Flash Latest", requiresCustomKey: false },
     { id: "gemini-flash-lite-latest", label: "Gemini Flash-Lite Latest", requiresCustomKey: false },
@@ -282,80 +414,6 @@
   ];
   const PERCENT_AUDIO_FEATURE_TYPES = new Set(['energy', 'danceability', 'valence', 'acousticness', 'instrumentalness', 'speechiness', 'liveness']);
   const FULL_AUDIO_FEATURE_TYPES = new Set(['energy', 'danceability', 'valence', 'acousticness', 'instrumentalness', 'speechiness', 'liveness', 'loudness']);
-  const EXTRA_COLUMN_FORMAT_OPTIONS = {
-    playCount: [
-      { value: 'raw', label: 'Full (1,234,567)' },
-      { value: 'abbreviated', label: 'Short (1.2M)' },
-      { value: 'rounded_abbreviated', label: 'Simple (1M)' }
-    ],
-    scrobbles: [
-      { value: 'raw', label: 'Full (1,234,567)' },
-      { value: 'abbreviated', label: 'Short (1.2M)' },
-      { value: 'rounded_abbreviated', label: 'Simple (1M)' }
-    ],
-    personalScrobbles: [
-      { value: 'number', label: 'Full (1,234)' },
-      { value: 'abbreviated', label: 'Short (1.2K)' },
-      { value: 'sign', label: 'Checkmark (✅)' }
-    ],
-    releaseDate: [
-      { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
-      { value: 'MM-DD-YYYY', label: 'MM-DD-YYYY' },
-      { value: 'DD-MM-YYYY', label: 'DD-MM-YYYY' },
-      { value: 'MMM D, YYYY', label: 'Month D, YYYY' },
-      { value: 'D MMM, YYYY', label: 'D Month, YYYY' },
-      { value: 'YYYY, MMM D', label: 'YYYY, Month D' },
-      { value: 'YYYY-MM', label: 'YYYY-MM' },
-      { value: 'MM-YYYY', label: 'MM-YYYY' },
-      { value: 'YYYY', label: 'YYYY' }
-    ],
-    trueReleaseDate: [
-      { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
-      { value: 'MM-DD-YYYY', label: 'MM-DD-YYYY' },
-      { value: 'DD-MM-YYYY', label: 'DD-MM-YYYY' },
-      { value: 'MMM D, YYYY', label: 'Month D, YYYY' },
-      { value: 'D MMM, YYYY', label: 'D Month, YYYY' },
-      { value: 'YYYY, MMM D', label: 'YYYY, Month D' },
-      { value: 'YYYY-MM', label: 'YYYY-MM' },
-      { value: 'MM-YYYY', label: 'MM-YYYY' },
-      { value: 'YYYY', label: 'YYYY' }
-    ],
-    lastScrobbled: [
-      { value: 'relative', label: 'Time Ago' },
-      { value: 'tiered', label: 'Tiered (Words)' },
-      { value: 'standard', label: 'Date Only' },
-      { value: 'datetime', label: 'Date & Time' }
-    ],
-    djInfo: [
-      { value: 'standard', label: 'Standard (Cm)' },
-      { value: 'camelot', label: 'Camelot (5A)' },
-      { value: 'openkey', label: 'Open Key (10m)' },
-      { value: 'full_name', label: 'Full (C Minor)' },
-      { value: 'standard_camelot', label: 'Std + Camelot' }
-    ],
-    key: [
-      { value: 'standard', label: 'Standard (Cm)' },
-      { value: 'camelot', label: 'Camelot (5A)' },
-      { value: 'openkey', label: 'Open Key (10m)' },
-      { value: 'full_name', label: 'Full (C Minor)' },
-      { value: 'standard_camelot', label: 'Std + Camelot' }
-    ],
-    tasteMatch: [
-      { value: 'percentage', label: 'Percentage (86%)' },
-      { value: 'raw', label: 'Raw (86)' },
-      { value: 'tier', label: 'Tier (Strong)' },
-      { value: 'bar', label: 'Mini Bar' },
-      { value: 'bars', label: 'Spotify Bars' },
-      { value: 'dot', label: 'Scaling Dot' }
-    ],
-    language: [
-      { value: 'full', label: 'Full (Japanese)' },
-      { value: 'native', label: 'Native (日本語)' },
-      { value: 'short', label: 'Short Code (JA)' },
-      { value: 'badge', label: 'Badge (JA)' },
-      { value: 'full_code', label: 'Name + Code (Japanese (JA))' }
-    ]
-  };
   const spNumberFormatter = new Intl.NumberFormat('en-US');
   const extraColResizeObservers = new WeakMap();
   const extraColActiveContexts = new Set();
@@ -553,7 +611,6 @@
   let likeButton_likedTracksByIsrc = new Map();
   let likeButton_addLikedTrack = () => {};
   let likeButton_removeLikedTrack = () => {};
-  let updateDebounceTimeout;
   let mountLikeButton_debounceTimer = null;
   let mountLikeButton_isRunning = false;
   let mountLikeButton_pendingUri = null;
@@ -594,6 +651,295 @@
   const albumReleaseDateCache = {};
   const albumTracksDataCache = {};
   const inFlightAlbumRequests = {};
+
+  const shoutboxCache = new Map();
+  const lfmDetailsCache = new Map();
+  const spotifyImageCache = new Map();
+  const dominantColorCache = new Map();
+  const dominantColorInFlight = new Map();
+  let cachedNativeMenuStyles = null;
+  let lastThemeFingerprint = '';
+  let cachedLikedSongs = null;
+  let cachedLikedSongsTimestamp = 0;
+  let activeLikedSongsPromise = null;
+  let activeLikedUriSet = null;
+  let activeLikedIsrcSet = null;
+  const CACHE_EXPIRE_LIKED_SONGS = 2 * 60 * 1000;
+
+  let cachedTasteProfile = null;
+  let cachedTasteProfileTimestamp = 0;
+  const TASTE_PROFILE_VERSION = "8";
+  const TASTE_PROFILE_UPDATE_INTERVAL = 24 * 60 * 60 * 1000;
+  const TASTE_PROFILE_FULL_REBUILD_INTERVAL = 30 * 24 * 60 * 60 * 1000;
+  let isBuildingTasteProfile = false;
+  let isColdBuildingTasteProfile = false;
+  let tasteProfileBuildStatus = '';
+  let activeTasteProfilePromise = null;
+  let tasteProfileFailCooldownUntil = 0;
+  const tasteProfileProgressListeners = new Set();
+  let tasteMatchColdController = null;
+
+  let notificationHistoryCache = [];
+  const MAX_NOTIFICATION_HISTORY = 100;
+
+  const genreSeparatorOptions = [
+    { value: ',', text: ',' }, { value: '•', text: '•' }, { value: '|', text: '|' }, 
+    { value: '-', text: '-' }, { value: '–', text: '–' }, { value: '/', text: '/' }, 
+    { value: '·', text: '·' }, { value: '+', text: '+' }, { value: '~', text: '~' }, 
+    { value: ' ', text: 'ㅤ' }
+  ];
+  
+  const npSeparatorOptions = [
+      { value: '•', text: '•' }, { value: '●', text: '●' }, { value: '▪', text: '▪' }, { value: '■', text: '■' },
+      { value: '▢', text: '▢' }, { value: '|', text: '|' }, { value: '❚', text: '❚' }, { value: '-', text: '-' },
+      { value: '–', text: '–' }, { value: '—', text: '—' }, { value: '/', text: '/' }, { value: '//', text: '//' },
+      { value: '〢', text: '〢' }, { value: '::', text: '::' }, { value: '≡', text: '≡' }, { value: '►', text: '►' },
+      { value: '▸', text: '▸' }, { value: '➔', text: '➔' }, { value: '◆', text: '◆' }, { value: '✦', text: '✦' },
+      { value: '★', text: '★' }, { value: '✶', text: '✶' }, { value: '✵', text: '✵' }, { value: '✳', text: '✳' },
+      { value: '♪', text: '♪' }, { value: '✕', text: '✕' }, { value: '╳', text: '╳' }, { value: ' ', text: 'ㅤ' }
+  ];
+  
+  const CF_DEFAULT_COLUMN_LAYOUT = [
+    { id: "index", label: "#", locked: true, visible: true },
+    { id: "titleArtist", label: "Title / Artist", locked: true, visible: true },
+    { id: "albumName", label: "Album", locked: false, visible: true },
+    { id: "albumTypeFormatted", label: "Album Type", locked: false, visible: false },
+    { id: "releaseDate", label: "Rel-Date", locked: false, visible: true },
+    { id: "addedAt", label: "Date Added", locked: false, visible: false },
+    { id: "durationMs", label: "Duration", locked: false, visible: true },
+    { id: "playCount", label: "Plays", locked: false, visible: true },
+    { id: "popularity", label: "Popularity", locked: false, visible: true },
+    { id: "scrobbles", label: "Scrobbles", locked: false, visible: false },
+    { id: "personalScrobbles", label: "My Scrobbles", locked: false, visible: false },
+    { id: "likedStr", label: "Liked", locked: false, visible: false },
+    { id: "trashedStr", label: "Trashed", locked: false, visible: false },
+    { id: "explicitStr", label: "Explicit", locked: false, visible: false },
+    { id: "languageFormatted", label: "Language", locked: false, visible: false },
+    { id: "features.tempo", label: "Tempo", locked: false, visible: false },
+    { id: "features.key", label: "Key", locked: false, visible: false },
+    { id: "features.energy", label: "Energy", locked: false, visible: false },
+    { id: "features.danceability", label: "Danceability", locked: false, visible: false },
+    { id: "features.valence", label: "Valence", locked: false, visible: false },
+    { id: "features.acousticness", label: "Acousticness", locked: false, visible: false },
+    { id: "features.instrumentalness", label: "Instrumentalness", locked: false, visible: false },
+    { id: "features.speechiness", label: "Speechiness", locked: false, visible: false },
+    { id: "features.liveness", label: "Liveness", locked: false, visible: false },
+    { id: "features.loudness", label: "Loudness", locked: false, visible: false },
+    { id: "actions", label: "Filter", locked: true, visible: true }
+  ];
+
+  const settingsSvg = `<svg viewBox="0 0 256 256"><path d="M244.1,105.9c-0.4-2.9-2.6-5.5-5.6-6.3c-10.7-3.3-19.9-10.7-25.8-20.7c-5.9-10.4-7.8-21.4-5.2-32.9c0.7-2.9-0.4-6.3-2.6-8.1c-11.4-9.9-24-17-37.7-21.8c-2.9-0.7-5.9,0-8.1,1.9c-8.5,7.8-19.5,12.2-31,12.2s-22.5-4.4-31-12.2c-2.2-2.2-5.2-2.6-8.1-1.9C75.3,20.6,62.8,28,51.3,38c-2.2,2.2-3.3,5.2-2.6,8.1c2.6,11.1,0.7,22.5-5.2,32.9c-5.9,10-14.8,17.4-26.2,21c-2.9,0.7-5.2,3.3-5.5,6.3c-1.1,8.1-1.9,15.1-1.9,21.8c0,7,0.4,13.7,1.9,21.8c0.4,3,2.6,5.2,5.5,6.3c11.1,3.7,20.3,11.1,26.2,21.1c5.9,10,7.8,21.8,5.2,32.5c-0.7,2.9,0.4,6.3,2.6,8.1c11.4,10,24,17,37.7,21.8c0.7,0.4,1.9,0.4,2.6,0.4c1.9,0,4-0.7,4.8-1.9c8.5-7.7,19.6-12.2,31-12.2s22.5,4.4,31,12.2c2.2,1.9,5.5,2.6,8.5,1.5c14.4-5.2,26.9-12.6,37.7-21.8c2.2-2.2,3.3-5.2,2.6-8.1c-2.6-11.1-0.7-22.5,5.2-32.9c5.9-10,14.8-17.4,26.2-21c3-0.7,5.2-3.3,5.6-6.3c1.1-8.1,1.9-15.2,1.9-21.8C246,120.7,245.6,114,244.1,105.9z M127.8,174.9c-25.4,0-46-20.6-46-46c0-25.4,20.6-46,46-46s46,20.6,46,46C173.8,154.2,153.2,174.9,127.8,174.9z"/></svg>`;
+  const sortIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path d="M13 12H21M13 8H21M13 16H21M6 7V17M6 17L3 14M6 17L9 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const quickFiltersIconSvg = `<svg width="22px" height="21px" viewBox="0 0 24 24" fill="none"><path d="M21 6H19M21 12H16M21 18H16M7 20V13.5612C7 13.3532 7 13.2492 6.97958 13.1497C6.96147 13.0615 6.93151 12.9761 6.89052 12.8958C6.84431 12.8054 6.77934 12.7242 6.64939 12.5617L3.35061 8.43826C3.22066 8.27583 3.15569 8.19461 3.10948 8.10417C3.06849 8.02393 3.03853 7.93852 3.02042 7.85026C3 7.75078 3 7.64677 3 7.43875V5.6C3 5.03995 3 4.75992 3.10899 4.54601C3.20487 4.35785 3.35785 4.20487 3.54601 4.10899C3.75992 4 4.03995 4 4.6 4H13.4C13.9601 4 14.2401 4 14.454 4.10899C14.6422 4.20487 14.7951 4.35785 14.891 4.54601C15 4.75992 15 5.03995 15 5.6V7.43875C15 7.64677 15 7.75078 14.9796 7.85026C14.9615 7.93852 14.9315 8.02393 14.8905 8.10417C14.8443 8.19461 14.7793 8.27583 14.6494 8.43826L11.3506 12.5617C11.2207 12.7242 11.1557 12.8054 11.1095 12.8958C11.0685 12.9761 11.0385 13.0615 11.0204 13.1497C11 13.2492 11 13.3532 11 13.5612V17L7 20Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+  const createPlaylistIconSvg = `<svg width="22px" height="21px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M16 5V18M16 18C16 19.1046 14.6569 20 13 20C11.3431 20 10 19.1046 10 18C10 16.8954 11.3431 16 13 16C14.6569 16 16 16.8954 16 18ZM4 5H12M4 9H12M4 13H8M16 4L20 3V7L16 8V4Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const dynamicPlaylistIconSvg = `<svg width="22px" height="21px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M5.06152 12C5.55362 8.05369 8.92001 5 12.9996 5C17.4179 5 20.9996 8.58172 20.9996 13C20.9996 17.4183 17.4179 21 12.9996 21H8M13 13V9M11 3H15M3 15H8M5 18H10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const genreFilterIconSvg = `<svg width="22px" height="21px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M20 20L18.2678 18.2678M18.2678 18.2678C18.7202 17.8154 19 17.1904 19 16.5C19 15.1193 17.8807 14 16.5 14C15.1193 14 14 15.1193 14 16.5C14 17.8807 15.1193 19 16.5 19C17.1904 19 17.8154 18.7202 18.2678 18.2678ZM15.6 10H18.4C18.9601 10 19.2401 10 19.454 9.89101C19.6422 9.79513 19.7951 9.64215 19.891 9.45399C20 9.24008 20 8.96005 20 8.4V5.6C20 5.03995 20 4.75992 19.891 4.54601C19.7951 4.35785 19.6422 4.20487 19.454 4.10899C19.2401 4 18.9601 4 18.4 4H15.6C15.0399 4 14.7599 4 14.546 4.10899C14.3578 4.20487 14.2049 4.35785 14.109 4.54601C14 4.75992 14 5.03995 14 5.6V8.4C14 8.96005 14 9.24008 14.109 9.45399C14.2049 9.64215 14.3578 9.79513 14.546 9.89101C14.7599 10 15.0399 10 15.6 10ZM5.6 10H8.4C8.96005 10 9.24008 10 9.45399 9.89101C9.64215 9.79513 9.79513 9.64215 9.89101 9.45399C10 9.24008 10 8.96005 10 8.4V5.6C10 5.03995 10 4.75992 9.89101 4.54601C9.79513 4.35785 9.64215 4.20487 9.45399 4.10899C9.24008 4 8.96005 4 8.4 4H5.6C5.03995 4 4.75992 4 4.54601 4.10899C4.35785 4.20487 4.20487 4.35785 4.10899 4.54601C4 4.75992 4 5.03995 4 5.6V8.4C4 8.96005 4 9.24008 4.10899 9.45399C4.20487 9.64215 4.35785 9.79513 4.54601 9.89101C4.75992 10 5.03995 10 5.6 10ZM5.6 20H8.4C8.96005 20 9.24008 20 9.45399 19.891C9.64215 19.7951 9.79513 19.6422 9.89101 19.454C10 19.2401 10 18.9601 10 18.4V15.6C10 15.0399 10 14.7599 9.89101 14.546C9.79513 14.3578 9.64215 14.2049 9.45399 14.109C9.24008 14 8.96005 14 8.4 14H5.6C5.03995 14 4.75992 14 4.54601 14.109C4.35785 14.2049 4.20487 14.3578 4.10899 14.546C4 14.7599 4 15.0399 4 15.6V18.4C4 18.9601 4 19.2401 4.10899 19.454C4.20487 19.6422 4.35785 19.7951 4.54601 19.891C4.75992 20 5.03995 20 5.6 20Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const customFilterIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M7 9H17M7 15H17M15 13V17M9 7V11M7.2 20H16.8C17.9201 20 18.4802 20 18.908 19.782C19.2843 19.5903 19.5903 19.2843 19.782 18.908C20 18.4802 20 17.9201 20 16.8V7.2C20 6.0799 20 5.51984 19.782 5.09202C19.5903 4.71569 19.2843 4.40973 18.908 4.21799C18.4802 4 17.9201 4 16.8 4H7.2C6.0799 4 5.51984 4 5.09202 4.21799C4.71569 4.40973 4.40973 4.71569 4.21799 5.09202C4 5.51984 4 6.07989 4 7.2V16.8C4 17.9201 4 18.4802 4.21799 18.908C4.40973 19.2843 4.71569 19.5903 5.09202 19.782C5.51984 20 6.07989 20 7.2 20Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const aiPickIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M12 3L14.0357 8.16153C14.2236 8.63799 14.3175 8.87622 14.4614 9.0771C14.5889 9.25516 14.7448 9.41106 14.9229 9.53859C15.1238 9.68245 15.362 9.77641 15.8385 9.96432L21 12L15.8385 14.0357C15.362 14.2236 15.1238 14.3175 14.9229 14.4614C14.7448 14.5889 14.5889 14.7448 14.4614 14.9229C14.3175 15.1238 14.2236 15.362 14.0357 15.8385L12 21L9.96432 15.8385C9.77641 15.362 9.68245 15.1238 9.53859 14.9229C9.41106 14.7448 9.25516 14.5889 9.0771 14.4614C8.87622 14.3175 8.63799 14.2236 8.16153 14.0357L3 12L8.16153 9.96432C8.63799 9.77641 8.87622 9.68245 9.0771 9.53859C9.25516 9.41106 9.41106 9.25516 9.53859 9.0771C9.68245 8.87622 9.77641 8.63799 9.96432 8.16153L12 3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const analyzeIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M3 12H7L9 19L12 5L15 17L17 12H21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const shuffleIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M18 4L21 7M21 7L18 10M21 7H17C16.0707 7 15.606 7 15.2196 7.07686C13.6329 7.39249 12.3925 8.63288 12.0769 10.2196C12 10.606 12 11.0707 12 12C12 12.9293 12 13.394 11.9231 13.7804C11.6075 15.3671 10.3671 16.6075 8.78036 16.9231C8.39397 17 7.92931 17 7 17H3M18 20L21 17M21 17L18 14M21 17H17C16.0707 17 15.606 17 15.2196 16.9231C15.1457 16.9084 15.0724 16.8917 15 16.873M3 7H7C7.92931 7 8.39397 7 8.78036 7.07686C8.85435 7.09158 8.92758 7.1083 9 7.12698" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const convertToSpotifyIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M12 9.5V15.5M9 12.5H15M8.4 19C5.41766 19 3 16.6044 3 13.6493C3 11.2001 4.8 8.9375 7.5 8.5C8.34694 6.48637 10.3514 5 12.6893 5C15.684 5 18.1317 7.32251 18.3 10.25C19.8893 10.9449 21 12.6503 21 14.4969C21 16.9839 18.9853 19 16.5 19L8.4 19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const settingsIconSvg = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM12.9 3.06C12.7 3 12.47 3 12 3s-.7 0-.9.06c-.31.09-.57.27-.77.52-.13.16-.21.38-.39.81-.25.62-.94.94-1.57.73l-.57-.19c-.4-.14-.6-.2-.8-.22-.29-.02-.58.05-.83.2-.18.1-.33.25-.63.55-.32.32-.48.48-.58.66-.15.27-.21.58-.18.89.02.21.1.42.27.84.27.66 0 1.41-.6 1.77l-.28.17c-.42.25-.63.38-.79.55-.14.16-.24.34-.3.54-.07.22-.07.47-.07.97 0 .59 0 .89.09 1.14.09.22.22.42.4.58.2.18.47.29 1.02.51.55.22.84.83.65 1.4l-.22.65c-.15.44-.22.67-.23.89-.01.26.05.52.18.75.1.2.27.36.6.7.33.33.5.5.69.6.23.13.49.19.76.18.22-.01.44-.08.89-.23l.52-.17c.64-.21 1.33.11 1.58.73.17.43.26.65.39.81.2.25.46.43.77.52.2.06.43.06.9.06s.7 0 .9-.06c.31-.09.57-.27.77-.52.13-.16.21-.38.39-.81.25-.62.94-.94 1.57-.73l.53.17c.44.15.67.22.89.23.26.01.52-.05.75-.18.2-.1.37-.27.7-.6.33-.33.5-.5.6-.7.13-.23.19-.49.18-.76-.01-.22-.08-.44-.23-.89l-.21-.65c-.19-.57.09-1.18.65-1.4.55-.22.82-.33 1.02-.51.18-.16.31-.36.4-.58.09-.25.09-.55.09-1.14 0-.5 0-.75-.07-.97-.06-.2-.17-.38-.3-.54-.16-.17-.37-.3-.79-.55l-.28-.17c-.6-.36-.86-1.11-.59-1.77.17-.42.25-.63.27-.84.03-.31-.03-.62-.18-.89-.1-.18-.26-.34-.58-.66-.3-.3-.45-.45-.63-.55-.25-.15-.54-.22-.83-.2-.2.01-.4.08-.8.22l-.57.19c-.63.21-1.32-.11-1.57-.73-.18-.43-.26-.65-.39-.81-.2-.25-.46-.43-.77-.52-.21-.06-.44-.06-.91-.06Z"/></svg>`;
+  const infoIconSvg = `<svg width="14px" height="14px" viewBox="0 0 24 24" fill="none" style="margin-left: 2px; margin-bottom: 4px; vertical-align: middle; cursor: help; color: #888; opacity: 0.8;"><path d="M12 8H12.01M12 11V16M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const barChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>`;
+  const hexbinChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l4.5 2.6v5.2L12 12.4l-4.5-2.6V4.6z"/><path d="M7.5 10l-4.5 2.6v5.2L7.5 20.4l4.5-2.6V12.6"/><path d="M16.5 10l4.5 2.6v5.2L16.5 20.4l-4.5-2.6"/></svg>`;
+  const eraChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="4" height="8"></rect><rect x="7" y="8" width="10" height="8"></rect><rect x="17" y="8" width="4" height="8"></rect></svg>`;
+  const gridChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>`;
+  const listChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>`;
+  const donutChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>`;
+  const liveChatIconSVG = `<svg width="24px" height="24px" viewBox="0 0 24 24" fill="none"><path d="M19.4003 18C19.7837 17.2499 20 16.4002 20 15.5C20 12.4624 17.5376 10 14.5 10C11.4624 10 9 12.4624 9 15.5C9 18.5376 11.4624 21 14.5 21L21 21C21 21 20 20 19.4143 18.0292M18.85 12C18.9484 11.5153 19 11.0137 19 10.5C19 6.35786 15.6421 3 11.5 3C7.35786 3 4 6.35786 4 10.5C4 11.3766 4.15039 12.2181 4.42676 13C5.50098 16.0117 3 18 3 18H9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const coffeeIconSVG = `<svg width="24px" height="24px" viewBox="0 0 24 24" fill="none"><path d="M18.5 7H19C19.4647 7 19.697 7 19.8902 7.03843C20.6836 7.19624 21.3038 7.81644 21.4616 8.60982C21.5 8.80302 21.5 9.03535 21.5 9.5C21.5 9.96465 21.5 10.197 21.4616 10.3902C21.3038 11.1836 20.6836 11.8038 19.8902 11.9616C19.697 12 19.4647 12 19 12H18.5M3 20H21M12 17C10.6055 17 9.90821 17 9.33277 16.8619C7.50453 16.4229 6.07707 14.9955 5.63815 13.1672C5.5 12.5918 5.5 11.8945 5.5 10.5L5.5 7.2C5.5 6.0799 5.5 5.51984 5.71799 5.09202C5.90973 4.7157 6.21569 4.40974 6.59202 4.21799C7.01984 4 7.57989 4 8.7 4L15.3 4C16.4201 4 16.9802 4 17.408 4.21799C17.7843 4.40973 18.0903 4.71569 18.282 5.09202C18.5 5.51984 18.5 6.07989 18.5 7.2V10.5C18.5 11.8945 18.5 12.5918 18.3619 13.1672C17.9229 14.9955 16.4955 16.4229 14.6672 16.8619C14.0918 17 13.3945 17 12 17Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const githubIconSvg = `<svg viewBox="-9 -10 116 116" fill="currentColor"><path d="M41.4395 69.3848C28.8066 67.8535 19.9062 58.7617 19.9062 46.9902C19.9062 42.2051 21.6289 37.0371 24.5 33.5918C23.2559 30.4336 23.4473 23.7344 24.8828 20.959C28.7109 20.4805 33.8789 22.4902 36.9414 25.2656C40.5781 24.1172 44.4062 23.543 49.0957 23.543C53.7852 23.543 57.6133 24.1172 61.0586 25.1699C64.0254 22.4902 69.2891 20.4805 73.1172 20.959C74.457 23.543 74.6484 30.2422 73.4043 33.4961C76.4668 37.1328 78.0937 42.0137 78.0937 46.9902C78.0937 58.7617 69.1934 67.6621 56.3691 69.2891C59.623 71.3945 61.8242 75.9883 61.8242 81.252L61.8242 91.2051C61.8242 94.0762 64.2168 95.7031 67.0879 94.5547C84.4102 87.9512 98 70.6289 98 49.1914C98 22.1074 75.9883 0 48.9043 0C21.8203 0 0 22.1074 0 49.1914C0 70.4375 13.4941 88.0469 31.6777 94.6504C34.2617 95.6074 36.75 93.8848 36.75 91.3008L36.75 83.6445C35.4102 84.2188 33.6875 84.6016 32.1562 84.6016C25.8398 84.6016 22.1074 81.1563 19.4277 74.7441C18.375 72.1602 17.2266 70.6289 15.0254 70.3418C13.877 70.2461 13.4941 69.7676 13.4941 69.1934C13.4941 68.0449 15.4082 67.1836 17.3223 67.1836C20.0977 67.1836 22.4902 68.9063 24.9785 72.4473C26.8926 75.2227 28.9023 76.4668 31.2949 76.4668C33.6875 76.4668 35.2187 75.6055 37.4199 73.4043C39.0469 71.7773 40.291 70.3418 41.4395 69.3848Z"/></svg>`;
+  const copyIconSVG = `<svg width="16px" height="16px" viewBox="0 0 20 20" fill="none"><path fill="currentColor" fill-rule="evenodd" d="M4 2a2 2 0 00-2 2v9a2 2 0 002 2h2v2a2 2 0 002 2h9a2 2 0 002-2V8a2 2 0 00-2-2h-2V4a2 2 0 00-2-2H4zm9 4V4H4v9h2V8a2 2 0 012-2h5zM8 8h9v9H8V8z"/></svg>`;
+  const arrowRightIconSVG = `<svg width="24px" height="24px" viewBox="0 0 24 24" fill="none"><path d="M13.2328 16.4569C12.9328 16.7426 12.9212 17.2173 13.2069 17.5172C13.4926 17.8172 13.9673 17.8288 14.2672 17.5431L13.2328 16.4569ZM19.5172 12.5431C19.8172 12.2574 19.8288 11.7827 19.5431 11.4828C19.2574 11.1828 18.7827 11.1712 18.4828 11.4569L19.5172 12.5431ZM18.4828 12.5431C18.7827 12.8288 19.2574 12.8172 19.5431 12.5172C19.8288 12.2173 19.8172 11.7426 19.5172 11.4569L18.4828 12.5431ZM14.2672 6.4569C13.9673 6.17123 13.4926 6.18281 13.2069 6.48276C12.9212 6.78271 12.9328 7.25744 13.2328 7.5431L14.2672 6.4569ZM19 12.75C19.4142 12.75 19.75 12.4142 19.75 12C19.75 11.5858 19.4142 11.25 19 11.25V12.75ZM5 11.25C4.58579 11.25 4.25 11.5858 4.25 12C4.25 12.4142 4.58579 12.75 5 12.75V11.25ZM14.2672 17.5431L19.5172 12.5431L18.4828 11.4569L13.2328 16.4569L14.2672 17.5431ZM19.5172 11.4569L14.2672 6.4569L13.2328 7.5431L18.4828 12.5431L19.5172 11.4569ZM19 11.25L5 11.25V12.75L19 12.75V11.25Z" fill="currentColor"/></svg>`;
+  const libraryIconSVG = `<svg width="20px" height="20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>`;
+  const trashIconSVG = `<svg width="16px" height="16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
+  const penIconSvg = `<svg width="16px" height="16px" viewBox="0 0 18 18" fill="currentColor"><path d="M2.25,12.9378906 L2.25,15.75 L5.06210943,15.75 L13.3559575,7.45615192 L10.5438481,4.64404249 L2.25,12.9378906 L2.25,12.9378906 L2.25,12.9378906 Z M15.5306555,5.28145396 C15.8231148,4.98899458 15.8231148,4.5165602 15.5306555,4.22410082 L13.7758992,2.46934454 C13.4834398,2.17688515 13.0110054,2.17688515 12.718546,2.46934454 L11.3462366,3.84165394 L14.1583461,6.65376337 L15.5306555,5.28145396 L15.5306555,5.28145396 L15.5306555,5.28145396 Z"></path></svg>`;
+  const removeIconSVG = `<svg class="remove-icon" viewBox="0 0 1024 1024"><path d="M982.032787 847.737705L637.901639 503.606557l327.344263-327.344262c33.57377-33.57377 33.57377-83.934426 0-117.508197s-83.934426-33.57377-117.508197 0L520.393443 386.098361 176.262295 50.360656C142.688525 16.786885 92.327869 16.786885 58.754098 50.360656 25.180328 83.934426 25.180328 134.295082 58.754098 167.868852l344.131148 335.737705-335.737705 335.737705c-33.57377 33.57377-33.57377 83.934426 0 117.508197 16.786885 16.786885 41.967213 25.180328 58.754098 25.180328s41.967213-8.393443 58.754099-25.180328l335.737705-335.737705 344.131147 344.131148c16.786885 16.786885 33.57377 25.180328 58.754099 25.180328 25.180328 0 41.967213-8.393443 58.754098-25.180328 33.57377-33.57377 33.57377-83.934426 0-117.508197z"/></svg>`;
+  const restoreIconSVG = `<svg viewBox="5.9844 5.9844 36 36.0312" width="14px" height="14px" preserveAspectRatio="none" class="remove-icon"><path d="M 24 42 C 23.211 42 22.462 41.934 21.752 41.846 C 20.221 41.685 19.438 39.926 20.343 38.681 C 20.78 38.08 21.513 37.77 22.248 37.877 C 22.852 37.952 23.431 38 24 38 C 31.756 38 38 31.756 38 24 C 38 16.244 31.756 10 24 10 C 16.244 10 10 16.244 10 24 C 10 26.635 10.739 29.081 12 31.178 L 12 31 C 11.978 29.46 13.631 28.475 14.976 29.226 C 15.617 29.584 16.01 30.265 16 31 L 16 36.488 L 16 37 C 16 38.105 15.105 39 14 39 L 8 39 C 6.46 39.022 5.475 37.369 6.226 36.024 C 6.584 35.383 7.265 34.99 8 35 L 9.77 35 C 7.412 31.956 6 28.138 6 24 C 6 14.082 14.082 6 24 6 C 33.918 6 42 14.082 42 24 C 42 33.918 33.918 42 24 42 Z" style="transform-origin: 23.9844px 24px;" transform="matrix(0, 1, -1, 0, -0.000001907349, 0.00000100024)"/></svg>`;
+  const saveIconSVG = `<svg fill="#ffffff" viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>`;  
+  const loadIconSVG = `<svg width="24px" height="24px" viewBox="0 0 24 24" fill="none"><path d="M3 6V16.8C3 17.9201 3 18.4798 3.21799 18.9076C3.40973 19.2839 3.71547 19.5905 4.0918 19.7822C4.5192 20 5.07899 20 6.19691 20H17.8031C18.921 20 19.48 20 19.9074 19.7822C20.2837 19.5905 20.5905 19.2841 20.7822 18.9078C21.0002 18.48 21.0002 17.9199 21.0002 16.7998L21.0002 9.19978C21.0002 8.07967 21.0002 7.51962 20.7822 7.0918C20.5905 6.71547 20.2839 6.40973 19.9076 6.21799C19.4798 6 18.9201 6 17.8 6H12M3 6H12M3 6C3 4.89543 3.89543 4 5 4H8.67452C9.1637 4 9.40886 4 9.63904 4.05526C9.84311 4.10425 10.0379 4.18526 10.2168 4.29492C10.4186 4.41857 10.5918 4.59182 10.9375 4.9375L12 6" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const clearIconSVG = `<svg viewBox="16 15 43 43"><path fill="#ffffff" fill-opacity="1" stroke-width="0.2" stroke-linejoin="round" d="M 18.0147,41.5355C 16.0621,39.5829 16.0621,36.4171 18.0147,34.4645L 26.9646,25.5149C 28.0683,24.4113 29,24 31,24L 52,24C 54.7614,24 57,26.2386 57,29L 57,47C 57,49.7614 54.7614,52 52,52L 31,52C 29,52 28.0683,51.589 26.9646,50.4854L 18.0147,41.5355 Z M 47.5281,42.9497L 42.5784,37.9999L 47.5281,33.0502L 44.9497,30.4717L 40,35.4215L 35.0502,30.4717L 32.4718,33.0502L 37.4215,37.9999L 32.4718,42.9497L 35.0502,45.5281L 40,40.5783L 44.9497,45.5281L 47.5281,42.9497 Z "/></svg>`;
+  const resetIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 3V8M3 8H8M3 8L6 5.29168C7.59227 3.86656 9.69494 3 12 3C16.9706 3 21 7.02944 21 12C21 16.9706 16.9706 21 12 21C7.71683 21 4.13247 18.008 3.22302 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const folderIconSvg = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="color: #b3b3b3;"><path d="M1 4a2 2 0 0 1 2-2h5.155a3 3 0 0 1 2.357 1.158L12.557 6H21a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V4z"></path></svg>`;
+  const caretIconSvg = `<svg class="caret-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color: #b3b3b3;"><path d="M9.75 6.01l7.68 5.67a.5.5 0 0 1 0 .82l-7.68 5.49A.5.5 0 0 1 9 17.59V6.41a.5.5 0 0 1 .75-.4z"></path></svg>`;
+  const clockIconsvg = `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 8V12L14.5 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const threeDotsSvg = `<svg width="15px" height="15px" viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 14a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/></svg>`;
+  const PLACEHOLDER_SVG_DATA_URI = `url("data:image/svg+xml,%3csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M12.5 8.89001V18.5M12.5 8.89001V5.57656C12.5 5.36922 12.5 5.26554 12.5347 5.17733C12.5653 5.09943 12.615 5.03047 12.6792 4.97678C12.752 4.91597 12.8503 4.88318 13.047 4.81761L17.447 3.35095C17.8025 3.23245 17.9803 3.17319 18.1218 3.20872C18.2456 3.23982 18.3529 3.31713 18.4216 3.42479C18.5 3.54779 18.5 3.73516 18.5 4.10989V7.42335C18.5 7.63069 18.5 7.73436 18.4653 7.82258C18.4347 7.90048 18.385 7.96943 18.3208 8.02313C18.248 8.08394 18.1497 8.11672 17.953 8.18229L13.553 9.64896C13.1975 9.76746 13.0197 9.82671 12.8782 9.79119C12.7544 9.76009 12.6471 9.68278 12.5784 9.57512C12.5 9.45212 12.5 9.26475 12.5 8.89001ZM12.5 18.5C12.5 19.8807 10.933 21 9 21C7.067 21 5.5 19.8807 5.5 18.5C5.5 17.1192 7.067 16 9 16C10.933 16 12.5 17.1192 12.5 18.5Z' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e")`;
+  const LOCAL_FILES_COVER_URI = "data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3e%3crect width='24' height='24' fill='%23202D71'/%3e%3cg transform='translate(12, 12) scale(0.5)'%3e%3cpath d='M1 4a2 2 0 0 1 2-2h5.155a3 3 0 0 1 2.598 1.5l.866 1.5H21a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z' fill='%231DD25D' transform='translate(-12, -12)'/%3e%3c/g%3e%3c/svg%3e";
+  const FALLBACK_COVER_URI = "data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3e%3crect width='24' height='24' fill='%23282828'/%3e%3cg transform='translate(12, 12) scale(0.65) translate(-9, -12)'%3e%3cpath d='m18.07.169c-.148-.106-.333-.169-.532-.169-.111 0-.217.02-.316.055l.006-.002-11.077 3.938c-.361.131-.613.471-.613.869v12.84c-.534-.295-1.169-.469-1.846-.471h-.001c-.043-.002-.093-.003-.143-.003-1.904 0-3.458 1.497-3.549 3.379v.008c.091 1.89 1.645 3.388 3.549 3.388.05 0 .1-.001.15-.003h-.007c.043.002.093.003.143.003 1.904 0 3.458-1.497 3.549-3.379v-12.891l9.23-3.223v8.973c-.534-.294-1.17-.468-1.846-.47h-.001c-.043-.002-.094-.003-.144-.003-1.904 0-3.457 1.498-3.547 3.379v.008c.09 1.89 1.644 3.388 3.548 3.388.051 0 .101-.001.151-.003h-.007c.031.001.068.002.105.002 1.696 0 3.12-1.166 3.513-2.74l.005-.025c.042-.101.068-.217.069-.34v-15.754c0-.31-.153-.585-.388-.752l-.003-.002z' fill='%23b3b3b3'/%3e%3c/g%3e%3c/svg%3e";
+  const LIKE_BUTTON_ICON_NOT_LIKED = `<path d="M1.69 2A4.582 4.582 0 018 2.023 4.583 4.583 0 0111.88.817h.002a4.618 4.618 0 013.782 3.65v.003a4.543 4.543 0 01-1.011 3.84L9.35 14.629a1.765 1.765 0 01-2.093.464 1.762 1.762 0 01-.605-.463L1.348 8.309A4.582 4.582 0 011.689 2zm3.158.252A3.082 3.082 0 002.49 7.337l.005.005L7.8 13.664a.264.264 0 00.311.069.262.262 0 00.09-.069l5.312-6.33a3.043 3.043 0 00.68-2.573 3.118 3.118 0 00-2.551-2.463 3.079 3.079 0 00-2.612.816l-.007.007a1.501 1.501 0 01-2.045 0l-.009-.008a3.082 3.082 0 00-2.121-.861z"></path>`;
+  const LIKE_BUTTON_ICON_LIKED = `<path d="M15.724 4.22A4.313 4.313 0 0012.192.814a4.269 4.269 0 00-3.622 1.13.837.837 0 01-1.14 0 4.272 4.272 0 00-6.21 5.855l5.916 7.05a1.128 1.128 0 001.727 0l5.916-7.05a4.228 4.228 0 00.945-3.577z"></path>`;
+  const LIKE_BUTTON_ICON_ISRC_LIKED = `<path d="m15.92,3.56h0c-.36-1.81-1.8-3.2-3.62-3.49-1.35-.22-2.72.21-3.71,1.16-.16.15-.37.23-.58.23s-.42-.08-.58-.23c-.85-.82-1.95-1.23-3.04-1.23S2.09.45,1.23,1.33c-1.57,1.63-1.65,4.18-.17,5.9l6.06,7.22c.23.27.56.41.89.41h0c.26,0,.53-.09.74-.27.05-.04.1-.09.14-.14l6.06-7.22c.87-1.01,1.23-2.36.97-3.66h0Zm-7.91,9.39h0L2.31,6.18h0s0-.01,0-.01c-.45-.52-.68-1.18-.66-1.86s.29-1.33.77-1.82c.52-.54,1.22-.83,1.97-.83s1.39.27,1.9.77h.01s.01.02.01.02c.46.43,1.07.67,1.7.67v9.86h0Z"></path>`;    
+  const barsIcon = `<svg width="18px" height="18px" viewBox="0 0 16 16" fill="currentColor"><path d="M12 2a1 1 0 011 1v10a1 1 0 11-2 0V3a1 1 0 011-1zM8 6a1 1 0 011 1v6a1 1 0 11-2 0V7a1 1 0 011-1zM5 10a1 1 0 00-2 0v3a1 1 0 102 0v-3z"/></svg>`;  
+  const myPlaysIcon = `<svg viewBox="0 0 24 24" width="20px" height="20px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7C16 9.20914 14.2091 11 12 11C9.79086 11 8 9.20914 8 7C8 4.79086 9.79086 3 12 3C14.2091 3 16 4.79086 16 7Z"></path><path d="M12 14C8.13401 14 5 17.134 5 21H19C19 17.134 15.866 14 12 14Z"></path></svg>`;
+  const listenersIcon = `<svg width="20px" height="20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 20V18C13 15.2386 10.7614 13 8 13C5.23858 13 3 15.2386 3 18V20H13ZM13 20H21V19C21 16.0545 18.7614 14 16 14C14.5867 14 13.3103 14.6255 12.4009 15.6311M11 7C11 8.65685 9.65685 10 8 10C6.34315 10 5 8.65685 5 7C5 5.34315 6.34315 4 8 4C9.65685 4 11 5.34315 11 7ZM18 9C18 10.1046 17.1046 11 16 11C14.8954 11 14 10.1046 14 9C14 7.89543 14.8954 7 16 7C17.1046 7 18 7.89543 18 9Z"/></svg>`;
+  const innerPlayPlusIconSvg = `<svg width="17px" height="17px" viewBox="0 0 24 24" fill="none"><path d="M6 12H18M12 6V18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const closeModalIcon20Svg = `<svg width="20" height="20" viewBox="0 0 32 32"><path d="M31.098 29.794L16.955 15.65 31.097 1.51 29.683.093 15.54 14.237 1.4.094-.016 1.508 14.126 15.65-.016 29.795l1.414 1.414L15.54 17.065l14.144 14.143" fill="currentColor" fill-rule="evenodd"></path></svg>`;
+  const closeModalIcon18Svg = `<svg width="18" height="18" viewBox="0 0 32 32"><path d="M31.098 29.794L16.955 15.65 31.097 1.51 29.683.093 15.54 14.237 1.4.094-.016 1.508 14.126 15.65-.016 29.795l1.414 1.414L15.54 17.065l14.144 14.143" fill="currentColor" fill-rule="evenodd"></path></svg>`;
+  const chatSendIconSvg = `<svg width="25" height="25" viewBox="0 0 24 24" fill="none"><path d="M11.5 12H5.419M5.246 12.797L4.242 15.799C3.691 17.442 3.416 18.264 3.614 18.77C3.785 19.21 4.153 19.543 4.608 19.67C5.131 19.816 5.922 19.46 7.502 18.749L17.637 14.189C19.18 13.494 19.951 13.147 20.19 12.665C20.397 12.246 20.397 11.754 20.19 11.335C19.951 10.853 19.18 10.506 17.637 9.811L7.485 5.243C5.909 4.534 5.121 4.179 4.598 4.325C4.144 4.451 3.776 4.783 3.604 5.222C3.406 5.727 3.678 6.547 4.222 8.188L5.248 11.279C5.342 11.561 5.389 11.702 5.407 11.846C5.423 11.974 5.423 12.103 5.407 12.231C5.388 12.375 5.341 12.516 5.246 12.797Z" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const chatDotsIconSvg = `<svg viewBox="0 0 24 24"><path d="M12 7a2 2 0 1 0-.001-4.001A2 2 0 0 0 12 7zm0 2a2 2 0 1 0-.001 3.999A2 2 0 0 0 12 9zm0 6a2 2 0 1 0-.001 3.999A2 2 0 0 0 12 15z"/></svg>`;
+  const closeIcon24Svg = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>`;
+  const historyIconSvg = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 12C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C9.61061 4 7.46589 5.04751 6 6.70835C5.91595 6.80358 5.83413 6.90082 5.75463 7M12 8V12L14.5 14.5M5.75391 4.00391V7.00391H8.75391" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const backupRestoreIconSvg = `<svg width="23" height="23" viewBox="0 0 24 24" fill="none"><path d="M12 3V14M12 14L8.5 10.5M12 14L15.5 10.5M4 15V17C4 18.6569 5.34315 20 7 20H17C18.6569 20 20 18.6569 20 17V15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const addPillIconSvg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a1 1 0 0 1 1 1v6h6a1 1 0 1 1 0 2H9v6a1 1 0 1 1-2 0V9H1a1 1 0 0 1 0-2h6V1a1 1 0 0 1 1-1z"/></svg>`;
+  const minimizeIconSvg = `<svg width="25" height="25" viewBox="0 0 24 24" fill="none" style="margin: -2px -2px -3px;"><path d="M6 15L12 9L18 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const restoreWindowIconSvg = `<svg width="25" height="25" viewBox="0 0 24 24" fill="none" style="margin: -2px -2px -3px;"><path d="M6 9L12 15L18 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const closeIcon16Svg = `<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M1.47 1.47a.75.75 0 0 1 1.06 0L8 6.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L9.06 8l5.47 5.47a.75.75 0 1 1-1.06 1.06L8 9.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L6.94 8 1.47 2.53a.75.75 0 0 1 0-1.06z"/></svg>`;
+  const toastCloseIconSvg = `<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M1.47 1.47a.75.75 0 0 1 1.06 0L8 6.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L9.06 8l5.47 5.47a.75.75 0 1 1-1.06 1.06L8 9.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L6.94 8 1.47 2.53a.75.75 0 0 1 0-1.06z"/></svg>`;
+  const globalCreationsIconSvg = `<svg width="10" height="10" viewBox="0 0 24 24" fill="#1ed760"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>`;
+  const addLinkIconSvg = `<svg viewBox="0 0 24 24"><path d="M11.75 3a.75.75 0 0 1 .75.75V11h7.25a.75.75 0 0 1 0 1.5h-7.25v7.25a.75.75 0 0 1-1.5 0V12.5H3.75a.75.75 0 0 1 0-1.5h7.25V3.75a.75.75 0 0 1 .75-.75z"></path></svg>`;
+  const removeManualIconSvg = `<svg role="img" height="16" width="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1.47 1.47a.75.75 0 0 1 1.06 0L8 6.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L9.06 8l5.47 5.47a.75.75 0 1 1-1.06 1.06L8 9.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L6.94 8 1.47 2.53a.75.75 0 0 1 0-1.06z"></path></svg>`;
+  const deleteJobIconSvg = `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414z"></path></svg>`;
+  const spinnerUpIconSvg = `<svg viewBox="0 0 24 24"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"></path></svg>`;
+  const spinnerDownIconSvg = `<svg viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"></path></svg>`;
+  const externalLinkIconSvg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5z"/><path d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0v-5z"/></svg>`;
+  const closeIconSmall2Svg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2.47 2.47a.75.75 0 0 1 1.06 0L8 6.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L9.06 8l4.47 4.47a.75.75 0 1 1-1.06 1.06L8 9.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L6.94 8 2.47 3.53a.75.75 0 0 1 0-1.06z"/></svg>`;
+  const thumbsUpIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>`;
+  const replyIconSvg = `<svg width="13" height="13" viewBox="0 0 52 52" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 18l13 13-13 13M45 31H24C15 31 8 24 8 15V6"/></svg>`;
+  const playIconSvg = `<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1.713a.7.7 0 0 1 1.05-.607l10.89 6.288a.7.7 0 0 1 0 1.212L4.05 14.894A.7.7 0 0 1 3 14.288V1.713z"/></svg>`;
+  const pauseIconSvg = `<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M2.7 1a.7.7 0 0 0-.7.7v12.6a.7.7 0 0 0 .7.7h2.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7H2.7zm8 0a.7.7 0 0 0-.7.7v12.6a.7.7 0 0 0 .7.7h2.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7h-2.6z"/></svg>`;
+  const selectAllIconSvg = `<svg viewBox="0 0 24 24" width="18px" height="18px"><path d="M 4 2 C 2.895 2 2 2.895 2 4 L 2 16 C 2 17.105 2.895 18 4 18 L 16 18 C 17.105 18 18 17.105 18 16 L 18 4 C 18 2.895 17.105 2 16 2 L 4 2 z M 4 4 L 16 4 L 16 16 L 4 16 L 4 4 z M 20 6 L 20 20 L 6 20 L 6 22 L 20 22 C 21.105 22 22 21.105 22 20 L 22 6 L 20 6 z M 13.292969 6.2929688 L 9 10.585938 L 6.7070312 8.2929688 L 5.2929688 9.7070312 L 9 13.414062 L 14.707031 7.7070312 L 13.292969 6.2929688 z"/></svg>`;
+  const searchIconSvg = `<svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M 7 1.75 a 5.25 5.25 0 1 0 0 10.5 a 5.25 5.25 0 0 0 0 -10.5 M 0.25 7 a 6.75 6.75 0 1 1 12.096 4.12 l 3.184 3.185 a 0.75 0.75 0 1 1 -1.06 1.06 L 11.304 12.2 A 6.75 6.75 0 0 1 0.25 7"></path></svg>`;
+  const calendarIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`;
+  const plusIcon16Svg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`;
+  const durationIconSvg = `<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true" style="display:block;"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8z"></path><path d="M8 3.25a.75.75 0 0 1 .75.75v3.25H11a.75.75 0 0 1 0 1.5H7.25V4A.75.75 0 0 1 8 3.25z"></path></svg>`;
+  const linkIconSVG = `<svg width="14px" height="14px" viewBox="0 0 24 24" fill="none"><path d="M14 7H16C18.7614 7 21 9.23858 21 12C21 14.7614 18.7614 17 16 17H14M10 7H8C5.23858 7 3 9.23858 3 12C3 14.7614 5.23858 17 8 17H10M8 12H16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const genreTagIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M22 3v13a4 4 0 1 1-8 0 4 4 0 0 1 6-3.46V4.18l-10 1.67V18a4 4 0 1 1-8 0 4 4 0 0 1 6-3.46V5c0-.5.4-.9.8-1l12-2c.6-.1 1.2.3 1.2 1ZM20 16a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM8 18a2 2 0 1 0-4 0 2 2 0 0 0 4 0Z"/></svg>`;
+  const lastFmIconSvg = `<svg width="18" height="18" viewBox="1 0 24 24" fill="currentColor"><path d="M7,13v6a1,1,0,0,1-2,0V13a1,1,0,0,1,2,0Zm11,7a1,1,0,0,0,1-1V5a1,1,0,0,0-2,0V19A1,1,0,0,0,18,20Zm-6,0a1,1,0,0,0,1-1V9a1,1,0,0,0-2,0V19A1,1,0,0,0,12,20Z"/></svg>`;
+  const SETTINGS_SECTION_ICONS = {
+    sorting: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M6 12h12M10 18h4"/></svg>`,
+    columns: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/></svg>`,
+    ui: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="9" x2="9" y2="21"/></svg>`,
+    contextMenus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/><line x1="8" y1="17" x2="12" y2="17"/></svg>`,
+    playlistAttrs: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5.5v11.5a2.5 2.5 0 1 1-2-2.45V5.5l5-1V8l-3 .6"/><line x1="4" y1="6.5" x2="11" y2="6.5"/><line x1="4" y1="11.5" x2="11" y2="11.5"/><line x1="4" y1="16.5" x2="8" y2="16.5"/></svg>`,
+    discography: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`,
+    notifications: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 0 0-12 0c0 6.5-3 8.5-3 8.5h18s-3-2-3-8.5"/><path d="M13.73 20.5a2 2 0 0 1-3.46 0"/></svg>`,
+    genreBlocking: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>`,
+    lastfm: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18.5v-5M9 18.5v-9M14 18.5v-7M19 18.5v-13"/></svg>`,
+    credentials: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15.5" r="4"/><path d="M10.85 12.65 19 4.5m-3 3 2 2m-4.5-.5 2 2"/></svg>`,
+    sliders: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h3m5 0h8M4 17h9m5 0h2"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>`,
+    sources: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>`,
+    artist: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`,
+    updates: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16m0 4v-4h4M3 12a9 9 0 0 1 15.5-6.3L21 8m0-4v4h-4"/></svg>`,
+    calendar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>`,
+    discovery: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5"/></svg>`,
+    topTracks: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.9 12 17.8 6.2 20.9 7.3 14.4 2.6 9.8 9.1 8.9 12 3"/></svg>`
+  };
+  const selectDropdownIconSvgDataUri = "data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e";
+  const spSpinnerLoaderStyle = `.sp-spinner-loader { border: 2px solid rgba(255, 255, 255, 0.2); border-top: 2px solid #1db954; border-radius: 50%; width: 24px; height: 24px; animation: spSpinnerSpin 1s linear infinite; box-sizing: border-box; display: block; } @keyframes spSpinnerSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`;
+  const sunSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path d="M7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM12.75 3a.75.75 0 00-1.5 0v2.25a.75.75 0 001.5 0V3zM12.75 18.75a.75.75 0 00-1.5 0V21a.75.75 0 001.5 0v-2.25zM21 11.25h-2.25a.75.75 0 000 1.5H21a.75.75 0 000-1.5zM5.25 11.25H3a.75.75 0 000 1.5h2.25a.75.75 0 000-1.5zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.591a.75.75 0 001.06 1.06l1.591-1.591zM6.166 5.106a.75.75 0 00-1.06 1.06l1.591 1.591a.75.75 0 001.06-1.06l-1.591-1.591zM17.834 18.894a.75.75 0 001.06-1.06l-1.591-1.591a.75.75 0 00-1.06 1.06l1.591 1.591zM5.106 17.834a.75.75 0 001.06 1.06l1.591-1.591a.75.75 0 00-1.06-1.06l-1.591 1.591z"/></svg>`;
+  const flameSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path fill-rule="evenodd" d="M12.963 2.286a.75.75 0 00-1.071-.136 9.742 9.742 0 00-3.539 6.177A7.547 7.547 0 016.648 6.61a.75.75 0 00-1.152.082A9 9 0 1015.68 4.534a7.46 7.46 0 01-2.717-2.248zM15.75 14.25a3.75 3.75 0 11-7.313-1.172c.628.46 1.354.81 2.133 1a5.99 5.99 0 011.925-3.545 3.75 3.75 0 013.255 3.717z" clip-rule="evenodd" /></svg>`;
+  const moonSvg = `<svg viewBox="0 0 24 24" width="92%" height="92%" fill="currentColor"><path fill-rule="evenodd" d="M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6a9 9 0 009 9 8.97 8.97 0 003.463-.69.75.75 0 01.981.98 10.503 10.503 0 01-9.694 6.46c-5.799 0-10.5-4.701-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 01.818.162z" clip-rule="evenodd" /></svg>`;
+  const dropSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path fill-rule="evenodd" d="M11.522 1.838a.75.75 0 01.956 0c2.478 2.015 6.272 5.86 6.272 10.662 0 3.728-3.022 6.75-6.75 6.75s-6.75-3.022-6.75-6.75c0-4.802 3.794-8.647 6.272-10.662z" clip-rule="evenodd" /></svg>`;
+  const timeIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`;
+  const weatherIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>`;
+  const partyIconSvg = `<svg viewBox="21 0 512 512" width="95%" height="95%" fill="currentColor"><path d="M337.329,83.426c4.776-8.208,7.714-17.614,7.714-27.774C345.043,24.968,320.076,0,289.391,0s-55.652,24.968-55.652,55.652c0,10.16,2.938,19.566,7.714,27.774C144.795,105.331,72.348,191.767,72.348,294.957C72.348,414.635,169.712,512,289.391,512s217.043-97.365,217.043-217.043C506.435,191.767,433.988,105.331,337.329,83.426zM352.701,178.087h-46.614v-62.325C323.399,124.578,340.243,146.489,352.701,178.087zM126.013,211.478h55.21c-4.532,20.736-7.335,43.193-8.262,66.783h-66.376C108.75,254.378,115.557,231.858,126.013,211.478zM126.012,378.435c-10.455-20.38-17.262-42.9-19.427-66.783h66.376c0.927,23.59,3.73,46.047,8.261,66.783H126.012zM147.834,411.826h42.673c6.47,19.102,14.432,36.195,23.729,50.524C188.414,450.708,165.677,433.398,147.834,411.826zM272.696,474.151c-17.312-8.816-34.156-30.727-46.614-62.325h46.614V474.151zM272.696,278.261h-66.36c1.043-24.363,4.353-46.755,9.275-66.783h57.085V278.261zM272.696,178.087h-46.614c12.458-31.598,29.302-53.508,46.614-62.325V178.087zM289.391,77.913c-12.277,0-22.261-9.984-22.261-22.261c0-12.277,9.984-22.261,22.261-22.261s22.261,9.984,22.261,22.261C311.652,67.929,301.668,77.913,289.391,77.913zM306.087,474.151v-62.325h46.614C340.243,443.424,323.399,465.335,306.087,474.151zM363.172,378.435h-57.085v-66.783h66.36C371.404,336.016,368.094,358.407,363.172,378.435zM306.087,278.261v-66.783h57.085c4.923,20.028,8.232,42.419,9.275,66.783H306.087zM364.545,127.563c25.824,11.642,48.561,28.953,66.403,50.524h-42.674C381.804,158.985,373.842,141.892,364.545,127.563zM397.559,378.435c4.532-20.736,7.335-43.193,8.262-66.783h66.376c-2.165,23.883-8.972,46.403-19.428,66.783H397.559zM89.044,77.913H72.348V61.217c0-9.223-7.473-16.696-16.696-16.696c-9.223,0-16.696,7.473-16.696,16.696v16.696H22.261c-9.223,0-16.696,7.473-16.696,16.696s7.473,16.696,16.696,16.696h16.696V128c0,9.223,7.473,16.696,16.696,16.696c9.223,0,16.696-7.473,16.696-16.696v-16.696h16.696c9.223,0,16.696-7.473,16.696-16.696S98.266,77.913,89.044,77.913z"/></svg>`;
+  const focusIconSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="12" width="4" height="7" rx="2" fill="currentColor"/><rect x="4" y="12" width="4" height="7" rx="2" fill="currentColor"/><path d="M20 16v-3C20 10.6131 19.1571 8.32387 17.6569 6.63604 16.1566 4.94821 14.1217 4 12 4 9.87827 4 7.84344 4.94821 6.34315 6.63604 4.84286 8.32387 4 10.6131 4 13v3"/></g></svg>`;
+  const chillIconSvg = `<svg viewBox="0 0 24 24" width="95%" height="95%" fill="currentColor"><rect x="4" y="5" width="16" height="9" rx="2"/><rect x="2" y="12" width="20" height="5" rx="1.5"/><path d="M5 17v2a1 1 0 0 0 2 0v-2zm12 0v2a1 1 0 0 0 2 0v-2z"/></svg>`;
+  const driveIconSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>`;
+  const morningIconSvg = `<svg viewBox="-1.5 0 24 24" width="95%" height="95%" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M14.032 5H5.96802C5.52939 4.99999 5.15087 4.99998 4.83762 5.02135C4.50779 5.04386 4.17788 5.09336 3.85195 5.22836C3.11687 5.53285 2.53285 6.11687 2.22836 6.85195C2.09336 7.17788 2.04386 7.50779 2.02135 7.83762C1.99998 8.15087 1.99999 8.52934 2 8.96797V15.6667C2 17.7784 2.16809 19.6089 3.56583 20.7366C4.24347 21.2833 5.11558 21.5861 6.14322 21.7617C7.17262 21.9377 8.44648 22 10 22C11.5535 22 12.8274 21.9377 13.8568 21.7617C14.8844 21.5861 15.7565 21.2833 16.4342 20.7366C17.528 19.8541 17.8688 18.5412 17.9652 17H19C20.6569 17 22 15.6569 22 14V11C22 9.34315 20.6569 8 19 8H17.9877C17.9852 7.94407 17.9822 7.88994 17.9787 7.83762C17.9561 7.50779 17.9066 7.17788 17.7716 6.85195C17.4672 6.11687 16.8831 5.53285 16.1481 5.22836C15.8221 5.09336 15.4922 5.04386 15.1624 5.02135C14.8491 4.99998 14.4706 4.99999 14.032 5ZM18 10V15H19C19.5523 15 20 14.5523 20 14V11C20 10.4477 19.5523 10 19 10H18Z"/></svg>`;
+  const gamingIconSvg = `<svg viewBox="0 0 24 24" width="95%" height="95%" fill="currentColor"><path d="M21.986 9.74a3.193 3.193 0 0 0-.008-.088A5.003 5.003 0 0 0 17 5H7a4.97 4.97 0 0 0-4.987 4.737c-.01.079-.013.161-.013.253v6.51c0 .925.373 1.828 1.022 2.476A3.524 3.524 0 0 0 5.5 20c1.8 0 2.504-1 3.5-3 .146-.292.992-2 3-2 1.996 0 2.853 1.707 3 2 1.004 2 1.7 3 3.5 3 .925 0 1.828-.373 2.476-1.022A3.524 3.524 0 0 0 22 16.5V10c0-.095-.004-.18-.014-.26zM7 12.031a2 2 0 1 1-.001-3.999A2 2 0 0 1 7 12.031zm10-5a1 1 0 1 1 0 2 1 1 0 1 1 0-2zm-2 4a1 1 0 1 1 0-2 1 1 0 1 1 0 2zm2 2a1 1 0 1 1 0-2 1 1 0 1 1 0 2zm2-2a1 1 0 1 1 0-2 1 1 0 1 1 0 2z"/></svg>`;
+  const rainyIconSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none"><path fill-rule="evenodd" d="M6 14H18C19.6569 14 21 12.6569 21 11 21 9.34315 19.6569 8 18 8 17.36 8 16.826 7.53873 16.5639 6.95481 15.7822 5.21307 14.0328 4 12 4 9.96722 4 8.21776 5.21308 7.43606 6.95481 7.17399 7.53873 6.64004 8 6 8 4.34315 8 3 9.34315 3 11 3 12.6569 4.34315 14 6 14Z" fill="currentColor"/><path d="M12 19V17M17 20V17M7 21V17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const pregameIconSvg = `<svg viewBox="0 -64 640 640" width="95%" height="95%" fill="currentColor"><path d="M639.4 433.6c-8.4-20.4-31.8-30.1-52.2-21.6l-22.1 9.2-38.7-101.9c47.9-35 64.8-100.3 34.5-152.8L474.3 16c-8-13.9-25.1-19.7-40-13.6L320 49.8 205.7 2.4c-14.9-6.2-32-.3-40 13.6L79.1 166.5C48.9 219 65.7 284.3 113.6 319.2L74.9 421.1l-22.1-9.2c-20.4-8.5-43.7 1.2-52.2 21.6-1.7 4.1.2 8.8 4.3 10.5l162.3 67.4c4.1 1.7 8.7-.2 10.4-4.3 8.4-20.4-1.2-43.8-21.6-52.3l-22.1-9.2L173.3 342c4.4.5 8.8 1.3 13.1 1.3 51.7 0 99.4-33.1 113.4-85.3l20.2-75.4 20.2 75.4c14 52.2 61.7 85.3 113.4 85.3 4.3 0 8.7-.8 13.1-1.3L506 445.6l-22.1 9.2c-20.4 8.5-30.1 31.9-21.6 52.3 1.7 4.1 6.4 6 10.4 4.3L635.1 444c4-1.7 6-6.3 4.3-10.4zM275.9 162.1l-112.1-46.5 36.5-63.4 94.5 39.2-18.9 70.7zm88.2 0l-18.9-70.7 94.5-39.2 36.5 63.4-112.1 46.5z"/></svg>`;
+  const compactIconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16M4 9.6h16M4 14.3h16M4 19h16" /></svg>`;
+  const normalIconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>`;
+  const warningIcon = `<svg width="20" height="20" viewBox="0 0 24 24" style="vertical-align: -2px; margin-right: 8px; filter: drop-shadow(0 0 5px rgba(255, 193, 7, 0.8));"><circle cx="12" cy="12" r="9" fill="#FFC107"/></svg>`;
+  const plusSvgIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`;
+  const removeSvgIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+  const checkSvgIcon = `<svg viewBox="0 0 24 24" width="14px" height="14px" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+  const lockIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="4"/><path d="M7 10V8a5 5 0 0 1 10 0v2"/></svg>`;
+  const banIconSvg = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/></svg>`;
+  const tagAddIconSvg = `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M8 2a.75.75 0 0 1 .75.75v4.5h4.5a.75.75 0 0 1 0 1.5h-4.5v4.5a.75.75 0 0 1-1.5 0v-4.5h-4.5a.75.75 0 0 1 0-1.5h4.5v-4.5A.75.75 0 0 1 8 2z"/></svg>`;
+  const tagRemoveIconSvg = `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M2.47 2.47a.75.75 0 0 1 1.06 0L8 6.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L9.06 8l4.47 4.47a.75.75 0 1 1-1.06 1.06L8 9.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L6.94 8 2.47 3.53a.75.75 0 0 1 0-1.06z"/></svg>`;
+  const viewSortArrowAscSvg = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 10 8 4l-6 6z"></path></svg>`;
+  const viewSortArrowDescSvg = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m14 6-6 6-6-6z"></path></svg>`;
+  const viewSortDotsSvg = `<svg class="sp-col-dots-svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><g class="sp-col-dots-group"><circle class="sp-col-dot sp-col-dot-1" cx="8" cy="3.5" r="1.45"></circle><circle class="sp-col-dot sp-col-dot-2" cx="8" cy="8" r="1.45"></circle><circle class="sp-col-dot sp-col-dot-3" cx="8" cy="12.5" r="1.45"></circle></g></svg><svg class="sp-col-abort-svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.47 2.47a.75.75 0 0 1 1.06 0L8 6.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L9.06 8l4.47 4.47a.75.75 0 1 1-1.06 1.06L8 9.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L6.94 8 2.47 3.53a.75.75 0 0 1 0-1.06z"></path></svg>`;
+  const alignLeftIconSvg = `<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="1.6" rx=".8"/><rect x="1.5" y="7.2" width="9" height="1.6" rx=".8"/><rect x="1.5" y="11.9" width="11.5" height="1.6" rx=".8"/></svg>`;
+  const alignCenterIconSvg = `<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="1.6" rx=".8"/><rect x="3.5" y="7.2" width="9" height="1.6" rx=".8"/><rect x="2.25" y="11.9" width="11.5" height="1.6" rx=".8"/></svg>`;
+  const alignRightIconSvg = `<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="1.6" rx=".8"/><rect x="5.5" y="7.2" width="9" height="1.6" rx=".8"/><rect x="3" y="11.9" width="11.5" height="1.6" rx=".8"/></svg>`;
+  const dragGripIconSvg = `<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.25"/><circle cx="10.5" cy="3.5" r="1.25"/><circle cx="5.5" cy="8" r="1.25"/><circle cx="10.5" cy="8" r="1.25"/><circle cx="5.5" cy="12.5" r="1.25"/><circle cx="10.5" cy="12.5" r="1.25"/></svg>`;
+  const eyeOffIconSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
+  const moveLeftIconSvg = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg>`;
+  const moveRightIconSvg = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>`;
+  
+  const VIBE_DEFS = [
+    { id: 'workout', label: 'Hype / Adrenaline', icon: flameSvg, color: '#D16666', desc: 'High energy, fast tempo, and a heavy beat to get your adrenaline pumping and keep you energized.', long_desc: 'Focuses on high energy, fast tempos, and strong rhythmic elements. Tracks with heavy beats and intense drops perfect for feeling unstoppable, powering through tasks, or intense exercise.' },
+    { id: 'party', label: 'Party / Dance', icon: partyIconSvg, color: '#D4B856', desc: 'Highly danceable, upbeat, and positive tracks perfectly picked to energize a room or boost your mood.', long_desc: 'Highly danceable and always upbeat tracks. Features high valence (happiness) and steady beats to keep the energy high and the vibes entirely positive.' },
+    { id: 'focus', label: 'Focus / Study', icon: focusIconSvg, color: '#9B5DE5', desc: 'Instrumental, calm, and steady background tracks designed to help you concentrate without distractions.', long_desc: 'Instrumental-heavy or low-speech tracks with steady, non-distracting energy. Avoids sudden loud changes to maintain a calm, focused environment.' },
+    { id: 'chill', label: 'Chill / Relax', icon: chillIconSvg, color: '#60B080', desc: 'Gentle, acoustic-leaning, and relaxed tracks creating a peaceful atmosphere to comfortably wind down to.', long_desc: 'Low energy, gentle, and relaxing tracks. Often features acoustic elements or soft synths with a positive, pleasant feel to help you comfortably wind down.' },
+    { id: 'drive', label: 'Late Night Drive', icon: driveIconSvg, color: '#6090C0', desc: 'Moderate energy with a steady, rhythmic beat perfect for long drives or night-time focus.', long_desc: 'Moderate, steady energy with a consistent beat. Perfectly balances focus and relaxation for long, late-night drives without being too intense.' },
+    { id: 'morning', label: 'Morning Coffee', icon: morningIconSvg, color: '#E28743', desc: 'Positive, mild-tempo, and warm acoustic-friendly vibes to gently lift your spirits.', long_desc: 'Mild-tempo, acoustic-friendly tracks with high valence. Creates a warm, positive, and gentle atmosphere to start your day off right or instantly lift your mood.' },
+    { id: 'gaming', label: 'Gaming / Cyber', icon: gamingIconSvg, color: '#00F0FF', desc: 'Fast-paced, electronic-heavy, and intense tracks built for highly competitive or immersive gaming sessions.', long_desc: 'Fast-paced, electronic-heavy, and immersive. Features high intensity and synthetic beats, built for competitive matches or deep cyber/sci-fi sessions.' },
+    { id: 'rainy', label: 'Rainy / Melancholy', icon: rainyIconSvg, color: '#4A6FA5', desc: 'Sad, slow-tempo, and moody tracks ideal for quiet, thoughtful moments or a grey day.', long_desc: 'Low energy combined with low valence. Moody, sad, and thoughtful tracks ideal for quiet moments or staying indoors on a rainy day.' },
+    { id: 'pregame', label: 'Festival / Anthem', icon: pregameIconSvg, color: '#F15BB5', desc: 'Very high energy and highly danceable tracks with massive drops designed to bring pure excitement.', long_desc: 'Very high energy and highly danceable. Build-up hype tracks with massive drops and driving beats designed to bring pure joy, excitement, and festival-level energy.' }
+  ];
+  
+  const likeMenuStatusLikedIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">${LIKE_BUTTON_ICON_LIKED}</svg>`;
+  const likeMenuStatusAlternateIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">${LIKE_BUTTON_ICON_ISRC_LIKED}</svg>`;
+  const likeMenuStatusWarningIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8.884 1.55a1.014 1.014 0 0 0-1.768 0l-6.87 11.9A1.015 1.015 0 0 0 1.13 15h13.74a1.015 1.015 0 0 0 .884-1.55l-6.87-11.9zM7.25 6a.75.75 0 0 1 1.5 0v3.5a.75.75 0 0 1-1.5 0V6zM8 13.1a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7z"/></svg>`;
+  const likeMenuStatusUnlikedIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">${LIKE_BUTTON_ICON_NOT_LIKED}</svg>`;
+  const likeMenuGoToAlbumIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm0 1.4a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 0 1 0-13.2zM8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM8 6.6a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z"></path></svg>`;
+  const likeMenuViewVersionsIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M 7 1.75 a 5.25 5.25 0 1 0 0 10.5 a 5.25 5.25 0 0 0 0 -10.5 M 0.25 7 a 6.75 6.75 0 1 1 12.096 4.12 l 3.184 3.185 a 0.75 0.75 0 1 1 -1.06 1.06 L 11.304 12.2 A 6.75 6.75 0 0 1 0.25 7"></path></svg>`;
+  const likeMenuCopyIsrcIconSvg = copyIconSVG;
+  const likeMenuUnlikeIconSvg = deleteJobIconSvg;
+  const spListenedCheckSvg = `<svg class="sp-listened-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4L6.4 11.6L12.8 4.8"/></svg>`;
+  const spListenedDotSvg = `<svg class="sp-listened-icon sp-listened-dot" width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="3.4"/></svg>`;
+  const spLangInstIconSvg = `<svg class="sp-lang-inst-icon" width="13" height="13" viewBox="-3 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.1.2a.9.9 0 0 0-.8-.1L6.2 4a.9.9 0 0 0-.7.9v12.8a3.7 3.4 0 1 0 1.9 2.9V7.7l9.2-3.2v9a3.7 3.4 0 1 0 1.9 2.9V.9a.9.9 0 0 0-.4-.7z"/></svg>`;
+  const toastInfoIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm3.15 5.45-3.7 3.7a.75.75 0 0 1-1.06 0L4.85 8.6a.75.75 0 1 1 1.06-1.06l1.01 1.01 3.17-3.17a.75.75 0 0 1 1.06 1.06z"/></svg>`;
+  const toastWarningIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.884 1.55a1.014 1.014 0 0 0-1.768 0l-6.87 11.9A1.015 1.015 0 0 0 1.13 15h13.74a1.015 1.015 0 0 0 .884-1.55l-6.87-11.9zM7.25 6a.75.75 0 0 1 1.5 0v3.5a.75.75 0 0 1-1.5 0V6zM8 13.1a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7z"/></svg>`;
+  const toastErrorIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm-.75 3.75a.75.75 0 0 1 1.5 0v3.5a.75.75 0 0 1-1.5 0v-3.5zM8 11.9a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8z"/></svg>`;
+  const toastPinIconSvg = `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.828.722a.5.5 0 0 1 .354.146l4.95 4.95a.5.5 0 0 1 0 .707c-.48.48-1.072.588-1.503.588-.177 0-.335-.018-.46-.039l-3.134 3.134a5.927 5.927 0 0 1 .16 1.013c.046.702-.032 1.687-.72 2.375a.5.5 0 0 1-.707 0l-2.829-2.828-3.182 3.182c-.195.195-1.219.902-1.414.707-.195-.195.512-1.22.707-1.414l3.182-3.182-2.828-2.829a.5.5 0 0 1 0-.707c.688-.688 1.673-.767 2.375-.72a5.922 5.922 0 0 1 1.013.16l3.134-3.133a2.772 2.772 0 0 1-.04-.461c0-.43.108-1.022.589-1.503a.5.5 0 0 1 .353-.146z"/></svg>`;
+  const toastBellOffIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+  const chatProfileIconSvg = `<svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor"><path d="M8 1.5a4 4 0 100 8 4 4 0 000-8zM2.5 5.5a5.5 5.5 0 1111 0 5.5 5.5 0 01-11 0zm12.8 9.35a.75.75 0 01-1.226.865A8.5 8.5 0 008 11.5a8.5 8.5 0 00-6.074 4.215.75.75 0 01-1.226-.865A10 10 0 018 10a10 10 0 017.3 4.85z"></path></svg>`;
+  const chatAttachIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 17V8a6 6 0 1 1 12 0v10a4 4 0 1 1-8 0V9a2 2 0 1 1 4 0v8"/></svg>`;
+  const chatFileIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>`;
+  const CHAT_BUBBLE_TAIL_MASK_URI = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 12'%3E%3Cpath d='M 9 0 L 0 0 C 4 0 9 8 9 12 Z'/%3E%3C/svg%3E";
+  const CHAT_REPLY_PLACEHOLDER_URI = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' width='30' height='30' style='background:%231e1e1e;'%3E%3C/svg%3E";
+  const chevronDown16Svg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>`;
+  const heartMiniSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-right:4px;flex-shrink:0;"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+  const chevronDownIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+  const langCaretIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+  const dragHandleIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm12-12a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></svg>`;
+  const manageColumnsIconSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>`;
+  const selectCaretIconSvg = `<svg viewBox="0 0 16 16"><path d="M3 6l5 5.5L13 6z"></path></svg>`;
+  
+  const ICON_PATHS = {
+    sortAsc: "M.998 8.81A.749.749 0 0 1 .47 7.53L7.99 0l7.522 7.53a.75.75 0 1 1-1.06 1.06L8.74 2.87v12.38a.75.75 0 1 1-1.498 0V2.87L1.528 8.59a.751.751 0 0 1-.53.22z",
+    sortDesc: "M.998 7.19A.749.749 0 0 0 .47 8.47L7.99 16l7.522-7.53a.75.75 0 1 0-1.06-1.06L8.74 13.13V.75a.75.75 0 1 0-1.498 0v12.38L1.528 7.41a.749.749 0 0 0-.53-.22z",
+    groupAlbum: "M4 6.1c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C4.76 4.5 5.04 4.5 5.6 4.5h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C10 5.26 10 5.54 10 6.1v2.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437c-.214.109-.494.109-1.054.109H5.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C4 9.74 4 9.46 4 8.9V6.1zm9-.1c0-.466 0-.699.076-.883a1 1 0 0 1 .541-.541c.184-.076.417-.076.883-.076h4c.466 0 .699 0 .883.076a1 1 0 0 1 .541.541C20 5.301 20 5.534 20 6s0 .699-.076.883a1 1 0 0 1-.541.541c-.184.076-.417.076-.883.076h-4c-.466 0-.699 0-.883-.076a1 1 0 0 1-.541-.541C13 6.699 13 6.466 13 6zm0 6c0-.466 0-.699.076-.883a1 1 0 0 1 .541-.541c.184-.076.417-.076.883-.076h4c.466 0 .699 0 .883.076a1 1 0 0 1 .541.541c.076.184.076.417.076.883s0 .699-.076.883a1 1 0 0 1-.541.541c-.184.076-.417.076-.883.076h-4c-.466 0-.699 0-.883-.076a1 1 0 0 1-.541-.541C13 12.699 13 12.466 13 12zm0 6c0-.466 0-.699.076-.883a1 1 0 0 1 .541-.541c.184-.076.417-.076.883-.076h4c.466 0 .699 0 .883.076a1 1 0 0 1 .541.541c.076.184.076.417.076.883s0 .699-.076.883a1 1 0 0 1-.541.541c-.184.076-.417.076-.883.076h-4c-.466 0-.699 0-.883-.076a1 1 0 0 1-.541-.541C13 18.699 13 18.466 13 18zm-9-2.9c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C4.76 13.5 5.04 13.5 5.6 13.5h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C10 14.26 10 14.54 10 15.1v2.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437c-.214.109-.494.109-1.054.109H5.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C4 18.74 4 18.46 4 17.9v-2.8z",
+    ungroupList: "M8 6L21 6.00078M8 12L21 12.0008M8 18L21 18.0007M3 6.5H4V5.5H3V6.5ZM3 12.5H4V11.5H3V12.5ZM3 18.5H4V17.5H3V18.5Z",
+    subMenuArrow: "M6 14l6-6-6-6v12z"
+  };
+  
+  function getSortArrowSvg(reverse) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("width", "14px");
+    svg.setAttribute("height", "14px");
+    svg.style.fill = 'currentColor';
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", reverse ? ICON_PATHS.sortAsc : ICON_PATHS.sortDesc);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function getGroupingIconSvg(isGrouped) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "16px");
+    svg.setAttribute("height", "16px");
+    svg.style.fill = 'none';
+    svg.style.stroke = isGrouped ? 'var(--sp-menu-accent, #1ed760)' : 'currentColor';
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("fill", "none");
+    path.setAttribute("d", isGrouped ? ICON_PATHS.groupAlbum : ICON_PATHS.ungroupList);
+    svg.appendChild(path);
+    return svg;
+  }
 
   const GENRE_ALIASES_RAW = {
     "r&b": ["r&b","rnb","r and b","r n b","rhythm and blues","rhythm & blues","r&b's","rnb's","r & b","r'n'b","r-n-b","rythm and blues","rythym and blues","rhythm n blues","randb"],
@@ -1824,8 +2170,6 @@
     "burkina faso": ["burkina faso", "burkinabe"],
     "cape verde": ["cape verde", "cabo verde", "cape verdean"]
   };
-
-  const mainGenres = Object.keys(GENRE_MAPPINGS);
 
   const VARIANT_TO_MAIN_GENRE_MAP = {};
   const VARIANT_TO_MAIN_COUNTRY_MAP = {};
@@ -4338,443 +4682,6 @@
       NORMALIZED_MUSIC_MODEL_MAP[getNormalizedGenreKey(folded)] = v;
   }
 
-  const shoutboxCache = new Map();
-  const lfmDetailsCache = new Map();
-  const spotifyImageCache = new Map();
-  const dominantColorCache = new Map();
-  const dominantColorInFlight = new Map();
-  let cachedNativeMenuStyles = null;
-  let lastThemeFingerprint = '';
-  let cachedLikedSongs = null;
-  let cachedLikedSongsTimestamp = 0;
-  let activeLikedSongsPromise = null;
-  let activeLikedUriSet = null;
-  let activeLikedIsrcSet = null;
-  const CACHE_EXPIRE_LIKED_SONGS = 2 * 60 * 1000;
-
-  let cachedTasteProfile = null;
-  let cachedTasteProfileTimestamp = 0;
-  const TASTE_PROFILE_VERSION = "8";
-  const TASTE_PROFILE_UPDATE_INTERVAL = 24 * 60 * 60 * 1000;
-  const TASTE_PROFILE_FULL_REBUILD_INTERVAL = 30 * 24 * 60 * 60 * 1000;
-  let isBuildingTasteProfile = false;
-  let isColdBuildingTasteProfile = false;
-  let tasteProfileBuildStatus = '';
-  let activeTasteProfilePromise = null;
-  let tasteProfileFailCooldownUntil = 0;
-  const tasteProfileProgressListeners = new Set();
-  let tasteMatchColdController = null;
-
-  let notificationHistoryCache = [];
-  const MAX_NOTIFICATION_HISTORY = 100;
-
-  const CACHE_EXPIRE_PLAYCOUNTS = 1 * 60 * 60 * 1000;
-  const CACHE_EXPIRE_PERSONAL_SCROBBLES = 30 * 60 * 1000;
-  const CACHE_EXPIRE_GLOBAL_SCROBBLES = 2 * 24 * 60 * 60 * 1000; 
-  const CACHE_EXPIRE_RELEASE_DATE = null;
-  const CACHE_EXPIRE_AI_DATA = null;
-  const CACHE_EXPIRE_PALETTE = null;
-  const CACHE_EXPIRE_METADATA = 24 * 60 * 60 * 1000; 
-  const CACHE_EXPIRE_ARTIST_LISTENERS = 1 * 60 * 60 * 1000;
-  const CACHE_EXPIRE_GENRES = 7 * 24 * 60 * 60 * 1000;
-  const CACHE_EXPIRE_EVERYNOISE = null;
-  const CACHE_EXPIRE_SHOUTBOX = 60 * 60 * 1000;
-  const CACHE_EXPIRE_MODAL_ASSETS = 60 * 60 * 1000;
-  const CACHE_EXPIRE_LFM_DETAILS = 30 * 1000;
-
-  const GATEWAY_URL = "https://gateway.niko2nio2.workers.dev/?url=";
-  const LFM_SHOUTBOX_GATEWAY_URL = "https://shoutbox.niko2nio2.workers.dev/";
-  const TURSO_GATEWAY_URL = "https://turso-genre-proxy.niko2nio2.workers.dev";
-  const EVERYNOISE_GATEWAY_URL = "https://everynoise.niko2nio2.workers.dev/api/";
-  const DEEZER_GATEWAY_URL = "https://deezer-proxy.hunqo.workers.dev/?url=";
-  const DEEZER_GATEWAY_URL_2 = "https://deezer-proxy-2.hoeci.workers.dev/?url=";
-  const DEEZER_GATEWAY_URL_3 = "https://deezer-proxy-3.spaceman-0e6.workers.dev/?url=";
-  const STATS_URL = "https://sp-stats.niko2nio2.workers.dev";
-  const TOKEN_SP_PROXY_URL = "https://sp-token-proxy.niko2nio2.workers.dev"; 
-  const CHAT_API_URL = "https://sort-play-chat.niko2nio2.workers.dev";
-  const ALLMUSIC_RELAY_URL = "https://vercel-allmusic-relay.vercel.app/";
-  const AI_PICK_PROXY_URL = "https://sp-pick.niko2nio2.workers.dev";
-
-  const GRAPHQL_DEFINITIONS = {
-    queryArtistDiscographyAll: {
-      name: "queryArtistDiscographyAll",
-      operation: "query",
-      sha256Hash: "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599",
-      value: null
-    },
-    queryArtistAppearsOn: {
-      name: "queryArtistAppearsOn",
-      operation: "query",
-      sha256Hash: "9a4bb7a20d6720fe52d7b47bc001cfa91940ddf5e7113761460b4a288d18a4c1",
-      value: null
-    },
-    queryArtistOverview: {
-      name: "queryArtistOverview",
-      operation: "query",
-      sha256Hash: "7bdc7185c219898c7a2b659cfff2f8ce066dd2d9a97f8b7c4bde92ccfec28310",
-      value: null
-    },
-    searchTracks: {
-      name: "searchTracks",
-      operation: "query",
-      sha256Hash: "59ee4a659c32e9ad894a71308207594a65ba67bb6b632b183abe97303a51fa55",
-      value: null
-    },
-    searchDesktop: {
-      name: "searchDesktop",
-      operation: "query",
-      sha256Hash: "db61238974d27839a136c9dc02bfdbe3fab7635f21cf85976ebff9a1ee281345",
-      value: null
-    },
-    userTopContent: {
-      name: "userTopContent",
-      operation: "query",
-      sha256Hash: "49ee15704de4a7fdeac65a02db20604aa11e46f02e809c55d9a89f6db9754356",
-      value: null
-    },
-    queryArtistRelated: {
-      name: "queryArtistRelated",
-      operation: "query",
-      sha256Hash: "3d031d6cb22a2aa7c8d203d49b49df731f58b1e2799cc38d9876d58771aa66f3",
-      value: null
-    },
-    fetchExtractedColorForPlaylistEntity: {
-      name: "fetchExtractedColorForPlaylistEntity",
-      operation: "query",
-      sha256Hash: "b2d6d99fb6237952dfa6638385f9c6085f1b1fb9d0468753ca6ad98ff45adc6f",
-      value: null
-    },
-    fetchExtractedColorForAlbumEntity: {
-      name: "fetchExtractedColorForAlbumEntity",
-      operation: "query",
-      sha256Hash: "b2d6d99fb6237952dfa6638385f9c6085f1b1fb9d0468753ca6ad98ff45adc6f",
-      value: null
-    },
-    fetchExtractedColorForArtistEntity: {
-      name: "fetchExtractedColorForArtistEntity",
-      operation: "query",
-      sha256Hash: "b2d6d99fb6237952dfa6638385f9c6085f1b1fb9d0468753ca6ad98ff45adc6f",
-      value: null
-    },
-    getAlbum: {
-      name: "getAlbum",
-      operation: "query",
-      sha256Hash: "6a74b456cd1735c9193d9e8ec8cc5184cad7ce13572210315229db3975964361",
-      value: null
-    },
-    queryAlbumTracks: {
-      name: "queryAlbumTracks",
-      operation: "query",
-      sha256Hash: "6a74b456cd1735c9193d9e8ec8cc5184cad7ce13572210315229db3975964361",
-      value: null
-    },
-    getTrack: {
-      name: "getTrack",
-      operation: "query",
-      sha256Hash: "a8ef9e9f02b836feb0da3003c31dbb30decc6f4b473ef89ca88c882386d668de",
-      value: null
-    },
-    decorateContextTracks: {
-      name: "decorateContextTracks",
-      operation: "query",
-      sha256Hash: "383de00240775c39a6afe0b1055dc562b2a3930894201f9762f3fc32a74971c7",
-      value: null
-    },
-    similarAlbumsBasedOnThisTrack: {
-      name: "similarAlbumsBasedOnThisTrack",
-      operation: "query",
-      sha256Hash: "1d1f93a737498adca2c892c73af87fc0b052afe4e1a33c989540c32413dfae17",
-      value: null
-    }
-  };
-
-  GraphQL.Definitions = GraphQL.Definitions || {};
-  for (const [key, def] of Object.entries(GRAPHQL_DEFINITIONS)) {
-    if (!GraphQL.Definitions[key]) {
-      GraphQL.Definitions[key] = def;
-    }
-  }
-  
-  const DEVELOPER_HAS_SPOTIFY_PREMIUM = false;
-  const SPOTIFY_TRACK_GENRES_WORKING = true;
-  
-  async function get_S_Client_Token() {
-      if (!DEVELOPER_HAS_SPOTIFY_PREMIUM) return null;
-
-      if (s_Access_Token && Date.now() < s_Token_Exp) {
-          return s_Access_Token;
-      }
-
-      try {
-          const response = await fetch(TOKEN_SP_PROXY_URL);
-
-          if (!response.ok) {
-              console.error("[Sort-Play] Token Proxy failed:", response.status);
-              return null;
-          }
-
-          const data = await response.json();
-          if (data.access_token) {
-              s_Access_Token = data.access_token;
-              s_Token_Exp = Date.now() + (data.expires_in * 1000) - 60000;
-              return s_Access_Token;
-          } else {
-              console.error("[Sort-Play] Invalid response from Token Proxy");
-              return null;
-          }
-
-      } catch (e) {
-          console.error("[Sort-Play] Network error contacting Token Proxy:", e);
-          return null;
-      }
-  }
-
-  const genreSeparatorOptions = [
-    { value: ',', text: ',' }, { value: '•', text: '•' }, { value: '|', text: '|' }, 
-    { value: '-', text: '-' }, { value: '–', text: '–' }, { value: '/', text: '/' }, 
-    { value: '·', text: '·' }, { value: '+', text: '+' }, { value: '~', text: '~' }, 
-    { value: ' ', text: 'ㅤ' }
-  ];
-  
-  const npSeparatorOptions = [
-      { value: '•', text: '•' }, { value: '●', text: '●' }, { value: '▪', text: '▪' }, { value: '■', text: '■' },
-      { value: '▢', text: '▢' }, { value: '|', text: '|' }, { value: '❚', text: '❚' }, { value: '-', text: '-' },
-      { value: '–', text: '–' }, { value: '—', text: '—' }, { value: '/', text: '/' }, { value: '//', text: '//' },
-      { value: '〢', text: '〢' }, { value: '::', text: '::' }, { value: '≡', text: '≡' }, { value: '►', text: '►' },
-      { value: '▸', text: '▸' }, { value: '➔', text: '➔' }, { value: '◆', text: '◆' }, { value: '✦', text: '✦' },
-      { value: '★', text: '★' }, { value: '✶', text: '✶' }, { value: '✵', text: '✵' }, { value: '✳', text: '✳' },
-      { value: '♪', text: '♪' }, { value: '✕', text: '✕' }, { value: '╳', text: '╳' }, { value: ' ', text: 'ㅤ' }
-  ];
-  
-  const CF_DEFAULT_COLUMN_LAYOUT = [
-    { id: "index", label: "#", locked: true, visible: true },
-    { id: "titleArtist", label: "Title / Artist", locked: true, visible: true },
-    { id: "albumName", label: "Album", locked: false, visible: true },
-    { id: "albumTypeFormatted", label: "Album Type", locked: false, visible: false },
-    { id: "releaseDate", label: "Rel-Date", locked: false, visible: true },
-    { id: "addedAt", label: "Date Added", locked: false, visible: false },
-    { id: "durationMs", label: "Duration", locked: false, visible: true },
-    { id: "playCount", label: "Plays", locked: false, visible: true },
-    { id: "popularity", label: "Popularity", locked: false, visible: true },
-    { id: "scrobbles", label: "Scrobbles", locked: false, visible: false },
-    { id: "personalScrobbles", label: "My Scrobbles", locked: false, visible: false },
-    { id: "likedStr", label: "Liked", locked: false, visible: false },
-    { id: "trashedStr", label: "Trashed", locked: false, visible: false },
-    { id: "explicitStr", label: "Explicit", locked: false, visible: false },
-    { id: "languageFormatted", label: "Language", locked: false, visible: false },
-    { id: "features.tempo", label: "Tempo", locked: false, visible: false },
-    { id: "features.key", label: "Key", locked: false, visible: false },
-    { id: "features.energy", label: "Energy", locked: false, visible: false },
-    { id: "features.danceability", label: "Danceability", locked: false, visible: false },
-    { id: "features.valence", label: "Valence", locked: false, visible: false },
-    { id: "features.acousticness", label: "Acousticness", locked: false, visible: false },
-    { id: "features.instrumentalness", label: "Instrumentalness", locked: false, visible: false },
-    { id: "features.speechiness", label: "Speechiness", locked: false, visible: false },
-    { id: "features.liveness", label: "Liveness", locked: false, visible: false },
-    { id: "features.loudness", label: "Loudness", locked: false, visible: false },
-    { id: "actions", label: "Filter", locked: true, visible: true }
-  ];
-
-  const settingsSvg = `<svg viewBox="0 0 256 256"><path d="M244.1,105.9c-0.4-2.9-2.6-5.5-5.6-6.3c-10.7-3.3-19.9-10.7-25.8-20.7c-5.9-10.4-7.8-21.4-5.2-32.9c0.7-2.9-0.4-6.3-2.6-8.1c-11.4-9.9-24-17-37.7-21.8c-2.9-0.7-5.9,0-8.1,1.9c-8.5,7.8-19.5,12.2-31,12.2s-22.5-4.4-31-12.2c-2.2-2.2-5.2-2.6-8.1-1.9C75.3,20.6,62.8,28,51.3,38c-2.2,2.2-3.3,5.2-2.6,8.1c2.6,11.1,0.7,22.5-5.2,32.9c-5.9,10-14.8,17.4-26.2,21c-2.9,0.7-5.2,3.3-5.5,6.3c-1.1,8.1-1.9,15.1-1.9,21.8c0,7,0.4,13.7,1.9,21.8c0.4,3,2.6,5.2,5.5,6.3c11.1,3.7,20.3,11.1,26.2,21.1c5.9,10,7.8,21.8,5.2,32.5c-0.7,2.9,0.4,6.3,2.6,8.1c11.4,10,24,17,37.7,21.8c0.7,0.4,1.9,0.4,2.6,0.4c1.9,0,4-0.7,4.8-1.9c8.5-7.7,19.6-12.2,31-12.2s22.5,4.4,31,12.2c2.2,1.9,5.5,2.6,8.5,1.5c14.4-5.2,26.9-12.6,37.7-21.8c2.2-2.2,3.3-5.2,2.6-8.1c-2.6-11.1-0.7-22.5,5.2-32.9c5.9-10,14.8-17.4,26.2-21c3-0.7,5.2-3.3,5.6-6.3c1.1-8.1,1.9-15.2,1.9-21.8C246,120.7,245.6,114,244.1,105.9z M127.8,174.9c-25.4,0-46-20.6-46-46c0-25.4,20.6-46,46-46s46,20.6,46,46C173.8,154.2,153.2,174.9,127.8,174.9z"/></svg>`;
-  const sortIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path d="M13 12H21M13 8H21M13 16H21M6 7V17M6 17L3 14M6 17L9 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const quickFiltersIconSvg = `<svg width="22px" height="21px" viewBox="0 0 24 24" fill="none"><path d="M21 6H19M21 12H16M21 18H16M7 20V13.5612C7 13.3532 7 13.2492 6.97958 13.1497C6.96147 13.0615 6.93151 12.9761 6.89052 12.8958C6.84431 12.8054 6.77934 12.7242 6.64939 12.5617L3.35061 8.43826C3.22066 8.27583 3.15569 8.19461 3.10948 8.10417C3.06849 8.02393 3.03853 7.93852 3.02042 7.85026C3 7.75078 3 7.64677 3 7.43875V5.6C3 5.03995 3 4.75992 3.10899 4.54601C3.20487 4.35785 3.35785 4.20487 3.54601 4.10899C3.75992 4 4.03995 4 4.6 4H13.4C13.9601 4 14.2401 4 14.454 4.10899C14.6422 4.20487 14.7951 4.35785 14.891 4.54601C15 4.75992 15 5.03995 15 5.6V7.43875C15 7.64677 15 7.75078 14.9796 7.85026C14.9615 7.93852 14.9315 8.02393 14.8905 8.10417C14.8443 8.19461 14.7793 8.27583 14.6494 8.43826L11.3506 12.5617C11.2207 12.7242 11.1557 12.8054 11.1095 12.8958C11.0685 12.9761 11.0385 13.0615 11.0204 13.1497C11 13.2492 11 13.3532 11 13.5612V17L7 20Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
-  const createPlaylistIconSvg = `<svg width="22px" height="21px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M16 5V18M16 18C16 19.1046 14.6569 20 13 20C11.3431 20 10 19.1046 10 18C10 16.8954 11.3431 16 13 16C14.6569 16 16 16.8954 16 18ZM4 5H12M4 9H12M4 13H8M16 4L20 3V7L16 8V4Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const dynamicPlaylistIconSvg = `<svg width="22px" height="21px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M5.06152 12C5.55362 8.05369 8.92001 5 12.9996 5C17.4179 5 20.9996 8.58172 20.9996 13C20.9996 17.4183 17.4179 21 12.9996 21H8M13 13V9M11 3H15M3 15H8M5 18H10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const genreFilterIconSvg = `<svg width="22px" height="21px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M20 20L18.2678 18.2678M18.2678 18.2678C18.7202 17.8154 19 17.1904 19 16.5C19 15.1193 17.8807 14 16.5 14C15.1193 14 14 15.1193 14 16.5C14 17.8807 15.1193 19 16.5 19C17.1904 19 17.8154 18.7202 18.2678 18.2678ZM15.6 10H18.4C18.9601 10 19.2401 10 19.454 9.89101C19.6422 9.79513 19.7951 9.64215 19.891 9.45399C20 9.24008 20 8.96005 20 8.4V5.6C20 5.03995 20 4.75992 19.891 4.54601C19.7951 4.35785 19.6422 4.20487 19.454 4.10899C19.2401 4 18.9601 4 18.4 4H15.6C15.0399 4 14.7599 4 14.546 4.10899C14.3578 4.20487 14.2049 4.35785 14.109 4.54601C14 4.75992 14 5.03995 14 5.6V8.4C14 8.96005 14 9.24008 14.109 9.45399C14.2049 9.64215 14.3578 9.79513 14.546 9.89101C14.7599 10 15.0399 10 15.6 10ZM5.6 10H8.4C8.96005 10 9.24008 10 9.45399 9.89101C9.64215 9.79513 9.79513 9.64215 9.89101 9.45399C10 9.24008 10 8.96005 10 8.4V5.6C10 5.03995 10 4.75992 9.89101 4.54601C9.79513 4.35785 9.64215 4.20487 9.45399 4.10899C9.24008 4 8.96005 4 8.4 4H5.6C5.03995 4 4.75992 4 4.54601 4.10899C4.35785 4.20487 4.20487 4.35785 4.10899 4.54601C4 4.75992 4 5.03995 4 5.6V8.4C4 8.96005 4 9.24008 4.10899 9.45399C4.20487 9.64215 4.35785 9.79513 4.54601 9.89101C4.75992 10 5.03995 10 5.6 10ZM5.6 20H8.4C8.96005 20 9.24008 20 9.45399 19.891C9.64215 19.7951 9.79513 19.6422 9.89101 19.454C10 19.2401 10 18.9601 10 18.4V15.6C10 15.0399 10 14.7599 9.89101 14.546C9.79513 14.3578 9.64215 14.2049 9.45399 14.109C9.24008 14 8.96005 14 8.4 14H5.6C5.03995 14 4.75992 14 4.54601 14.109C4.35785 14.2049 4.20487 14.3578 4.10899 14.546C4 14.7599 4 15.0399 4 15.6V18.4C4 18.9601 4 19.2401 4.10899 19.454C4.20487 19.6422 4.35785 19.7951 4.54601 19.891C4.75992 20 5.03995 20 5.6 20Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const customFilterIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M7 9H17M7 15H17M15 13V17M9 7V11M7.2 20H16.8C17.9201 20 18.4802 20 18.908 19.782C19.2843 19.5903 19.5903 19.2843 19.782 18.908C20 18.4802 20 17.9201 20 16.8V7.2C20 6.0799 20 5.51984 19.782 5.09202C19.5903 4.71569 19.2843 4.40973 18.908 4.21799C18.4802 4 17.9201 4 16.8 4H7.2C6.0799 4 5.51984 4 5.09202 4.21799C4.71569 4.40973 4.40973 4.71569 4.21799 5.09202C4 5.51984 4 6.07989 4 7.2V16.8C4 17.9201 4 18.4802 4.21799 18.908C4.40973 19.2843 4.71569 19.5903 5.09202 19.782C5.51984 20 6.07989 20 7.2 20Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const aiPickIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M12 3L14.0357 8.16153C14.2236 8.63799 14.3175 8.87622 14.4614 9.0771C14.5889 9.25516 14.7448 9.41106 14.9229 9.53859C15.1238 9.68245 15.362 9.77641 15.8385 9.96432L21 12L15.8385 14.0357C15.362 14.2236 15.1238 14.3175 14.9229 14.4614C14.7448 14.5889 14.5889 14.7448 14.4614 14.9229C14.3175 15.1238 14.2236 15.362 14.0357 15.8385L12 21L9.96432 15.8385C9.77641 15.362 9.68245 15.1238 9.53859 14.9229C9.41106 14.7448 9.25516 14.5889 9.0771 14.4614C8.87622 14.3175 8.63799 14.2236 8.16153 14.0357L3 12L8.16153 9.96432C8.63799 9.77641 8.87622 9.68245 9.0771 9.53859C9.25516 9.41106 9.41106 9.25516 9.53859 9.0771C9.68245 8.87622 9.77641 8.63799 9.96432 8.16153L12 3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const analyzeIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M3 12H7L9 19L12 5L15 17L17 12H21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const shuffleIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M18 4L21 7M21 7L18 10M21 7H17C16.0707 7 15.606 7 15.2196 7.07686C13.6329 7.39249 12.3925 8.63288 12.0769 10.2196C12 10.606 12 11.0707 12 12C12 12.9293 12 13.394 11.9231 13.7804C11.6075 15.3671 10.3671 16.6075 8.78036 16.9231C8.39397 17 7.92931 17 7 17H3M18 20L21 17M21 17L18 14M21 17H17C16.0707 17 15.606 17 15.2196 16.9231C15.1457 16.9084 15.0724 16.8917 15 16.873M3 7H7C7.92931 7 8.39397 7 8.78036 7.07686C8.85435 7.09158 8.92758 7.1083 9 7.12698" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const convertToSpotifyIconSvg = `<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none"><path fill="none" d="M12 9.5V15.5M9 12.5H15M8.4 19C5.41766 19 3 16.6044 3 13.6493C3 11.2001 4.8 8.9375 7.5 8.5C8.34694 6.48637 10.3514 5 12.6893 5C15.684 5 18.1317 7.32251 18.3 10.25C19.8893 10.9449 21 12.6503 21 14.4969C21 16.9839 18.9853 19 16.5 19L8.4 19Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const settingsIconSvg = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM12.9 3.06C12.7 3 12.47 3 12 3s-.7 0-.9.06c-.31.09-.57.27-.77.52-.13.16-.21.38-.39.81-.25.62-.94.94-1.57.73l-.57-.19c-.4-.14-.6-.2-.8-.22-.29-.02-.58.05-.83.2-.18.1-.33.25-.63.55-.32.32-.48.48-.58.66-.15.27-.21.58-.18.89.02.21.1.42.27.84.27.66 0 1.41-.6 1.77l-.28.17c-.42.25-.63.38-.79.55-.14.16-.24.34-.3.54-.07.22-.07.47-.07.97 0 .59 0 .89.09 1.14.09.22.22.42.4.58.2.18.47.29 1.02.51.55.22.84.83.65 1.4l-.22.65c-.15.44-.22.67-.23.89-.01.26.05.52.18.75.1.2.27.36.6.7.33.33.5.5.69.6.23.13.49.19.76.18.22-.01.44-.08.89-.23l.52-.17c.64-.21 1.33.11 1.58.73.17.43.26.65.39.81.2.25.46.43.77.52.2.06.43.06.9.06s.7 0 .9-.06c.31-.09.57-.27.77-.52.13-.16.21-.38.39-.81.25-.62.94-.94 1.57-.73l.53.17c.44.15.67.22.89.23.26.01.52-.05.75-.18.2-.1.37-.27.7-.6.33-.33.5-.5.6-.7.13-.23.19-.49.18-.76-.01-.22-.08-.44-.23-.89l-.21-.65c-.19-.57.09-1.18.65-1.4.55-.22.82-.33 1.02-.51.18-.16.31-.36.4-.58.09-.25.09-.55.09-1.14 0-.5 0-.75-.07-.97-.06-.2-.17-.38-.3-.54-.16-.17-.37-.3-.79-.55l-.28-.17c-.6-.36-.86-1.11-.59-1.77.17-.42.25-.63.27-.84.03-.31-.03-.62-.18-.89-.1-.18-.26-.34-.58-.66-.3-.3-.45-.45-.63-.55-.25-.15-.54-.22-.83-.2-.2.01-.4.08-.8.22l-.57.19c-.63.21-1.32-.11-1.57-.73-.18-.43-.26-.65-.39-.81-.2-.25-.46-.43-.77-.52-.21-.06-.44-.06-.91-.06Z"/></svg>`;
-  const infoIconSvg = `<svg width="14px" height="14px" viewBox="0 0 24 24" fill="none" style="margin-left: 2px; margin-bottom: 4px; vertical-align: middle; cursor: help; color: #888; opacity: 0.8;"><path d="M12 8H12.01M12 11V16M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const barChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>`;
-  const hexbinChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l4.5 2.6v5.2L12 12.4l-4.5-2.6V4.6z"/><path d="M7.5 10l-4.5 2.6v5.2L7.5 20.4l4.5-2.6V12.6"/><path d="M16.5 10l4.5 2.6v5.2L16.5 20.4l-4.5-2.6"/></svg>`;
-  const eraChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="4" height="8"></rect><rect x="7" y="8" width="10" height="8"></rect><rect x="17" y="8" width="4" height="8"></rect></svg>`;
-  const gridChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>`;
-  const listChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>`;
-  const donutChartIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>`;
-  const liveChatIconSVG = `<svg width="24px" height="24px" viewBox="0 0 24 24" fill="none"><path d="M19.4003 18C19.7837 17.2499 20 16.4002 20 15.5C20 12.4624 17.5376 10 14.5 10C11.4624 10 9 12.4624 9 15.5C9 18.5376 11.4624 21 14.5 21L21 21C21 21 20 20 19.4143 18.0292M18.85 12C18.9484 11.5153 19 11.0137 19 10.5C19 6.35786 15.6421 3 11.5 3C7.35786 3 4 6.35786 4 10.5C4 11.3766 4.15039 12.2181 4.42676 13C5.50098 16.0117 3 18 3 18H9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const coffeeIconSVG = `<svg width="24px" height="24px" viewBox="0 0 24 24" fill="none"><path d="M18.5 7H19C19.4647 7 19.697 7 19.8902 7.03843C20.6836 7.19624 21.3038 7.81644 21.4616 8.60982C21.5 8.80302 21.5 9.03535 21.5 9.5C21.5 9.96465 21.5 10.197 21.4616 10.3902C21.3038 11.1836 20.6836 11.8038 19.8902 11.9616C19.697 12 19.4647 12 19 12H18.5M3 20H21M12 17C10.6055 17 9.90821 17 9.33277 16.8619C7.50453 16.4229 6.07707 14.9955 5.63815 13.1672C5.5 12.5918 5.5 11.8945 5.5 10.5L5.5 7.2C5.5 6.0799 5.5 5.51984 5.71799 5.09202C5.90973 4.7157 6.21569 4.40974 6.59202 4.21799C7.01984 4 7.57989 4 8.7 4L15.3 4C16.4201 4 16.9802 4 17.408 4.21799C17.7843 4.40973 18.0903 4.71569 18.282 5.09202C18.5 5.51984 18.5 6.07989 18.5 7.2V10.5C18.5 11.8945 18.5 12.5918 18.3619 13.1672C17.9229 14.9955 16.4955 16.4229 14.6672 16.8619C14.0918 17 13.3945 17 12 17Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const githubIconSvg = `<svg viewBox="-9 -10 116 116" fill="currentColor"><path d="M41.4395 69.3848C28.8066 67.8535 19.9062 58.7617 19.9062 46.9902C19.9062 42.2051 21.6289 37.0371 24.5 33.5918C23.2559 30.4336 23.4473 23.7344 24.8828 20.959C28.7109 20.4805 33.8789 22.4902 36.9414 25.2656C40.5781 24.1172 44.4062 23.543 49.0957 23.543C53.7852 23.543 57.6133 24.1172 61.0586 25.1699C64.0254 22.4902 69.2891 20.4805 73.1172 20.959C74.457 23.543 74.6484 30.2422 73.4043 33.4961C76.4668 37.1328 78.0937 42.0137 78.0937 46.9902C78.0937 58.7617 69.1934 67.6621 56.3691 69.2891C59.623 71.3945 61.8242 75.9883 61.8242 81.252L61.8242 91.2051C61.8242 94.0762 64.2168 95.7031 67.0879 94.5547C84.4102 87.9512 98 70.6289 98 49.1914C98 22.1074 75.9883 0 48.9043 0C21.8203 0 0 22.1074 0 49.1914C0 70.4375 13.4941 88.0469 31.6777 94.6504C34.2617 95.6074 36.75 93.8848 36.75 91.3008L36.75 83.6445C35.4102 84.2188 33.6875 84.6016 32.1562 84.6016C25.8398 84.6016 22.1074 81.1563 19.4277 74.7441C18.375 72.1602 17.2266 70.6289 15.0254 70.3418C13.877 70.2461 13.4941 69.7676 13.4941 69.1934C13.4941 68.0449 15.4082 67.1836 17.3223 67.1836C20.0977 67.1836 22.4902 68.9063 24.9785 72.4473C26.8926 75.2227 28.9023 76.4668 31.2949 76.4668C33.6875 76.4668 35.2187 75.6055 37.4199 73.4043C39.0469 71.7773 40.291 70.3418 41.4395 69.3848Z"/></svg>`;
-  const copyIconSVG = `<svg width="16px" height="16px" viewBox="0 0 20 20" fill="none"><path fill="currentColor" fill-rule="evenodd" d="M4 2a2 2 0 00-2 2v9a2 2 0 002 2h2v2a2 2 0 002 2h9a2 2 0 002-2V8a2 2 0 00-2-2h-2V4a2 2 0 00-2-2H4zm9 4V4H4v9h2V8a2 2 0 012-2h5zM8 8h9v9H8V8z"/></svg>`;
-  const arrowRightIconSVG = `<svg width="24px" height="24px" viewBox="0 0 24 24" fill="none"><path d="M13.2328 16.4569C12.9328 16.7426 12.9212 17.2173 13.2069 17.5172C13.4926 17.8172 13.9673 17.8288 14.2672 17.5431L13.2328 16.4569ZM19.5172 12.5431C19.8172 12.2574 19.8288 11.7827 19.5431 11.4828C19.2574 11.1828 18.7827 11.1712 18.4828 11.4569L19.5172 12.5431ZM18.4828 12.5431C18.7827 12.8288 19.2574 12.8172 19.5431 12.5172C19.8288 12.2173 19.8172 11.7426 19.5172 11.4569L18.4828 12.5431ZM14.2672 6.4569C13.9673 6.17123 13.4926 6.18281 13.2069 6.48276C12.9212 6.78271 12.9328 7.25744 13.2328 7.5431L14.2672 6.4569ZM19 12.75C19.4142 12.75 19.75 12.4142 19.75 12C19.75 11.5858 19.4142 11.25 19 11.25V12.75ZM5 11.25C4.58579 11.25 4.25 11.5858 4.25 12C4.25 12.4142 4.58579 12.75 5 12.75V11.25ZM14.2672 17.5431L19.5172 12.5431L18.4828 11.4569L13.2328 16.4569L14.2672 17.5431ZM19.5172 11.4569L14.2672 6.4569L13.2328 7.5431L18.4828 12.5431L19.5172 11.4569ZM19 11.25L5 11.25V12.75L19 12.75V11.25Z" fill="currentColor"/></svg>`;
-  const libraryIconSVG = `<svg width="20px" height="20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>`;
-  const trashIconSVG = `<svg width="16px" height="16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
-  const penIconSvg = `<svg width="16px" height="16px" viewBox="0 0 18 18" fill="currentColor"><path d="M2.25,12.9378906 L2.25,15.75 L5.06210943,15.75 L13.3559575,7.45615192 L10.5438481,4.64404249 L2.25,12.9378906 L2.25,12.9378906 L2.25,12.9378906 Z M15.5306555,5.28145396 C15.8231148,4.98899458 15.8231148,4.5165602 15.5306555,4.22410082 L13.7758992,2.46934454 C13.4834398,2.17688515 13.0110054,2.17688515 12.718546,2.46934454 L11.3462366,3.84165394 L14.1583461,6.65376337 L15.5306555,5.28145396 L15.5306555,5.28145396 L15.5306555,5.28145396 Z"></path></svg>`;
-  const removeIconSVG = `<svg class="remove-icon" viewBox="0 0 1024 1024"><path d="M982.032787 847.737705L637.901639 503.606557l327.344263-327.344262c33.57377-33.57377 33.57377-83.934426 0-117.508197s-83.934426-33.57377-117.508197 0L520.393443 386.098361 176.262295 50.360656C142.688525 16.786885 92.327869 16.786885 58.754098 50.360656 25.180328 83.934426 25.180328 134.295082 58.754098 167.868852l344.131148 335.737705-335.737705 335.737705c-33.57377 33.57377-33.57377 83.934426 0 117.508197 16.786885 16.786885 41.967213 25.180328 58.754098 25.180328s41.967213-8.393443 58.754099-25.180328l335.737705-335.737705 344.131147 344.131148c16.786885 16.786885 33.57377 25.180328 58.754099 25.180328 25.180328 0 41.967213-8.393443 58.754098-25.180328 33.57377-33.57377 33.57377-83.934426 0-117.508197z"/></svg>`;
-  const restoreIconSVG = `<svg viewBox="5.9844 5.9844 36 36.0312" width="14px" height="14px" preserveAspectRatio="none" class="remove-icon"><path d="M 24 42 C 23.211 42 22.462 41.934 21.752 41.846 C 20.221 41.685 19.438 39.926 20.343 38.681 C 20.78 38.08 21.513 37.77 22.248 37.877 C 22.852 37.952 23.431 38 24 38 C 31.756 38 38 31.756 38 24 C 38 16.244 31.756 10 24 10 C 16.244 10 10 16.244 10 24 C 10 26.635 10.739 29.081 12 31.178 L 12 31 C 11.978 29.46 13.631 28.475 14.976 29.226 C 15.617 29.584 16.01 30.265 16 31 L 16 36.488 L 16 37 C 16 38.105 15.105 39 14 39 L 8 39 C 6.46 39.022 5.475 37.369 6.226 36.024 C 6.584 35.383 7.265 34.99 8 35 L 9.77 35 C 7.412 31.956 6 28.138 6 24 C 6 14.082 14.082 6 24 6 C 33.918 6 42 14.082 42 24 C 42 33.918 33.918 42 24 42 Z" style="transform-origin: 23.9844px 24px;" transform="matrix(0, 1, -1, 0, -0.000001907349, 0.00000100024)"/></svg>`;
-  const saveIconSVG = `<svg fill="#ffffff" viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>`;  
-  const loadIconSVG = `<svg width="24px" height="24px" viewBox="0 0 24 24" fill="none"><path d="M3 6V16.8C3 17.9201 3 18.4798 3.21799 18.9076C3.40973 19.2839 3.71547 19.5905 4.0918 19.7822C4.5192 20 5.07899 20 6.19691 20H17.8031C18.921 20 19.48 20 19.9074 19.7822C20.2837 19.5905 20.5905 19.2841 20.7822 18.9078C21.0002 18.48 21.0002 17.9199 21.0002 16.7998L21.0002 9.19978C21.0002 8.07967 21.0002 7.51962 20.7822 7.0918C20.5905 6.71547 20.2839 6.40973 19.9076 6.21799C19.4798 6 18.9201 6 17.8 6H12M3 6H12M3 6C3 4.89543 3.89543 4 5 4H8.67452C9.1637 4 9.40886 4 9.63904 4.05526C9.84311 4.10425 10.0379 4.18526 10.2168 4.29492C10.4186 4.41857 10.5918 4.59182 10.9375 4.9375L12 6" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const clearIconSVG = `<svg viewBox="16 15 43 43"><path fill="#ffffff" fill-opacity="1" stroke-width="0.2" stroke-linejoin="round" d="M 18.0147,41.5355C 16.0621,39.5829 16.0621,36.4171 18.0147,34.4645L 26.9646,25.5149C 28.0683,24.4113 29,24 31,24L 52,24C 54.7614,24 57,26.2386 57,29L 57,47C 57,49.7614 54.7614,52 52,52L 31,52C 29,52 28.0683,51.589 26.9646,50.4854L 18.0147,41.5355 Z M 47.5281,42.9497L 42.5784,37.9999L 47.5281,33.0502L 44.9497,30.4717L 40,35.4215L 35.0502,30.4717L 32.4718,33.0502L 37.4215,37.9999L 32.4718,42.9497L 35.0502,45.5281L 40,40.5783L 44.9497,45.5281L 47.5281,42.9497 Z "/></svg>`;
-  const resetIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 3V8M3 8H8M3 8L6 5.29168C7.59227 3.86656 9.69494 3 12 3C16.9706 3 21 7.02944 21 12C21 16.9706 16.9706 21 12 21C7.71683 21 4.13247 18.008 3.22302 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const folderIconSvg = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="color: #b3b3b3;"><path d="M1 4a2 2 0 0 1 2-2h5.155a3 3 0 0 1 2.357 1.158L12.557 6H21a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V4z"></path></svg>`;
-  const caretIconSvg = `<svg class="caret-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color: #b3b3b3;"><path d="M9.75 6.01l7.68 5.67a.5.5 0 0 1 0 .82l-7.68 5.49A.5.5 0 0 1 9 17.59V6.41a.5.5 0 0 1 .75-.4z"></path></svg>`;
-  const clockIconsvg = `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 8V12L14.5 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
-  const threeDotsSvg = `<svg width="15px" height="15px" viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 14a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/></svg>`;
-  const PLACEHOLDER_SVG_DATA_URI = `url("data:image/svg+xml,%3csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M12.5 8.89001V18.5M12.5 8.89001V5.57656C12.5 5.36922 12.5 5.26554 12.5347 5.17733C12.5653 5.09943 12.615 5.03047 12.6792 4.97678C12.752 4.91597 12.8503 4.88318 13.047 4.81761L17.447 3.35095C17.8025 3.23245 17.9803 3.17319 18.1218 3.20872C18.2456 3.23982 18.3529 3.31713 18.4216 3.42479C18.5 3.54779 18.5 3.73516 18.5 4.10989V7.42335C18.5 7.63069 18.5 7.73436 18.4653 7.82258C18.4347 7.90048 18.385 7.96943 18.3208 8.02313C18.248 8.08394 18.1497 8.11672 17.953 8.18229L13.553 9.64896C13.1975 9.76746 13.0197 9.82671 12.8782 9.79119C12.7544 9.76009 12.6471 9.68278 12.5784 9.57512C12.5 9.45212 12.5 9.26475 12.5 8.89001ZM12.5 18.5C12.5 19.8807 10.933 21 9 21C7.067 21 5.5 19.8807 5.5 18.5C5.5 17.1192 7.067 16 9 16C10.933 16 12.5 17.1192 12.5 18.5Z' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e")`;
-  const LOCAL_FILES_COVER_URI = "data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3e%3crect width='24' height='24' fill='%23202D71'/%3e%3cg transform='translate(12, 12) scale(0.5)'%3e%3cpath d='M1 4a2 2 0 0 1 2-2h5.155a3 3 0 0 1 2.598 1.5l.866 1.5H21a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z' fill='%231DD25D' transform='translate(-12, -12)'/%3e%3c/g%3e%3c/svg%3e";
-  const FALLBACK_COVER_URI = "data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3e%3crect width='24' height='24' fill='%23282828'/%3e%3cg transform='translate(12, 12) scale(0.65) translate(-9, -12)'%3e%3cpath d='m18.07.169c-.148-.106-.333-.169-.532-.169-.111 0-.217.02-.316.055l.006-.002-11.077 3.938c-.361.131-.613.471-.613.869v12.84c-.534-.295-1.169-.469-1.846-.471h-.001c-.043-.002-.093-.003-.143-.003-1.904 0-3.458 1.497-3.549 3.379v.008c.091 1.89 1.645 3.388 3.549 3.388.05 0 .1-.001.15-.003h-.007c.043.002.093.003.143.003 1.904 0 3.458-1.497 3.549-3.379v-12.891l9.23-3.223v8.973c-.534-.294-1.17-.468-1.846-.47h-.001c-.043-.002-.094-.003-.144-.003-1.904 0-3.457 1.498-3.547 3.379v.008c.09 1.89 1.644 3.388 3.548 3.388.051 0 .101-.001.151-.003h-.007c.031.001.068.002.105.002 1.696 0 3.12-1.166 3.513-2.74l.005-.025c.042-.101.068-.217.069-.34v-15.754c0-.31-.153-.585-.388-.752l-.003-.002z' fill='%23b3b3b3'/%3e%3c/g%3e%3c/svg%3e";
-  const LIKE_BUTTON_ICON_NOT_LIKED = `<path d="M1.69 2A4.582 4.582 0 018 2.023 4.583 4.583 0 0111.88.817h.002a4.618 4.618 0 013.782 3.65v.003a4.543 4.543 0 01-1.011 3.84L9.35 14.629a1.765 1.765 0 01-2.093.464 1.762 1.762 0 01-.605-.463L1.348 8.309A4.582 4.582 0 011.689 2zm3.158.252A3.082 3.082 0 002.49 7.337l.005.005L7.8 13.664a.264.264 0 00.311.069.262.262 0 00.09-.069l5.312-6.33a3.043 3.043 0 00.68-2.573 3.118 3.118 0 00-2.551-2.463 3.079 3.079 0 00-2.612.816l-.007.007a1.501 1.501 0 01-2.045 0l-.009-.008a3.082 3.082 0 00-2.121-.861z"></path>`;
-  const LIKE_BUTTON_ICON_LIKED = `<path d="M15.724 4.22A4.313 4.313 0 0012.192.814a4.269 4.269 0 00-3.622 1.13.837.837 0 01-1.14 0 4.272 4.272 0 00-6.21 5.855l5.916 7.05a1.128 1.128 0 001.727 0l5.916-7.05a4.228 4.228 0 00.945-3.577z"></path>`;
-  const LIKE_BUTTON_ICON_ISRC_LIKED = `<path d="m15.92,3.56h0c-.36-1.81-1.8-3.2-3.62-3.49-1.35-.22-2.72.21-3.71,1.16-.16.15-.37.23-.58.23s-.42-.08-.58-.23c-.85-.82-1.95-1.23-3.04-1.23S2.09.45,1.23,1.33c-1.57,1.63-1.65,4.18-.17,5.9l6.06,7.22c.23.27.56.41.89.41h0c.26,0,.53-.09.74-.27.05-.04.1-.09.14-.14l6.06-7.22c.87-1.01,1.23-2.36.97-3.66h0Zm-7.91,9.39h0L2.31,6.18h0s0-.01,0-.01c-.45-.52-.68-1.18-.66-1.86s.29-1.33.77-1.82c.52-.54,1.22-.83,1.97-.83s1.39.27,1.9.77h.01s.01.02.01.02c.46.43,1.07.67,1.7.67v9.86h0Z"></path>`;    
-  const barsIcon = `<svg width="18px" height="18px" viewBox="0 0 16 16" fill="currentColor"><path d="M12 2a1 1 0 011 1v10a1 1 0 11-2 0V3a1 1 0 011-1zM8 6a1 1 0 011 1v6a1 1 0 11-2 0V7a1 1 0 011-1zM5 10a1 1 0 00-2 0v3a1 1 0 102 0v-3z"/></svg>`;  
-  const myPlaysIcon = `<svg viewBox="0 0 24 24" width="20px" height="20px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7C16 9.20914 14.2091 11 12 11C9.79086 11 8 9.20914 8 7C8 4.79086 9.79086 3 12 3C14.2091 3 16 4.79086 16 7Z"></path><path d="M12 14C8.13401 14 5 17.134 5 21H19C19 17.134 15.866 14 12 14Z"></path></svg>`;
-  const listenersIcon = `<svg width="20px" height="20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 20V18C13 15.2386 10.7614 13 8 13C5.23858 13 3 15.2386 3 18V20H13ZM13 20H21V19C21 16.0545 18.7614 14 16 14C14.5867 14 13.3103 14.6255 12.4009 15.6311M11 7C11 8.65685 9.65685 10 8 10C6.34315 10 5 8.65685 5 7C5 5.34315 6.34315 4 8 4C9.65685 4 11 5.34315 11 7ZM18 9C18 10.1046 17.1046 11 16 11C14.8954 11 14 10.1046 14 9C14 7.89543 14.8954 7 16 7C17.1046 7 18 7.89543 18 9Z"/></svg>`;
-  const innerPlayPlusIconSvg = `<svg width="17px" height="17px" viewBox="0 0 24 24" fill="none"><path d="M6 12H18M12 6V18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const closeModalIcon20Svg = `<svg width="20" height="20" viewBox="0 0 32 32"><path d="M31.098 29.794L16.955 15.65 31.097 1.51 29.683.093 15.54 14.237 1.4.094-.016 1.508 14.126 15.65-.016 29.795l1.414 1.414L15.54 17.065l14.144 14.143" fill="currentColor" fill-rule="evenodd"></path></svg>`;
-  const closeModalIcon18Svg = `<svg width="18" height="18" viewBox="0 0 32 32"><path d="M31.098 29.794L16.955 15.65 31.097 1.51 29.683.093 15.54 14.237 1.4.094-.016 1.508 14.126 15.65-.016 29.795l1.414 1.414L15.54 17.065l14.144 14.143" fill="currentColor" fill-rule="evenodd"></path></svg>`;
-  const chatSendIconSvg = `<svg width="25" height="25" viewBox="0 0 24 24" fill="none"><path d="M11.5 12H5.419M5.246 12.797L4.242 15.799C3.691 17.442 3.416 18.264 3.614 18.77C3.785 19.21 4.153 19.543 4.608 19.67C5.131 19.816 5.922 19.46 7.502 18.749L17.637 14.189C19.18 13.494 19.951 13.147 20.19 12.665C20.397 12.246 20.397 11.754 20.19 11.335C19.951 10.853 19.18 10.506 17.637 9.811L7.485 5.243C5.909 4.534 5.121 4.179 4.598 4.325C4.144 4.451 3.776 4.783 3.604 5.222C3.406 5.727 3.678 6.547 4.222 8.188L5.248 11.279C5.342 11.561 5.389 11.702 5.407 11.846C5.423 11.974 5.423 12.103 5.407 12.231C5.388 12.375 5.341 12.516 5.246 12.797Z" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const chatDotsIconSvg = `<svg viewBox="0 0 24 24"><path d="M12 7a2 2 0 1 0-.001-4.001A2 2 0 0 0 12 7zm0 2a2 2 0 1 0-.001 3.999A2 2 0 0 0 12 9zm0 6a2 2 0 1 0-.001 3.999A2 2 0 0 0 12 15z"/></svg>`;
-  const closeIcon24Svg = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>`;
-  const historyIconSvg = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 12C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C9.61061 4 7.46589 5.04751 6 6.70835C5.91595 6.80358 5.83413 6.90082 5.75463 7M12 8V12L14.5 14.5M5.75391 4.00391V7.00391H8.75391" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const backupRestoreIconSvg = `<svg width="23" height="23" viewBox="0 0 24 24" fill="none"><path d="M12 3V14M12 14L8.5 10.5M12 14L15.5 10.5M4 15V17C4 18.6569 5.34315 20 7 20H17C18.6569 20 20 18.6569 20 17V15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const addPillIconSvg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a1 1 0 0 1 1 1v6h6a1 1 0 1 1 0 2H9v6a1 1 0 1 1-2 0V9H1a1 1 0 0 1 0-2h6V1a1 1 0 0 1 1-1z"/></svg>`;
-  const minimizeIconSvg = `<svg width="25" height="25" viewBox="0 0 24 24" fill="none" style="margin: -2px -2px -3px;"><path d="M6 15L12 9L18 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const restoreWindowIconSvg = `<svg width="25" height="25" viewBox="0 0 24 24" fill="none" style="margin: -2px -2px -3px;"><path d="M6 9L12 15L18 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const closeIcon16Svg = `<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M1.47 1.47a.75.75 0 0 1 1.06 0L8 6.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L9.06 8l5.47 5.47a.75.75 0 1 1-1.06 1.06L8 9.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L6.94 8 1.47 2.53a.75.75 0 0 1 0-1.06z"/></svg>`;
-  const toastCloseIconSvg = `<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M1.47 1.47a.75.75 0 0 1 1.06 0L8 6.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L9.06 8l5.47 5.47a.75.75 0 1 1-1.06 1.06L8 9.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L6.94 8 1.47 2.53a.75.75 0 0 1 0-1.06z"/></svg>`;
-  const globalCreationsIconSvg = `<svg width="10" height="10" viewBox="0 0 24 24" fill="#1ed760"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>`;
-  const addLinkIconSvg = `<svg viewBox="0 0 24 24"><path d="M11.75 3a.75.75 0 0 1 .75.75V11h7.25a.75.75 0 0 1 0 1.5h-7.25v7.25a.75.75 0 0 1-1.5 0V12.5H3.75a.75.75 0 0 1 0-1.5h7.25V3.75a.75.75 0 0 1 .75-.75z"></path></svg>`;
-  const removeManualIconSvg = `<svg role="img" height="16" width="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1.47 1.47a.75.75 0 0 1 1.06 0L8 6.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L9.06 8l5.47 5.47a.75.75 0 1 1-1.06 1.06L8 9.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L6.94 8 1.47 2.53a.75.75 0 0 1 0-1.06z"></path></svg>`;
-  const deleteJobIconSvg = `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414z"></path></svg>`;
-  const spinnerUpIconSvg = `<svg viewBox="0 0 24 24"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"></path></svg>`;
-  const spinnerDownIconSvg = `<svg viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"></path></svg>`;
-  const externalLinkIconSvg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5z"/><path d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0v-5z"/></svg>`;
-  const closeIconSmall2Svg = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2.47 2.47a.75.75 0 0 1 1.06 0L8 6.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L9.06 8l4.47 4.47a.75.75 0 1 1-1.06 1.06L8 9.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L6.94 8 2.47 3.53a.75.75 0 0 1 0-1.06z"/></svg>`;
-  const thumbsUpIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>`;
-  const replyIconSvg = `<svg width="13" height="13" viewBox="0 0 52 52" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 18l13 13-13 13M45 31H24C15 31 8 24 8 15V6"/></svg>`;
-  const playIconSvg = `<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1.713a.7.7 0 0 1 1.05-.607l10.89 6.288a.7.7 0 0 1 0 1.212L4.05 14.894A.7.7 0 0 1 3 14.288V1.713z"/></svg>`;
-  const pauseIconSvg = `<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M2.7 1a.7.7 0 0 0-.7.7v12.6a.7.7 0 0 0 .7.7h2.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7H2.7zm8 0a.7.7 0 0 0-.7.7v12.6a.7.7 0 0 0 .7.7h2.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7h-2.6z"/></svg>`;
-  const selectAllIconSvg = `<svg viewBox="0 0 24 24" width="18px" height="18px"><path d="M 4 2 C 2.895 2 2 2.895 2 4 L 2 16 C 2 17.105 2.895 18 4 18 L 16 18 C 17.105 18 18 17.105 18 16 L 18 4 C 18 2.895 17.105 2 16 2 L 4 2 z M 4 4 L 16 4 L 16 16 L 4 16 L 4 4 z M 20 6 L 20 20 L 6 20 L 6 22 L 20 22 C 21.105 22 22 21.105 22 20 L 22 6 L 20 6 z M 13.292969 6.2929688 L 9 10.585938 L 6.7070312 8.2929688 L 5.2929688 9.7070312 L 9 13.414062 L 14.707031 7.7070312 L 13.292969 6.2929688 z"/></svg>`;
-  const searchIconSvg = `<svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M 7 1.75 a 5.25 5.25 0 1 0 0 10.5 a 5.25 5.25 0 0 0 0 -10.5 M 0.25 7 a 6.75 6.75 0 1 1 12.096 4.12 l 3.184 3.185 a 0.75 0.75 0 1 1 -1.06 1.06 L 11.304 12.2 A 6.75 6.75 0 0 1 0.25 7"></path></svg>`;
-  const calendarIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`;
-  const plusIcon16Svg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`;
-  const durationIconSvg = `<svg data-encore-id="icon" role="img" aria-hidden="true" viewBox="0 0 16 16" class="Svg-sc-ytk21e-0 Svg-img-icon-small"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8z"></path><path d="M8 3.25a.75.75 0 0 1 .75.75v3.25H11a.75.75 0 0 1 0 1.5H7.25V4A.75.75 0 0 1 8 3.25z"></path></svg>`;
-  const linkIconSVG = `<svg width="14px" height="14px" viewBox="0 0 24 24" fill="none"><path d="M14 7H16C18.7614 7 21 9.23858 21 12C21 14.7614 18.7614 17 16 17H14M10 7H8C5.23858 7 3 9.23858 3 12C3 14.7614 5.23858 17 8 17H10M8 12H16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const genreTagIconSvg = `<svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M22 3v13a4 4 0 1 1-8 0 4 4 0 0 1 6-3.46V4.18l-10 1.67V18a4 4 0 1 1-8 0 4 4 0 0 1 6-3.46V5c0-.5.4-.9.8-1l12-2c.6-.1 1.2.3 1.2 1ZM20 16a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM8 18a2 2 0 1 0-4 0 2 2 0 0 0 4 0Z"/></svg>`;
-  const lastFmIconSvg = `<svg width="18" height="18" viewBox="1 0 24 24" fill="currentColor"><path d="M7,13v6a1,1,0,0,1-2,0V13a1,1,0,0,1,2,0Zm11,7a1,1,0,0,0,1-1V5a1,1,0,0,0-2,0V19A1,1,0,0,0,18,20Zm-6,0a1,1,0,0,0,1-1V9a1,1,0,0,0-2,0V19A1,1,0,0,0,12,20Z"/></svg>`;
-  const SETTINGS_SECTION_ICONS = {
-    sorting: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M6 12h12M10 18h4"/></svg>`,
-    columns: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/></svg>`,
-    ui: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="9" x2="9" y2="21"/></svg>`,
-    contextMenus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/><line x1="8" y1="17" x2="12" y2="17"/></svg>`,
-    playlistAttrs: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5.5v11.5a2.5 2.5 0 1 1-2-2.45V5.5l5-1V8l-3 .6"/><line x1="4" y1="6.5" x2="11" y2="6.5"/><line x1="4" y1="11.5" x2="11" y2="11.5"/><line x1="4" y1="16.5" x2="8" y2="16.5"/></svg>`,
-    discography: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>`,
-    notifications: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 0 0-12 0c0 6.5-3 8.5-3 8.5h18s-3-2-3-8.5"/><path d="M13.73 20.5a2 2 0 0 1-3.46 0"/></svg>`,
-    genreBlocking: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>`,
-    lastfm: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18.5v-5M9 18.5v-9M14 18.5v-7M19 18.5v-13"/></svg>`,
-    credentials: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15.5" r="4"/><path d="M10.85 12.65 19 4.5m-3 3 2 2m-4.5-.5 2 2"/></svg>`,
-    sliders: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h3m5 0h8M4 17h9m5 0h2"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>`,
-    sources: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>`,
-    artist: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`,
-    updates: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16m0 4v-4h4M3 12a9 9 0 0 1 15.5-6.3L21 8m0-4v4h-4"/></svg>`,
-    calendar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>`,
-    discovery: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5"/></svg>`,
-    topTracks: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.9 12 17.8 6.2 20.9 7.3 14.4 2.6 9.8 9.1 8.9 12 3"/></svg>`
-  };
-  const selectDropdownIconSvgDataUri = "data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e";
-  const spSpinnerLoaderStyle = `.sp-spinner-loader { border: 2px solid rgba(255, 255, 255, 0.2); border-top: 2px solid #1db954; border-radius: 50%; width: 24px; height: 24px; animation: spSpinnerSpin 1s linear infinite; box-sizing: border-box; display: block; } @keyframes spSpinnerSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`;
-  const sunSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path d="M7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM12.75 3a.75.75 0 00-1.5 0v2.25a.75.75 0 001.5 0V3zM12.75 18.75a.75.75 0 00-1.5 0V21a.75.75 0 001.5 0v-2.25zM21 11.25h-2.25a.75.75 0 000 1.5H21a.75.75 0 000-1.5zM5.25 11.25H3a.75.75 0 000 1.5h2.25a.75.75 0 000-1.5zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.591a.75.75 0 001.06 1.06l1.591-1.591zM6.166 5.106a.75.75 0 00-1.06 1.06l1.591 1.591a.75.75 0 001.06-1.06l-1.591-1.591zM17.834 18.894a.75.75 0 001.06-1.06l-1.591-1.591a.75.75 0 00-1.06 1.06l1.591 1.591zM5.106 17.834a.75.75 0 001.06 1.06l1.591-1.591a.75.75 0 00-1.06-1.06l-1.591 1.591z"/></svg>`;
-  const flameSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path fill-rule="evenodd" d="M12.963 2.286a.75.75 0 00-1.071-.136 9.742 9.742 0 00-3.539 6.177A7.547 7.547 0 016.648 6.61a.75.75 0 00-1.152.082A9 9 0 1015.68 4.534a7.46 7.46 0 01-2.717-2.248zM15.75 14.25a3.75 3.75 0 11-7.313-1.172c.628.46 1.354.81 2.133 1a5.99 5.99 0 011.925-3.545 3.75 3.75 0 013.255 3.717z" clip-rule="evenodd" /></svg>`;
-  const moonSvg = `<svg viewBox="0 0 24 24" width="92%" height="92%" fill="currentColor"><path fill-rule="evenodd" d="M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6a9 9 0 009 9 8.97 8.97 0 003.463-.69.75.75 0 01.981.98 10.503 10.503 0 01-9.694 6.46c-5.799 0-10.5-4.701-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 01.818.162z" clip-rule="evenodd" /></svg>`;
-  const dropSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path fill-rule="evenodd" d="M11.522 1.838a.75.75 0 01.956 0c2.478 2.015 6.272 5.86 6.272 10.662 0 3.728-3.022 6.75-6.75 6.75s-6.75-3.022-6.75-6.75c0-4.802 3.794-8.647 6.272-10.662z" clip-rule="evenodd" /></svg>`;
-  const timeIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`;
-  const weatherIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>`;
-  const partyIconSvg = `<svg viewBox="21 0 512 512" width="95%" height="95%" fill="currentColor"><path d="M337.329,83.426c4.776-8.208,7.714-17.614,7.714-27.774C345.043,24.968,320.076,0,289.391,0s-55.652,24.968-55.652,55.652c0,10.16,2.938,19.566,7.714,27.774C144.795,105.331,72.348,191.767,72.348,294.957C72.348,414.635,169.712,512,289.391,512s217.043-97.365,217.043-217.043C506.435,191.767,433.988,105.331,337.329,83.426zM352.701,178.087h-46.614v-62.325C323.399,124.578,340.243,146.489,352.701,178.087zM126.013,211.478h55.21c-4.532,20.736-7.335,43.193-8.262,66.783h-66.376C108.75,254.378,115.557,231.858,126.013,211.478zM126.012,378.435c-10.455-20.38-17.262-42.9-19.427-66.783h66.376c0.927,23.59,3.73,46.047,8.261,66.783H126.012zM147.834,411.826h42.673c6.47,19.102,14.432,36.195,23.729,50.524C188.414,450.708,165.677,433.398,147.834,411.826zM272.696,474.151c-17.312-8.816-34.156-30.727-46.614-62.325h46.614V474.151zM272.696,278.261h-66.36c1.043-24.363,4.353-46.755,9.275-66.783h57.085V278.261zM272.696,178.087h-46.614c12.458-31.598,29.302-53.508,46.614-62.325V178.087zM289.391,77.913c-12.277,0-22.261-9.984-22.261-22.261c0-12.277,9.984-22.261,22.261-22.261s22.261,9.984,22.261,22.261C311.652,67.929,301.668,77.913,289.391,77.913zM306.087,474.151v-62.325h46.614C340.243,443.424,323.399,465.335,306.087,474.151zM363.172,378.435h-57.085v-66.783h66.36C371.404,336.016,368.094,358.407,363.172,378.435zM306.087,278.261v-66.783h57.085c4.923,20.028,8.232,42.419,9.275,66.783H306.087zM364.545,127.563c25.824,11.642,48.561,28.953,66.403,50.524h-42.674C381.804,158.985,373.842,141.892,364.545,127.563zM397.559,378.435c4.532-20.736,7.335-43.193,8.262-66.783h66.376c-2.165,23.883-8.972,46.403-19.428,66.783H397.559zM89.044,77.913H72.348V61.217c0-9.223-7.473-16.696-16.696-16.696c-9.223,0-16.696,7.473-16.696,16.696v16.696H22.261c-9.223,0-16.696,7.473-16.696,16.696s7.473,16.696,16.696,16.696h16.696V128c0,9.223,7.473,16.696,16.696,16.696c9.223,0,16.696-7.473,16.696-16.696v-16.696h16.696c9.223,0,16.696-7.473,16.696-16.696S98.266,77.913,89.044,77.913z"/></svg>`;
-  const focusIconSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="12" width="4" height="7" rx="2" fill="currentColor"/><rect x="4" y="12" width="4" height="7" rx="2" fill="currentColor"/><path d="M20 16v-3C20 10.6131 19.1571 8.32387 17.6569 6.63604 16.1566 4.94821 14.1217 4 12 4 9.87827 4 7.84344 4.94821 6.34315 6.63604 4.84286 8.32387 4 10.6131 4 13v3"/></g></svg>`;
-  const chillIconSvg = `<svg viewBox="0 0 24 24" width="95%" height="95%" fill="currentColor"><rect x="4" y="5" width="16" height="9" rx="2"/><rect x="2" y="12" width="20" height="5" rx="1.5"/><path d="M5 17v2a1 1 0 0 0 2 0v-2zm12 0v2a1 1 0 0 0 2 0v-2z"/></svg>`;
-  const driveIconSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>`;
-  const morningIconSvg = `<svg viewBox="-1.5 0 24 24" width="95%" height="95%" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M14.032 5H5.96802C5.52939 4.99999 5.15087 4.99998 4.83762 5.02135C4.50779 5.04386 4.17788 5.09336 3.85195 5.22836C3.11687 5.53285 2.53285 6.11687 2.22836 6.85195C2.09336 7.17788 2.04386 7.50779 2.02135 7.83762C1.99998 8.15087 1.99999 8.52934 2 8.96797V15.6667C2 17.7784 2.16809 19.6089 3.56583 20.7366C4.24347 21.2833 5.11558 21.5861 6.14322 21.7617C7.17262 21.9377 8.44648 22 10 22C11.5535 22 12.8274 21.9377 13.8568 21.7617C14.8844 21.5861 15.7565 21.2833 16.4342 20.7366C17.528 19.8541 17.8688 18.5412 17.9652 17H19C20.6569 17 22 15.6569 22 14V11C22 9.34315 20.6569 8 19 8H17.9877C17.9852 7.94407 17.9822 7.88994 17.9787 7.83762C17.9561 7.50779 17.9066 7.17788 17.7716 6.85195C17.4672 6.11687 16.8831 5.53285 16.1481 5.22836C15.8221 5.09336 15.4922 5.04386 15.1624 5.02135C14.8491 4.99998 14.4706 4.99999 14.032 5ZM18 10V15H19C19.5523 15 20 14.5523 20 14V11C20 10.4477 19.5523 10 19 10H18Z"/></svg>`;
-  const gamingIconSvg = `<svg viewBox="0 0 24 24" width="95%" height="95%" fill="currentColor"><path d="M21.986 9.74a3.193 3.193 0 0 0-.008-.088A5.003 5.003 0 0 0 17 5H7a4.97 4.97 0 0 0-4.987 4.737c-.01.079-.013.161-.013.253v6.51c0 .925.373 1.828 1.022 2.476A3.524 3.524 0 0 0 5.5 20c1.8 0 2.504-1 3.5-3 .146-.292.992-2 3-2 1.996 0 2.853 1.707 3 2 1.004 2 1.7 3 3.5 3 .925 0 1.828-.373 2.476-1.022A3.524 3.524 0 0 0 22 16.5V10c0-.095-.004-.18-.014-.26zM7 12.031a2 2 0 1 1-.001-3.999A2 2 0 0 1 7 12.031zm10-5a1 1 0 1 1 0 2 1 1 0 1 1 0-2zm-2 4a1 1 0 1 1 0-2 1 1 0 1 1 0 2zm2 2a1 1 0 1 1 0-2 1 1 0 1 1 0 2zm2-2a1 1 0 1 1 0-2 1 1 0 1 1 0 2z"/></svg>`;
-  const rainyIconSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none"><path fill-rule="evenodd" d="M6 14H18C19.6569 14 21 12.6569 21 11 21 9.34315 19.6569 8 18 8 17.36 8 16.826 7.53873 16.5639 6.95481 15.7822 5.21307 14.0328 4 12 4 9.96722 4 8.21776 5.21308 7.43606 6.95481 7.17399 7.53873 6.64004 8 6 8 4.34315 8 3 9.34315 3 11 3 12.6569 4.34315 14 6 14Z" fill="currentColor"/><path d="M12 19V17M17 20V17M7 21V17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
-  const pregameIconSvg = `<svg viewBox="0 -64 640 640" width="95%" height="95%" fill="currentColor"><path d="M639.4 433.6c-8.4-20.4-31.8-30.1-52.2-21.6l-22.1 9.2-38.7-101.9c47.9-35 64.8-100.3 34.5-152.8L474.3 16c-8-13.9-25.1-19.7-40-13.6L320 49.8 205.7 2.4c-14.9-6.2-32-.3-40 13.6L79.1 166.5C48.9 219 65.7 284.3 113.6 319.2L74.9 421.1l-22.1-9.2c-20.4-8.5-43.7 1.2-52.2 21.6-1.7 4.1.2 8.8 4.3 10.5l162.3 67.4c4.1 1.7 8.7-.2 10.4-4.3 8.4-20.4-1.2-43.8-21.6-52.3l-22.1-9.2L173.3 342c4.4.5 8.8 1.3 13.1 1.3 51.7 0 99.4-33.1 113.4-85.3l20.2-75.4 20.2 75.4c14 52.2 61.7 85.3 113.4 85.3 4.3 0 8.7-.8 13.1-1.3L506 445.6l-22.1 9.2c-20.4 8.5-30.1 31.9-21.6 52.3 1.7 4.1 6.4 6 10.4 4.3L635.1 444c4-1.7 6-6.3 4.3-10.4zM275.9 162.1l-112.1-46.5 36.5-63.4 94.5 39.2-18.9 70.7zm88.2 0l-18.9-70.7 94.5-39.2 36.5 63.4-112.1 46.5z"/></svg>`;
-  const compactIconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16M4 9.6h16M4 14.3h16M4 19h16" /></svg>`;
-  const normalIconSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>`;
-  const warningIcon = `<svg width="20" height="20" viewBox="0 0 24 24" style="vertical-align: -2px; margin-right: 8px; filter: drop-shadow(0 0 5px rgba(255, 193, 7, 0.8));"><circle cx="12" cy="12" r="9" fill="#FFC107"/></svg>`;
-  const plusSvgIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`;
-  const removeSvgIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-  const checkSvgIcon = `<svg viewBox="0 0 24 24" width="14px" height="14px" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-  const lockIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="4"/><path d="M7 10V8a5 5 0 0 1 10 0v2"/></svg>`;
-  const banIconSvg = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M6 18 18 6"/></svg>`;
-  const tagAddIconSvg = `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M8 2a.75.75 0 0 1 .75.75v4.5h4.5a.75.75 0 0 1 0 1.5h-4.5v4.5a.75.75 0 0 1-1.5 0v-4.5h-4.5a.75.75 0 0 1 0-1.5h4.5v-4.5A.75.75 0 0 1 8 2z"/></svg>`;
-  const tagRemoveIconSvg = `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M2.47 2.47a.75.75 0 0 1 1.06 0L8 6.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L9.06 8l4.47 4.47a.75.75 0 1 1-1.06 1.06L8 9.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L6.94 8 2.47 3.53a.75.75 0 0 1 0-1.06z"/></svg>`;
-  const viewSortArrowAscSvg = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 10 8 4l-6 6z"></path></svg>`;
-  const viewSortArrowDescSvg = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m14 6-6 6-6-6z"></path></svg>`;
-  const viewSortDotsSvg = `<svg class="sp-col-dots-svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><g class="sp-col-dots-group"><circle class="sp-col-dot sp-col-dot-1" cx="8" cy="3.5" r="1.45"></circle><circle class="sp-col-dot sp-col-dot-2" cx="8" cy="8" r="1.45"></circle><circle class="sp-col-dot sp-col-dot-3" cx="8" cy="12.5" r="1.45"></circle></g></svg><svg class="sp-col-abort-svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.47 2.47a.75.75 0 0 1 1.06 0L8 6.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L9.06 8l4.47 4.47a.75.75 0 1 1-1.06 1.06L8 9.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L6.94 8 2.47 3.53a.75.75 0 0 1 0-1.06z"></path></svg>`;
-  const alignLeftIconSvg = `<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="1.6" rx=".8"/><rect x="1.5" y="7.2" width="9" height="1.6" rx=".8"/><rect x="1.5" y="11.9" width="11.5" height="1.6" rx=".8"/></svg>`;
-  const alignCenterIconSvg = `<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="1.6" rx=".8"/><rect x="3.5" y="7.2" width="9" height="1.6" rx=".8"/><rect x="2.25" y="11.9" width="11.5" height="1.6" rx=".8"/></svg>`;
-  const alignRightIconSvg = `<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="1.6" rx=".8"/><rect x="5.5" y="7.2" width="9" height="1.6" rx=".8"/><rect x="3" y="11.9" width="11.5" height="1.6" rx=".8"/></svg>`;
-  const dragGripIconSvg = `<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.25"/><circle cx="10.5" cy="3.5" r="1.25"/><circle cx="5.5" cy="8" r="1.25"/><circle cx="10.5" cy="8" r="1.25"/><circle cx="5.5" cy="12.5" r="1.25"/><circle cx="10.5" cy="12.5" r="1.25"/></svg>`;
-  const eyeOffIconSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
-  const moveLeftIconSvg = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg>`;
-  const moveRightIconSvg = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>`;
-  
-  const VIBE_DEFS = [
-    { id: 'workout', label: 'Hype / Adrenaline', icon: flameSvg, color: '#D16666', desc: 'High energy, fast tempo, and a heavy beat to get your adrenaline pumping and keep you energized.', long_desc: 'Focuses on high energy, fast tempos, and strong rhythmic elements. Tracks with heavy beats and intense drops perfect for feeling unstoppable, powering through tasks, or intense exercise.' },
-    { id: 'party', label: 'Party / Dance', icon: partyIconSvg, color: '#D4B856', desc: 'Highly danceable, upbeat, and positive tracks perfectly picked to energize a room or boost your mood.', long_desc: 'Highly danceable and always upbeat tracks. Features high valence (happiness) and steady beats to keep the energy high and the vibes entirely positive.' },
-    { id: 'focus', label: 'Focus / Study', icon: focusIconSvg, color: '#9B5DE5', desc: 'Instrumental, calm, and steady background tracks designed to help you concentrate without distractions.', long_desc: 'Instrumental-heavy or low-speech tracks with steady, non-distracting energy. Avoids sudden loud changes to maintain a calm, focused environment.' },
-    { id: 'chill', label: 'Chill / Relax', icon: chillIconSvg, color: '#60B080', desc: 'Gentle, acoustic-leaning, and relaxed tracks creating a peaceful atmosphere to comfortably wind down to.', long_desc: 'Low energy, gentle, and relaxing tracks. Often features acoustic elements or soft synths with a positive, pleasant feel to help you comfortably wind down.' },
-    { id: 'drive', label: 'Late Night Drive', icon: driveIconSvg, color: '#6090C0', desc: 'Moderate energy with a steady, rhythmic beat perfect for long drives or night-time focus.', long_desc: 'Moderate, steady energy with a consistent beat. Perfectly balances focus and relaxation for long, late-night drives without being too intense.' },
-    { id: 'morning', label: 'Morning Coffee', icon: morningIconSvg, color: '#E28743', desc: 'Positive, mild-tempo, and warm acoustic-friendly vibes to gently lift your spirits.', long_desc: 'Mild-tempo, acoustic-friendly tracks with high valence. Creates a warm, positive, and gentle atmosphere to start your day off right or instantly lift your mood.' },
-    { id: 'gaming', label: 'Gaming / Cyber', icon: gamingIconSvg, color: '#00F0FF', desc: 'Fast-paced, electronic-heavy, and intense tracks built for highly competitive or immersive gaming sessions.', long_desc: 'Fast-paced, electronic-heavy, and immersive. Features high intensity and synthetic beats, built for competitive matches or deep cyber/sci-fi sessions.' },
-    { id: 'rainy', label: 'Rainy / Melancholy', icon: rainyIconSvg, color: '#4A6FA5', desc: 'Sad, slow-tempo, and moody tracks ideal for quiet, thoughtful moments or a grey day.', long_desc: 'Low energy combined with low valence. Moody, sad, and thoughtful tracks ideal for quiet moments or staying indoors on a rainy day.' },
-    { id: 'pregame', label: 'Festival / Anthem', icon: pregameIconSvg, color: '#F15BB5', desc: 'Very high energy and highly danceable tracks with massive drops designed to bring pure excitement.', long_desc: 'Very high energy and highly danceable. Build-up hype tracks with massive drops and driving beats designed to bring pure joy, excitement, and festival-level energy.' }
-  ];
-  
-  const likeMenuStatusLikedIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">${LIKE_BUTTON_ICON_LIKED}</svg>`;
-  const likeMenuStatusAlternateIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">${LIKE_BUTTON_ICON_ISRC_LIKED}</svg>`;
-  const likeMenuStatusWarningIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8.884 1.55a1.014 1.014 0 0 0-1.768 0l-6.87 11.9A1.015 1.015 0 0 0 1.13 15h13.74a1.015 1.015 0 0 0 .884-1.55l-6.87-11.9zM7.25 6a.75.75 0 0 1 1.5 0v3.5a.75.75 0 0 1-1.5 0V6zM8 13.1a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7z"/></svg>`;
-  const likeMenuStatusUnlikedIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">${LIKE_BUTTON_ICON_NOT_LIKED}</svg>`;
-  const likeMenuGoToAlbumIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm0 1.4a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 0 1 0-13.2zM8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM8 6.6a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z"></path></svg>`;
-  const likeMenuViewVersionsIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M 7 1.75 a 5.25 5.25 0 1 0 0 10.5 a 5.25 5.25 0 0 0 0 -10.5 M 0.25 7 a 6.75 6.75 0 1 1 12.096 4.12 l 3.184 3.185 a 0.75 0.75 0 1 1 -1.06 1.06 L 11.304 12.2 A 6.75 6.75 0 0 1 0.25 7"></path></svg>`;
-  const likeMenuCopyIsrcIconSvg = copyIconSVG;
-  const likeMenuUnlikeIconSvg = deleteJobIconSvg;
-  const spListenedCheckSvg = `<svg class="sp-listened-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4L6.4 11.6L12.8 4.8"/></svg>`;
-  const spListenedDotSvg = `<svg class="sp-listened-icon sp-listened-dot" width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="3.4"/></svg>`;
-  const spLangInstIconSvg = `<svg class="sp-lang-inst-icon" width="13" height="13" viewBox="-3 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.1.2a.9.9 0 0 0-.8-.1L6.2 4a.9.9 0 0 0-.7.9v12.8a3.7 3.4 0 1 0 1.9 2.9V7.7l9.2-3.2v9a3.7 3.4 0 1 0 1.9 2.9V.9a.9.9 0 0 0-.4-.7z"/></svg>`;
-  const toastInfoIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm3.15 5.45-3.7 3.7a.75.75 0 0 1-1.06 0L4.85 8.6a.75.75 0 1 1 1.06-1.06l1.01 1.01 3.17-3.17a.75.75 0 0 1 1.06 1.06z"/></svg>`;
-  const toastWarningIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.884 1.55a1.014 1.014 0 0 0-1.768 0l-6.87 11.9A1.015 1.015 0 0 0 1.13 15h13.74a1.015 1.015 0 0 0 .884-1.55l-6.87-11.9zM7.25 6a.75.75 0 0 1 1.5 0v3.5a.75.75 0 0 1-1.5 0V6zM8 13.1a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7z"/></svg>`;
-  const toastErrorIconSvg = `<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm-.75 3.75a.75.75 0 0 1 1.5 0v3.5a.75.75 0 0 1-1.5 0v-3.5zM8 11.9a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8z"/></svg>`;
-  const toastPinIconSvg = `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.828.722a.5.5 0 0 1 .354.146l4.95 4.95a.5.5 0 0 1 0 .707c-.48.48-1.072.588-1.503.588-.177 0-.335-.018-.46-.039l-3.134 3.134a5.927 5.927 0 0 1 .16 1.013c.046.702-.032 1.687-.72 2.375a.5.5 0 0 1-.707 0l-2.829-2.828-3.182 3.182c-.195.195-1.219.902-1.414.707-.195-.195.512-1.22.707-1.414l3.182-3.182-2.828-2.829a.5.5 0 0 1 0-.707c.688-.688 1.673-.767 2.375-.72a5.922 5.922 0 0 1 1.013.16l3.134-3.133a2.772 2.772 0 0 1-.04-.461c0-.43.108-1.022.589-1.503a.5.5 0 0 1 .353-.146z"/></svg>`;
-  const toastBellOffIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
-  
-  const ICON_PATHS = {
-    sortAsc: "M.998 8.81A.749.749 0 0 1 .47 7.53L7.99 0l7.522 7.53a.75.75 0 1 1-1.06 1.06L8.74 2.87v12.38a.75.75 0 1 1-1.498 0V2.87L1.528 8.59a.751.751 0 0 1-.53.22z",
-    sortDesc: "M.998 7.19A.749.749 0 0 0 .47 8.47L7.99 16l7.522-7.53a.75.75 0 1 0-1.06-1.06L8.74 13.13V.75a.75.75 0 1 0-1.498 0v12.38L1.528 7.41a.749.749 0 0 0-.53-.22z",
-    groupAlbum: "M4 6.1c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C4.76 4.5 5.04 4.5 5.6 4.5h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C10 5.26 10 5.54 10 6.1v2.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437c-.214.109-.494.109-1.054.109H5.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C4 9.74 4 9.46 4 8.9V6.1zm9-.1c0-.466 0-.699.076-.883a1 1 0 0 1 .541-.541c.184-.076.417-.076.883-.076h4c.466 0 .699 0 .883.076a1 1 0 0 1 .541.541C20 5.301 20 5.534 20 6s0 .699-.076.883a1 1 0 0 1-.541.541c-.184.076-.417.076-.883.076h-4c-.466 0-.699 0-.883-.076a1 1 0 0 1-.541-.541C13 6.699 13 6.466 13 6zm0 6c0-.466 0-.699.076-.883a1 1 0 0 1 .541-.541c.184-.076.417-.076.883-.076h4c.466 0 .699 0 .883.076a1 1 0 0 1 .541.541c.076.184.076.417.076.883s0 .699-.076.883a1 1 0 0 1-.541.541c-.184.076-.417.076-.883.076h-4c-.466 0-.699 0-.883-.076a1 1 0 0 1-.541-.541C13 12.699 13 12.466 13 12zm0 6c0-.466 0-.699.076-.883a1 1 0 0 1 .541-.541c.184-.076.417-.076.883-.076h4c.466 0 .699 0 .883.076a1 1 0 0 1 .541.541c.076.184.076.417.076.883s0 .699-.076.883a1 1 0 0 1-.541.541c-.184.076-.417.076-.883.076h-4c-.466 0-.699 0-.883-.076a1 1 0 0 1-.541-.541C13 18.699 13 18.466 13 18zm-9-2.9c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C4.76 13.5 5.04 13.5 5.6 13.5h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C10 14.26 10 14.54 10 15.1v2.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437c-.214.109-.494.109-1.054.109H5.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C4 18.74 4 18.46 4 17.9v-2.8z",
-    ungroupList: "M8 6L21 6.00078M8 12L21 12.0008M8 18L21 18.0007M3 6.5H4V5.5H3V6.5ZM3 12.5H4V11.5H3V12.5ZM3 18.5H4V17.5H3V18.5Z"
-  };
-  
-  function getSortArrowSvg(reverse) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 16 16");
-    svg.setAttribute("width", "14px");
-    svg.setAttribute("height", "14px");
-    svg.style.fill = 'currentColor';
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", reverse ? ICON_PATHS.sortAsc : ICON_PATHS.sortDesc);
-    svg.appendChild(path);
-    return svg;
-  }
-
-  function getGroupingIconSvg(isGrouped) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", "16px");
-    svg.setAttribute("height", "16px");
-    svg.style.fill = 'none';
-    svg.style.stroke = isGrouped ? 'var(--sp-menu-accent, #1ed760)' : 'currentColor';
-    svg.setAttribute("stroke-width", "2");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("fill", "none");
-    path.setAttribute("d", isGrouped ? ICON_PATHS.groupAlbum : ICON_PATHS.ungroupList);
-    svg.appendChild(path);
-    return svg;
-  }
-
   function spotifyHex(base62) {
     const INVALID = "00000000000000000000000000000000";
     if (!base62 || base62.length > 22) return INVALID;
@@ -6167,12 +6074,6 @@
 
       const monthShort = date.toLocaleString('en-US', { month: 'short' });
       return `${monthShort} ${date.getDate()}, ${date.getFullYear()}`;
-  }
-
-  function addHoverEffect(element, defaultColor, hoverColor) {
-      if (!element) return;
-      element.addEventListener("mouseenter", () => { element.style.backgroundColor = hoverColor; });
-      element.addEventListener("mouseleave", () => { element.style.backgroundColor = defaultColor; });
   }
   
   function preventDragCloseModal(signal) {
@@ -8256,6 +8157,309 @@
       return results;
   }
 
+  function extractVisualIdentityImagesFromExtKind179(rawBytes) {
+      const bytes = toUint8Array(rawBytes);
+      const len = bytes.length;
+      let pos = 0;
+      const readVarint = (limit = len) => {
+          let val = 0n, shift = 0n;
+          while (pos < limit) {
+              const b = bytes[pos++];
+              val |= BigInt(b & 0x7f) << shift;
+              if (!(b & 0x80)) return val;
+              shift += 7n;
+              if (shift > 63n) return null;
+          }
+          return null;
+      };
+      const skipWire = (wire, limit = len) => {
+          if (wire === 0) return readVarint(limit) !== null;
+          if (wire === 1) { if (pos + 8 > limit) return false; pos += 8; return true; }
+          if (wire === 2) {
+              const lBig = readVarint(limit);
+              if (lBig === null) return false;
+              const l = Number(lBig);
+              if (!Number.isFinite(l) || l < 0 || pos + l > limit) return false;
+              pos += l;
+              return true;
+          }
+          if (wire === 5) { if (pos + 4 > limit) return false; pos += 4; return true; }
+          return false;
+      };
+
+      const images = [];
+      try {
+          while (pos < len) {
+              const tagBig = readVarint(len);
+              if (!tagBig) break;
+              const tag = Number(tagBig);
+              const field = tag >>> 3;
+              const wire = tag & 7;
+              if (field === 1 && wire === 2) {
+                  const sLen = Number(readVarint(len));
+                  if (!Number.isFinite(sLen) || sLen < 0 || pos + sLen > len) break;
+                  const sEnd = pos + sLen;
+                  while (pos < sEnd) {
+                      const sTagBig = readVarint(sEnd);
+                      if (!sTagBig) break;
+                      const sTag = Number(sTagBig);
+                      const sField = sTag >>> 3;
+                      const sWire = sTag & 7;
+                      if (sField === 1 && sWire === 2) {
+                          const iLen = Number(readVarint(sEnd));
+                          if (!Number.isFinite(iLen) || iLen < 0 || pos + iLen > sEnd) break;
+                          const iEnd = pos + iLen;
+                          let url = null, size = 0;
+                          while (pos < iEnd) {
+                              const iTagBig = readVarint(iEnd);
+                              if (!iTagBig) break;
+                              const iTag = Number(iTagBig);
+                              const iField = iTag >>> 3;
+                              const iWire = iTag & 7;
+                              if (iField === 1 && iWire === 2) {
+                                  const uWrapLen = Number(readVarint(iEnd));
+                                  if (!Number.isFinite(uWrapLen) || uWrapLen < 0 || pos + uWrapLen > iEnd) break;
+                                  const uEnd = pos + uWrapLen;
+                                  while (pos < uEnd) {
+                                      const uTagBig = readVarint(uEnd);
+                                      if (!uTagBig) break;
+                                      const uTag = Number(uTagBig);
+                                      const uField = uTag >>> 3;
+                                      const uWire = uTag & 7;
+                                      if (uField === 1 && uWire === 2) {
+                                          const strLen = Number(readVarint(uEnd));
+                                          if (!Number.isFinite(strLen) || strLen < 0 || pos + strLen > uEnd) break;
+                                          url = protoTextDecoder.decode(bytes.subarray(pos, pos + strLen));
+                                          pos += strLen;
+                                      } else if (!skipWire(uWire, uEnd)) {
+                                          break;
+                                      }
+                                  }
+                                  pos = uEnd;
+                              } else if (iField === 2 && iWire === 0) {
+                                  const szBig = readVarint(iEnd);
+                                  if (szBig === null) break;
+                                  size = Number(szBig);
+                              } else if (!skipWire(iWire, iEnd)) {
+                                  break;
+                              }
+                          }
+                          pos = iEnd;
+                          if (url) {
+                              if (url.startsWith('spotify:image:')) url = `https://i.scdn.co/image/${url.split(':')[2]}`;
+                              images.push({ url, size });
+                          }
+                      } else if (!skipWire(sWire, sEnd)) {
+                          break;
+                      }
+                  }
+                  pos = sEnd;
+              } else if (!skipWire(wire, len)) {
+                  break;
+              }
+          }
+      } catch {}
+      return images;
+  }
+
+  function extractArtistPortraitsFromExtKind8(rawBytes) {
+      const bytes = toUint8Array(rawBytes);
+      const len = bytes.length;
+      let pos = 0;
+      const readVarint = (limit = len) => {
+          let val = 0n, shift = 0n;
+          while (pos < limit) {
+              const b = bytes[pos++];
+              val |= BigInt(b & 0x7f) << shift;
+              if (!(b & 0x80)) return val;
+              shift += 7n;
+              if (shift > 63n) return null;
+          }
+          return null;
+      };
+      const decodeSint = (vBig) => Number((vBig >> 1n) ^ -(vBig & 1n));
+      const skipWire = (wire, limit = len) => {
+          if (wire === 0) return readVarint(limit) !== null;
+          if (wire === 1) { if (pos + 8 > limit) return false; pos += 8; return true; }
+          if (wire === 2) {
+              const lBig = readVarint(limit);
+              if (lBig === null) return false;
+              const l = Number(lBig);
+              if (!Number.isFinite(l) || l < 0 || pos + l > limit) return false;
+              pos += l;
+              return true;
+          }
+          if (wire === 5) { if (pos + 4 > limit) return false; pos += 4; return true; }
+          return false;
+      };
+
+      const images = [];
+      try {
+          while (pos < len) {
+              const tagBig = readVarint(len);
+              if (!tagBig) break;
+              const tag = Number(tagBig);
+              const field = tag >>> 3;
+              const wire = tag & 7;
+              if (field === 17 && wire === 2) {
+                  const gLen = Number(readVarint(len));
+                  if (!Number.isFinite(gLen) || gLen < 0 || pos + gLen > len) break;
+                  const gEnd = pos + gLen;
+                  while (pos < gEnd) {
+                      const gTagBig = readVarint(gEnd);
+                      if (!gTagBig) break;
+                      const gTag = Number(gTagBig);
+                      const gField = gTag >>> 3;
+                      const gWire = gTag & 7;
+                      if (gField === 1 && gWire === 2) {
+                          const iLen = Number(readVarint(gEnd));
+                          if (!Number.isFinite(iLen) || iLen < 0 || pos + iLen > gEnd) break;
+                          const iEnd = pos + iLen;
+                          let fileHex = null, width = 0, height = 0;
+                          while (pos < iEnd) {
+                              const imTagBig = readVarint(iEnd);
+                              if (!imTagBig) break;
+                              const imTag = Number(imTagBig);
+                              const imField = imTag >>> 3;
+                              const imWire = imTag & 7;
+                              if (imField === 1 && imWire === 2) {
+                                  const fLen = Number(readVarint(iEnd));
+                                  if (!Number.isFinite(fLen) || fLen < 0 || pos + fLen > iEnd) break;
+                                  fileHex = bytesToHex(bytes.subarray(pos, pos + fLen));
+                                  pos += fLen;
+                              } else if ((imField === 3 || imField === 4) && imWire === 0) {
+                                  const vBig = readVarint(iEnd);
+                                  if (vBig === null) break;
+                                  const dim = decodeSint(vBig);
+                                  if (imField === 3) width = dim;
+                                  else height = dim;
+                              } else if (!skipWire(imWire, iEnd)) {
+                                  break;
+                              }
+                          }
+                          pos = iEnd;
+                          if (fileHex) images.push({ url: `https://i.scdn.co/image/${fileHex}`, width, height });
+                      } else if (!skipWire(gWire, gEnd)) {
+                          break;
+                      }
+                  }
+                  pos = gEnd;
+              } else if (!skipWire(wire, len)) {
+                  break;
+              }
+          }
+      } catch {}
+      images.sort((a, b) => (a.width || 0) - (b.width || 0));
+      return images;
+  }
+
+  async function fetchVisualIdentityImagesBatch(uris, options = {}) {
+      const { timeoutMs = 10000, allowGraphqlFallback = true } = options;
+      const validUris = [...new Set((uris || []).filter(u => typeof u === "string" && (u.startsWith("spotify:artist:") || u.startsWith("spotify:album:"))))];
+      const results = new Map();
+      if (validUris.length === 0) return results;
+
+      const pickMedium179 = (images) => {
+          if (!images?.length) return null;
+          const med = images.find(i => i.size === 2 && i.url);
+          if (med) return med.url;
+          const sorted = [...images].sort((a, b) => (a.size || 0) - (b.size || 0));
+          return (sorted.length > 1 ? sorted[1].url : sorted[0].url) || null;
+      };
+      const pickMediumSized = (images) => {
+          if (!images?.length) return null;
+          const sorted = [...images].sort((a, b) => (a.width || 0) - (b.width || 0));
+          return (sorted.length > 1 ? sorted[1].url : sorted[0].url) || null;
+      };
+
+      const client = getMetadataClient();
+
+      if (client) {
+          const BATCH_SIZE = 100;
+          for (let i = 0; i < validUris.length; i += BATCH_SIZE) {
+              const batch = validUris.slice(i, i + BATCH_SIZE);
+              try {
+                  const response = await fetchMetadataWithTimeout(client, {
+                      extensionQuery: [{ extensionKind: 179, entityUri: batch }]
+                  }, timeoutMs);
+                  const ext = response?.extension?.find(e => e.extensionKind === 179) || response?.extension?.[0];
+                  if (ext?.entityExtension) {
+                      for (const item of ext.entityExtension) {
+                          const status = item?.header?.statusCode;
+                          if ((status !== undefined && status !== 200) || item?.header?.isEmpty || !item?.extensionData?.value || !item?.entityUri) continue;
+                          const url = pickMedium179(extractVisualIdentityImagesFromExtKind179(item.extensionData.value));
+                          if (url) results.set(item.entityUri, url);
+                      }
+                  }
+              } catch (e) {
+                  console.warn("[Sort-Play] VisualIdentityTrait(179) batch failed", e);
+              }
+          }
+
+          const missingAfter179 = validUris.filter(u => !results.has(u));
+          if (missingAfter179.length > 0) {
+              const missingArtists = missingAfter179.filter(u => u.startsWith("spotify:artist:"));
+              const missingAlbums = missingAfter179.filter(u => u.startsWith("spotify:album:"));
+              const extQueries = [];
+              if (missingArtists.length > 0) extQueries.push({ extensionKind: 8, entityUri: missingArtists });
+              if (missingAlbums.length > 0) extQueries.push({ extensionKind: 9, entityUri: missingAlbums });
+              if (extQueries.length > 0) {
+                  try {
+                      const response = await fetchMetadataWithTimeout(client, { extensionQuery: extQueries }, timeoutMs);
+                      for (const ext of (response?.extension || [])) {
+                          for (const item of (ext?.entityExtension || [])) {
+                              const status = item?.header?.statusCode;
+                              if ((status !== undefined && status !== 200) || item?.header?.isEmpty || !item?.extensionData?.value || !item?.entityUri) continue;
+                              const imgs = ext.extensionKind === 8
+                                  ? extractArtistPortraitsFromExtKind8(item.extensionData.value)
+                                  : extractAlbumMetadataFromExtKind9(item.extensionData.value)?.images;
+                              const url = pickMediumSized(imgs);
+                              if (url) results.set(item.entityUri, url);
+                          }
+                      }
+                  } catch (e) {
+                      console.warn("[Sort-Play] Esperanto ext8/9 image fallback failed", e);
+                  }
+              }
+          }
+      }
+
+      if (allowGraphqlFallback) {
+          const stillMissing = validUris.filter(u => !results.has(u));
+          if (stillMissing.length > 0) {
+              const CONCURRENCY = 6;
+              const GQL_TIMEOUT_MS = 8000;
+              let cursor = 0;
+              const worker = async () => {
+                  while (cursor < stillMissing.length) {
+                      const uri = stillMissing[cursor++];
+                      let timerId;
+                      try {
+                          const isArtist = uri.startsWith("spotify:artist:");
+                          const reqPromise = isArtist
+                              ? Spicetify.GraphQL.Request(Spicetify.GraphQL.Definitions.queryArtistOverview, { uri, locale: "en", includePrerelease: false })
+                              : Spicetify.GraphQL.Request(Spicetify.GraphQL.Definitions.getAlbum, { uri, locale: "en", offset: 0, limit: 1 });
+                          const res = await Promise.race([
+                              reqPromise,
+                              new Promise((_, rej) => { timerId = setTimeout(() => rej(new Error("Image GQL timeout")), GQL_TIMEOUT_MS); })
+                          ]);
+                          const sources = isArtist
+                              ? res?.data?.artistUnion?.visuals?.avatarImage?.sources
+                              : res?.data?.albumUnion?.coverArt?.sources;
+                          const url = pickMediumSized(sources);
+                          if (url) results.set(uri, url);
+                      } catch {} finally {
+                          clearTimeout(timerId);
+                      }
+                  }
+              };
+              await Promise.all(Array.from({ length: Math.min(CONCURRENCY, stillMissing.length) }, worker));
+          }
+      }
+
+      return results;
+  }
+
   async function fetchAlbumTrackUrisBatch(albumIds) {
       const uniqueIds = [...new Set((albumIds || []).filter(Boolean))];
       const albumTrackUrisMap = new Map();
@@ -9193,17 +9397,6 @@
           return [];
       }
   }
-  
-  async function fetchReleaseDatesBatchNew(uris) {
-      const coreMetaMap = await fetchCoreMetadataBatch(uris);
-      const results = new Map();
-      coreMetaMap.forEach((val, uri) => {
-          if (val && val.releaseDate) {
-              results.set(uri, val.releaseDate);
-          }
-      });
-      return results;
-  }
 
   async function getLikedIsrcsSet(likedSongs, updateProgress = () => {}) {
       const likedTrackIds = likedSongs.map(s => Spicetify.URI.isLocal(s.uri) ? null : s.uri.split(':')[2]).filter(Boolean);
@@ -9321,6 +9514,37 @@
     }
   };
   
+  async function get_S_Client_Token() {
+      if (!DEVELOPER_HAS_SPOTIFY_PREMIUM) return null;
+
+      if (s_Access_Token && Date.now() < s_Token_Exp) {
+          return s_Access_Token;
+      }
+
+      try {
+          const response = await fetch(TOKEN_SP_PROXY_URL);
+
+          if (!response.ok) {
+              console.error("[Sort-Play] Token Proxy failed:", response.status);
+              return null;
+          }
+
+          const data = await response.json();
+          if (data.access_token) {
+              s_Access_Token = data.access_token;
+              s_Token_Exp = Date.now() + (data.expires_in * 1000) - 60000;
+              return s_Access_Token;
+          } else {
+              console.error("[Sort-Play] Invalid response from Token Proxy");
+              return null;
+          }
+
+      } catch (e) {
+          console.error("[Sort-Play] Network error contacting Token Proxy:", e);
+          return null;
+      }
+  }
+
   async function getSpotifyAccessToken(forceRefresh = false) {
       const now = Date.now();
       if (!forceRefresh && cachedSpotifyAccessToken && now < cachedSpotifyAccessTokenExp - 30000) {
@@ -9656,7 +9880,7 @@
       STORAGE_KEY_FOLLOWED_RELEASES_CONFIG, STORAGE_KEY_PRESERVE_DATE_ADDED, STORAGE_KEY_BACKUP_UNAVAILABLE_ON_REMOVE,
       STORAGE_KEY_BACKUP_DUPLICATES_ON_REMOVE, STORAGE_KEY_BACKUP_LANGUAGE_ON_REMOVE, STORAGE_KEY_GENRE_BLACKLIST, STORAGE_KEY_GENRE_BLACKLIST_ENABLED,
       STORAGE_KEY_GENRE_BLACKLIST_NOTIFY, STORAGE_KEY_GENRE_BLACKLIST_PROTECT_LIKED, STORAGE_KEY_GENRE_BLACKLIST_CONFIG,
-      STORAGE_KEY_ANALYSIS_GENRE_SOURCES, STORAGE_KEY_NOTIFICATION_CONFIG,
+      STORAGE_KEY_ANALYSIS_GENRE_SOURCES, STORAGE_KEY_NOTIFICATION_CONFIG, STORAGE_KEY_LFM_TOP_TRACKS_CONFIG,
       "sort-play-compact-mode", "sort-play-ignore-extreme-warning", "sort-play-large-playlist-action",
       "sort-play-massive-playlist-action", "sort-play-last-active-dedicated", "sort-play-last-scrobble-range",
       "sort-play-library-sort-albums", "sort-play-library-sort-artists", "sort-play-library-sort-folder",
@@ -10701,7 +10925,6 @@
   }
 
   const LFM_KEY_VERSION = "3";
-  const REMOTE_KEY_VERSION = "2";
   const LFM_RATE_CONFIG = {
     rpsPerKey: 3.5,
     burstPerKey: 2,
@@ -10871,14 +11094,6 @@
     })();
 
     return pendingLfmKeysFetch;
-  }
-
-  function getNextLfmKey() {
-    const validKeys = getActiveLfmKeys();
-    if (validKeys.length === 0) return null;
-    const key = validKeys[lfmKeyIndex % validKeys.length];
-    lfmKeyIndex++;
-    return key;
   }
 
   const lfmScheduler = {
@@ -11497,6 +11712,7 @@
     'newHorizons': COVER_LASTFM,
     'neighborsMix': COVER_LASTFM,
     'tastemakerProfile': COVER_LASTFM,
+    'lfmTopTracks': COVER_LASTFM,
     'default': COVER_TOP
   };
 
@@ -11512,7 +11728,22 @@
     'infiniteVibe': { name: "Infinite Vibe", uiName: "Infinite Vibe", title: "Infinite Vibe", sub: "Last.fm" },
     'newHorizons': { name: "New Horizons", uiName: "New Horizons", title: "New Horizons", sub: "Last.fm" },
     'neighborsMix': { name: "Neighbors Mix", uiName: "Neighbors Mix", title: "Neighbors Mix", sub: "Last.fm" },
-    'tastemakerProfile': { name: "Tastemaker Profile", uiName: "Tastemaker Profile", title: "Taste of", sub: "Tastemaker" }
+    'tastemakerProfile': { name: "Tastemaker Profile", uiName: "Tastemaker Profile", title: "Taste of", sub: "Tastemaker" },
+    'lfmTopTracks': { name: "My Last.fm Top Tracks", uiName: "Last.fm Top Tracks", title: "Top Tracks", sub: "Last.fm" }
+  };
+
+  const LFM_TOP_TRACKS_MAX_LIMIT = 500;
+  const LFM_TOP_TRACKS_DEFAULT_OPTS = { order: 'mostPlayed', maxPerArtist: 0, minScrobbles: 1, excludeLiked: false, dedupIsrc: true };
+  const LFM_TOP_TRACKS_LIVE_PRESETS = {
+    '7day': { key: 'lfmTopTracks_7day', label: 'Last 7 Days', shortLabel: '7 Days', sub: 'Last 7 Days', title: 'My Last.fm Top Tracks: Last 7 Days', period: '7day' },
+    '1month': { key: 'lfmTopTracks_1month', label: 'Last 1 Month', shortLabel: '1 Month', sub: 'Last 1 Month', title: 'My Last.fm Top Tracks: Last 1 Month', period: '1month' },
+    '3month': { key: 'lfmTopTracks_3month', label: 'Last 3 Months', shortLabel: '3 Months', sub: 'Last 3 Months', title: 'My Last.fm Top Tracks: Last 3 Months', period: '3month' },
+    '6month': { key: 'lfmTopTracks_6month', label: 'Last 6 Months', shortLabel: '6 Months', sub: 'Last 6 Months', title: 'My Last.fm Top Tracks: Last 6 Months', period: '6month' },
+    '12month': { key: 'lfmTopTracks_12month', label: 'Last 12 Months', shortLabel: '12 Months', sub: 'Last 12 Months', title: 'My Last.fm Top Tracks: Last 12 Months', period: '12month' },
+    'overall': { key: 'lfmTopTracks_overall', label: 'All-Time', shortLabel: 'All-Time', sub: 'All-Time', title: 'My Last.fm Top Tracks: All-Time', period: 'overall' },
+    'thisMonth': { key: 'lfmTopTracks_thisMonth', label: 'This Month', shortLabel: 'This Month', sub: 'This Month', title: 'My Last.fm Top Tracks: This Month', rangeType: 'thisMonth' },
+    'thisYear': { key: 'lfmTopTracks_thisYear', label: 'This Year', shortLabel: 'This Year', sub: 'This Year', title: 'My Last.fm Top Tracks: This Year', rangeType: 'thisYear' },
+    'loved': { key: 'lfmTopTracks_loved', label: 'Loved Tracks', shortLabel: 'Loved', coverTitle: 'Loved Tracks', sub: 'Last.fm', title: 'My Last.fm Loved Tracks', source: 'loved' }
   };
 
   const dedicatedJobRunners = {
@@ -11527,6 +11758,7 @@
     'infiniteVibe': (isHeadless = false) => generateInfiniteVibe({ isHeadless }),
     'newHorizons': (isHeadless = false) => generateNewHorizons({ isHeadless }),
     'neighborsMix': (isHeadless = false) => generateNeighborsMix({ isHeadless }),
+    ...Object.fromEntries(Object.entries(LFM_TOP_TRACKS_LIVE_PRESETS).map(([presetId, def]) => [def.key, (isHeadless = false) => generateLfmTopTracks({ preset: presetId, isHeadless })]))
   };
 
   async function runDedicatedJob(jobConfig) {
@@ -11561,6 +11793,7 @@
             { id: 'newHorizons', name: DEDICATED_PLAYLIST_DEFAULTS.newHorizons.uiName, description: 'Go deeper into your taste with fan favorites, deep cuts, and nearby scenes.', thumbnailUrl: DEDICATED_PLAYLIST_COVERS.newHorizons, version: 'NEW', broken: false },
             { id: 'tastemakerProfile', name: DEDICATED_PLAYLIST_DEFAULTS.tastemakerProfile.uiName, description: 'Explore music through the top tracks of a specific Last.fm user.', thumbnailUrl: DEDICATED_PLAYLIST_COVERS.tastemakerProfile, broken: false },
             { id: 'neighborsMix', name: DEDICATED_PLAYLIST_DEFAULTS.neighborsMix.uiName, description: 'Discover obsessions, trends, and favorites from your Last.fm neighbors.', thumbnailUrl: DEDICATED_PLAYLIST_COVERS.neighborsMix, version: 'v2', broken: false },
+            { id: 'lfmTopTracks', name: DEDICATED_PLAYLIST_DEFAULTS.lfmTopTracks.uiName, description: 'Create a playlist of your most scrobbled tracks from any timeframe.', thumbnailUrl: DEDICATED_PLAYLIST_COVERS.lfmTopTracks, version: 'NEW', broken: false },
         ]
     },
     {
@@ -12182,6 +12415,17 @@
             const parsed = JSON.parse(value);
             if (parsed && typeof parsed === 'object') {
               return parsed.spotify_track !== false && parsed.spotify_artist !== false && parsed.everynoise_artist !== false && parsed.lastfm_artist !== false && (!parsed.artist_limit || Number(parsed.artist_limit) <= 0);
+            }
+          } catch (e) {}
+          return false;
+        }
+
+        if (key === STORAGE_KEY_LFM_TOP_TRACKS_CONFIG) {
+          try {
+            const parsed = JSON.parse(value);
+            if (parsed && typeof parsed === 'object') {
+              const hasPresets = parsed.presets && Object.keys(parsed.presets).length > 0;
+              return !hasPresets && (!parsed.lastPreset || parsed.lastPreset === 'thisYear') && parsed.lastLimit == null && !parsed.lastFrom && !parsed.lastTo && !parsed.lastYear;
             }
           } catch (e) {}
           return false;
@@ -13140,13 +13384,6 @@
         <button data-mode="openkey" class="${val === 'openkey' ? 'selected' : ''}">Open Key (10m)</button>
         <button data-mode="full_name" class="${val === 'full_name' ? 'selected' : ''}">Full Name (C Minor)</button>
         <button data-mode="standard_camelot" class="${val === 'standard_camelot' ? 'selected' : ''}">Standard + Camelot</button>
-  `;
-
-  const getLastScrobbledDropdownHtml = (val) => `
-        <button data-format="relative" class="${val === 'relative' ? 'selected' : ''}">Time Ago (Relative)</button>
-        <button data-format="tiered" class="${val === 'tiered' ? 'selected' : ''}">Tiered (Words)</button>
-        <button data-format="standard" class="${val === 'standard' ? 'selected' : ''}">Date Only</button>
-        <button data-format="datetime" class="${val === 'datetime' ? 'selected' : ''}">Date & Time</button>
   `;
 
   function positionChatPanel(chatPanel) {
@@ -17941,7 +18178,7 @@
           .sp-chat-messages-scroll.sp-is-scrolling .sp-chat-msg { pointer-events: none !important; }
           .sp-chat-messages { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100%; padding: 15px 12px 2px; box-sizing: border-box; }
           .sp-chat-msg { position: relative; display: flex; flex-direction: row; width: 100%; padding-bottom: 12px; gap: 8px; align-items: flex-start; contain: style; }
-          .sp-chat-msg:not(.sp-chat-msg-continued)::before{content:'';position:absolute;top:0;left:-8px;width:9px;height:12px;background-color:#212121;-webkit-mask-image:url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 12'%3E%3Cpath d='M 9 0 L 0 0 C 4 0 9 8 9 12 Z'/%3E%3C/svg%3E");-webkit-mask-repeat:no-repeat;mask-image:url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 12'%3E%3Cpath d='M 9 0 L 0 0 C 4 0 9 8 9 12 Z'/%3E%3C/svg%3E");mask-repeat:no-repeat}
+          .sp-chat-msg:not(.sp-chat-msg-continued)::before{content:'';position:absolute;top:0;left:-8px;width:9px;height:12px;background-color:#212121;-webkit-mask-image:url("${CHAT_BUBBLE_TAIL_MASK_URI}");-webkit-mask-repeat:no-repeat;mask-image:url("${CHAT_BUBBLE_TAIL_MASK_URI}");mask-repeat:no-repeat}
           .sp-chat-msg.sp-chat-msg-me:not(.sp-chat-msg-continued)::before{background-color:#162c1e}
           .sp-chat-msg:hover, .sp-chat-msg:has(.sp-chat-actions.active) { z-index: 50; }
           .sp-chat-msg.sp-chat-msg-group { padding-bottom: 4px; }
@@ -18133,9 +18370,7 @@
                 <span class="sp-chat-ext-icon">${externalLinkIconSvg}</span>
             </a>
             <button id="sp-chat-name-btn" class="sp-chat-header-btn" title="Change Name">
-                <svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor">
-                    <path d="M8 1.5a4 4 0 100 8 4 4 0 000-8zM2.5 5.5a5.5 5.5 0 1111 0 5.5 5.5 0 01-11 0zm12.8 9.35a.75.75 0 01-1.226.865A8.5 8.5 0 008 11.5a8.5 8.5 0 00-6.074 4.215.75.75 0 01-1.226-.865A10 10 0 018 10a10 10 0 017.3 4.85z"></path>
-                </svg>
+                ${chatProfileIconSvg}
             </button>
         </div>
         <div style="position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0;">
@@ -18152,7 +18387,7 @@
             </button>
             <div id="sp-chat-upload-overlay-backdrop">
                 <div id="sp-chat-upload-overlay-box">
-                    <div class="sp-chat-upload-icon-wrapper"><svg viewBox="0 0 24 24" style="width: 42px; height: 42px; stroke: #b3b3b3; fill: none; stroke-width: 2; stroke-linecap: round;"><path d="M6 17V8a6 6 0 1 1 12 0v10a4 4 0 1 1-8 0V9a2 2 0 1 1 4 0v8" /></svg></div>
+                    <div class="sp-chat-upload-icon-wrapper">${chatAttachIconSvg}</div>
                     <div class="sp-chat-upload-title">Attach a File</div>
                     <div class="sp-chat-upload-desc">Drag and drop a file here,<br>browse from your computer, or paste.<br><span style="font-size: 11px; color: #888;">(Max file size: 3MB)</span></div>
                     <div class="sp-chat-upload-btns">
@@ -18174,7 +18409,7 @@
             </div>
             <div class="sp-chat-input-row">
                 <button id="sp-chat-upload-btn" title="Attach File">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 17V8a6 6 0 1 1 12 0v10a4 4 0 1 1-8 0V9a2 2 0 1 1 4 0v8" /></svg>
+                    ${chatAttachIconSvg}
                 </button>
                 <textarea id="sp-chat-input" rows="1" placeholder="Messaging..." autocomplete="off" maxlength="2000"></textarea>
                 <button id="sp-chat-send-btn" title="Send">
@@ -18790,11 +19025,11 @@
                         }
                         
                         fileDl.dataset.fetching = "";
-                        iconWrap.innerHTML = '<svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>';
+                        iconWrap.innerHTML = chatFileIconSvg;
                     }
                 } catch(err) {
                     fileDl.dataset.fetching = "";
-                    fileDl.querySelector('.sp-chat-file-icon').innerHTML = '<svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>';
+                    fileDl.querySelector('.sp-chat-file-icon').innerHTML = chatFileIconSvg;
                 }
             }
 
@@ -19186,7 +19421,7 @@
             
             if (att.isFile) {
                 item.innerHTML = `
-                    <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; stroke: #1db954; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>
+                    ${chatFileIconSvg.replace('<svg', '<svg style="width:20px;height:20px;stroke:#1db954;"')}
                     <button class="remove-attach-btn" data-index="${index}" style="position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: rgba(0,0,0,0.6); color: white; border: none; font-size: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background-color 0.2s; z-index: 2;">&times;</button>
                 `;
             } else {
@@ -19851,7 +20086,7 @@
                             <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; z-index: 2;">
                                 <div class="sp-chat-cancel-upload-btn" data-id="${m.id}" title="Cancel upload" style="background: rgba(0,0,0,0.6); border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.4); cursor: pointer; transition: background-color 0.2s; color: white;">
                                     <div class="sp-spinner-loader" style="position: absolute; transform: scale(0.9); margin: 0; pointer-events: none;"></div>
-                                    <svg viewBox="0 0 24 24" style="position: absolute; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; z-index: 3;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    ${removeSvgIcon.replace('<svg', '<svg style="position:absolute;width:18px;height:18px;z-index:3;"')}
                                 </div>
                             </div>
                             ` : ''}
@@ -19885,7 +20120,7 @@
                             <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; z-index: 2;">
                                 <div class="sp-chat-cancel-upload-btn" data-id="${m.id}" title="Cancel upload" style="background: rgba(0,0,0,0.6); border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.4); cursor: pointer; transition: background-color 0.2s; color: white;">
                                     <div class="sp-spinner-loader" style="position: absolute; transform: scale(0.9); margin: 0; pointer-events: none;"></div>
-                                    <svg viewBox="0 0 24 24" style="position: absolute; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; z-index: 3;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    ${removeSvgIcon.replace('<svg', '<svg style="position:absolute;width:18px;height:18px;z-index:3;"')}
                                 </div>
                             </div>
                             ` : ''}
@@ -19907,9 +20142,9 @@
                                 ${isSendingAttachment ? `
                                     <div class="sp-chat-cancel-upload-btn" data-id="${m.id}" style="position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; cursor: pointer; color: white;" title="Cancel upload">
                                         <div class="sp-spinner-loader" style="position: absolute; width:16px;height:16px;border-width:2px;margin:0;transform:scale(0.8);pointer-events:none;"></div>
-                                        <svg viewBox="0 0 24 24" style="position: absolute; width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; z-index: 2;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                        ${removeSvgIcon.replace('<svg', '<svg style="position:absolute;width:10px;height:10px;stroke-width:3;z-index:2;"')}
                                     </div>
-                                ` : '<svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>'}
+                                ` : chatFileIconSvg}
                             </div>
                             <div class="sp-chat-file-info">
                                 <span class="sp-chat-file-name">${escapeHTML(file.name || 'Attachment')}</span>
@@ -19934,7 +20169,7 @@
                              if (safeReply.isFile) {
                                  replyImgHTML = `
                                      <div style="position: relative; width: 30px; height: 30px; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: transparent; flex-shrink: 0; margin-left: -4px;">
-                                         <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; stroke: #1db954; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>
+                                         ${chatFileIconSvg.replace('<svg', '<svg style="width:18px;height:18px;stroke:#1db954;"')}
                                      </div>
                                  `;
                               } else {
@@ -19947,7 +20182,7 @@
                                  } else if (safeReply.url && !safeReply.url.startsWith('data:')) {
                                      replyImgSrc = safeReply.url;
                                  } else {
-                                     replyImgSrc = safeReply.preview || `data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' width='30' height='30' style='background:%231e1e1e;'%3E%3C/svg%3E`;
+                                     replyImgSrc = safeReply.preview || CHAT_REPLY_PLACEHOLDER_URI;
                                      replyImgLazy = true;
                                  }
                                  
@@ -20086,13 +20321,13 @@
                         if (isFile) {
                             replyImgHTML = `
                                 <div style="position: relative; width: 30px; height: 30px; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: transparent; flex-shrink: 0; margin-right: 4px;">
-                                    <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; stroke: #1db954; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>
+                                    ${chatFileIconSvg.replace('<svg', '<svg style="width:18px;height:18px;stroke:#1db954;"')}
                                 </div>
                             `;
                         } else {
                             let cachedUrl = imageCache.has(msg.id) ? imageCache.get(msg.id)[0] : null;
                             let isLazy = hasImage && !cachedUrl;
-                            let replyImgSrc = hasImage ? (cachedUrl || previewData || `data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' width='30' height='30' style='background:%231e1e1e;'%3E%3C/svg%3E`) : parsedUrl;
+                            let replyImgSrc = hasImage ? (cachedUrl || previewData || CHAT_REPLY_PLACEHOLDER_URI) : parsedUrl;
                             
                             let imgRatio = (attWidth && attHeight) ? (attWidth / attHeight) : 1;
                             let sizingStyle = imgRatio > 1 
@@ -20205,11 +20440,11 @@
                         } catch(e) {}
                         
                         if (isFile) {
-                            replyImgHTML = `<div style="position: relative; width: 30px; height: 30px; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: transparent; flex-shrink: 0; margin-right: 4px;"><svg viewBox="0 0 24 24" style="width: 18px; height: 18px; stroke: #1db954; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg></div>`;
+                            replyImgHTML = `<div style="position: relative; width: 30px; height: 30px; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: transparent; flex-shrink: 0; margin-right: 4px;">${chatFileIconSvg.replace('<svg', '<svg style="width:18px;height:18px;stroke:#1db954;"')}</div>`;
                         } else {
                             let cachedUrl = imageCache.has(msg.id) ? imageCache.get(msg.id)[0] : null;
                             let isLazy = !cachedUrl;
-                            let replyImgSrc = cachedUrl || (previewData || `data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' width='30' height='30' style='background:%231e1e1e;'%3E%3C/svg%3E`);
+                            let replyImgSrc = cachedUrl || (previewData || CHAT_REPLY_PLACEHOLDER_URI);
                             let imgRatio = (attWidth && attHeight) ? (attWidth / attHeight) : 1;
                             let sizingStyle = imgRatio > 1 ? "height: 100%; width: auto; max-width: none;" : "width: 100%; height: auto; max-height: none;";
                             replyImgHTML = `<div style="position: relative; width: 30px; height: 30px; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; background-color: #1e1e1e; flex-shrink: 0; margin-right: 8px;"><img src="${replyImgSrc}" style="${sizingStyle} position: relative; z-index: 1; margin: 0; flex-shrink: 0; object-fit: unset; ${isLazy ? 'filter: blur(4px);' : ''}" /></div>`;
@@ -23195,7 +23430,6 @@
         }
 
         addBtnEl.style.display = 'flex';
-        const chevSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>`;
         listEl.innerHTML = items.map((item, idx) => `
             <div class="np-card" data-idx="${idx}">
                 <div class="np-nudge-col">
@@ -23210,7 +23444,7 @@
                     </button>
                     <div class="np-sep-box" title="Separator before this item">
                         <input type="text" class="np-sep-input" value="${escapeHtml(item.separator || '', '')}" placeholder="Sep">
-                        <button type="button" class="np-sep-btn" title="Separator presets">${chevSvg}</button>
+                        <button type="button" class="np-sep-btn" title="Separator presets">${chevronDown16Svg}</button>
                     </div>
                 </div>
                 <button type="button" class="np-del-btn" title="Remove item">${closeIconSmall2Svg}</button>
@@ -25589,7 +25823,7 @@
               <div style="position: relative; margin-bottom: 15px;">
                   <input type="text" id="artist-search-input" placeholder="Search across all artists..." style="width: 100%; padding: 10px 30px 10px 12px; border-radius: 6px; border: 1px solid #333; background: #2a2a2a; color: white; outline: none; box-sizing: border-box; font-size: 13px;">
                   <button id="artist-search-clear" title="Clear search">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2.47 2.47a.75.75 0 0 1 1.06 0L8 6.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L9.06 8l4.47 4.47a.75.75 0 1 1-1.06 1.06L8 9.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L6.94 8 2.47 3.53a.75.75 0 0 1 0-1.06z"/></svg>
+                      ${closeIconSmall2Svg}
                   </button>
               </div>
           </div>
@@ -25606,7 +25840,7 @@
                   <div class="sp-pane-header" style="align-items: center;">
                       <div>Selected <span id="right-count" style="color: #b3b3b3; margin-left: 4px;">${tempSelected.size}</span></div>
                       <button id="sp-clear-selected" title="Clear All" style="background: none; border: none; color: #b3b3b3; cursor: pointer; padding: 0; display: flex; transition: color 0.2s;">
-                          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2.47 2.47a.75.75 0 0 1 1.06 0L8 6.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L9.06 8l4.47 4.47a.75.75 0 1 1-1.06 1.06L8 9.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L6.94 8 2.47 3.53a.75.75 0 0 1 0-1.06z"/></svg>
+                          ${closeIconSmall2Svg.replace('width="16" height="16"', 'width="14" height="14"')}
                       </button>
                   </div>
                   <div id="right-list-container" class="sp-pane-content">
@@ -25984,7 +26218,7 @@
       select:hover:not(:disabled){background-color:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22)}
       select:focus-visible{border-color:#1ed760}
       select option{background:#222;color:#f0f0f0}
-      @supports (appearance:base-select){select,select::picker(select){appearance:base-select}select{background-image:none;height:26px;line-height:1;padding:2px 7px 0 9px;display:inline-flex;align-items:center;gap:6px}select::picker-icon{content:"";display:inline-block;width:12px;height:12px;margin-top:-2px;flex-shrink:0;background-color:#a6a6a6;-webkit-mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px;mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px}select::picker(select){background:#242424;color:#f0f0f0;border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:5px;box-shadow:0 12px 28px rgba(0,0,0,0.6);margin-block:4px}select option{background:transparent;display:flex;align-items:center;gap:8px;min-height:30px;padding:2px 12px 0;border-radius:7px;font-size:13px;font-weight:450;line-height:1.25;color:#e4e4e4;cursor:pointer}select option+option{margin-top:2px}select option:hover:not(:disabled){background:rgba(255,255,255,0.09);color:#fff}select option:checked{color:#1ed760;background:rgba(30,215,96,0.13);font-weight:500}select option:disabled{color:#5a5a5a;min-height:20px;font-size:11px;justify-content:center;cursor:default}select option::checkmark{color:#1ed760;font-size:12px;line-height:1;margin-top:-2px}}
+      @supports (appearance:base-select){select,select::picker(select){appearance:base-select}select{background-image:none;height:26px;line-height:1;padding:2px 7px 0 9px;display:inline-flex;align-items:center;gap:6px}select::picker-icon{content:"";display:inline-block;width:12px;height:12px;margin-top:-2px;flex-shrink:0;background-color:#a6a6a6;-webkit-mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px;mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px}select::picker(select){background:#242424;color:#f0f0f0;border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:5px;box-shadow:0 12px 28px rgba(0,0,0,0.6);margin-block:4px}select option{background:transparent;display:flex;align-items:center;gap:8px;min-height:30px;padding:2px 12px 0;border-radius:7px;font-size:13px;font-weight:450;line-height:1.25;color:#e4e4e4;cursor:pointer}select option+option{margin-top:2px}select option:hover:not(:disabled):not(:checked){background:rgba(255,255,255,0.09);color:#fff}select option:checked{color:#1ed760;background:rgba(30,215,96,0.13);font-weight:500}select option:disabled{color:#5a5a5a;min-height:20px;font-size:11px;justify-content:center;cursor:default}select option::checkmark{color:#1ed760;font-size:12px;line-height:1;margin-top:-2px}}
       .sp-ds-action-btn{height:26px;padding:2px 11px 0;border-radius:7px;border:1px solid rgba(255,255,255,0.11);background:rgba(255,255,255,0.07);color:#e6e6e6;font-size:12px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;transition:background-color .15s,border-color .15s,color .15s}
       .sp-ds-action-btn:hover{background:rgba(255,255,255,0.13);border-color:rgba(255,255,255,0.22);color:#fff}
       .switch{position:relative;display:inline-block;width:38px;height:22px;flex-shrink:0}
@@ -26378,6 +26612,14 @@
         }
     });
 
+    const ownUsername = (loadLastFmUsername() || '').trim();
+    if (ownUsername && !lfmUserRegYearCache.has(ownUsername.toLowerCase())) {
+        const storedLfmCfg = loadLfmTopTracksConfig();
+        const storedReg = storedLfmCfg.regYears?.[ownUsername.toLowerCase()];
+        if (Number.isFinite(storedReg)) lfmUserRegYearCache.set(ownUsername.toLowerCase(), storedReg);
+        else fetchLfmUserRegYear(ownUsername);
+    }
+
     const lastActiveId = localStorage.getItem('sort-play-last-active-dedicated') || 'recommendRecentVibe';
     let defaultBgImgUrl = DEDICATED_PLAYLIST_COVERS[lastActiveId] || DEDICATED_PLAYLIST_COVERS.recommendRecentVibe;
     let defaultColor = '143, 70, 215';
@@ -26418,6 +26660,38 @@
     };
 
     const getBadgeHtml = (mode, cardId) => {
+        if (cardId === 'lfmTopTracks') {
+            const currentJobs = getDedicatedJobs().filter(j => j.dedicatedType?.startsWith('lfmTopTracks_'));
+            if (currentJobs.length === 1) {
+                const job = currentJobs[0];
+                const presetId = job.dedicatedType.slice('lfmTopTracks_'.length);
+                const presetLabel = LFM_TOP_TRACKS_LIVE_PRESETS[presetId]?.label || presetId;
+                const text = getScheduleBadgeText(job.schedule);
+                const mutedIcon = job.silentNotifications ? `<span title="Update notifications muted" style="display:inline-flex;align-items:center;margin-left:4px;opacity:0.85;vertical-align:-1px;">${toastBellOffIconSvg.replace(/width="12" height="12"/, 'width="10" height="10"')}</span>` : '';
+                return `<span class="mode-badge auto" title="${escapeHtml(`${presetLabel}: ${text}`, "")}">${text}${mutedIcon}</span>`;
+            }
+            if (currentJobs.length > 1) {
+                const summary = currentJobs.map(j => {
+                    const pid = j.dedicatedType.slice('lfmTopTracks_'.length);
+                    return `${LFM_TOP_TRACKS_LIVE_PRESETS[pid]?.label || pid}: ${getScheduleBadgeText(j.schedule)}`;
+                }).join(', ');
+                const allMuted = currentJobs.every(j => j.silentNotifications);
+                const mutedIcon = allMuted ? `<span title="All update notifications muted" style="display:inline-flex;align-items:center;margin-left:4px;opacity:0.85;vertical-align:-1px;">${toastBellOffIconSvg.replace(/width="12" height="12"/, 'width="10" height="10"')}</span>` : '';
+                return `<span class="mode-badge auto" title="${escapeHtml(summary, "")}">${currentJobs.length} AUTO${mutedIcon}</span>`;
+            }
+            let latestBehavior = dedicatedPlaylistBehavior;
+            try { latestBehavior = JSON.parse(localStorage.getItem(STORAGE_KEY_DEDICATED_PLAYLIST_BEHAVIOR) || '{}'); } catch (_) {}
+            const replaceKeys = Object.keys(LFM_TOP_TRACKS_LIVE_PRESETS).filter(pid => latestBehavior[LFM_TOP_TRACKS_LIVE_PRESETS[pid].key] === 'replace');
+            if (replaceKeys.length === 1) {
+                const label = LFM_TOP_TRACKS_LIVE_PRESETS[replaceKeys[0]].label;
+                return `<span class="mode-badge replace" title="${escapeHtml(`${label}: Replace`, "")}">REPLACE</span>`;
+            }
+            if (replaceKeys.length > 1) {
+                const summary = replaceKeys.map(pid => LFM_TOP_TRACKS_LIVE_PRESETS[pid].label).join(', ');
+                return `<span class="mode-badge replace" title="${escapeHtml(`Replace: ${summary}`, "")}">${replaceKeys.length} REPLACE</span>`;
+            }
+            return '';
+        }
         if (mode === 'replace') return `<span class="mode-badge replace">REPLACE</span>`;
         if (mode === 'autoUpdate') {
             const currentJobs = getDedicatedJobs();
@@ -26448,7 +26722,7 @@
             const isBroken = !!card.broken;
             const behavior = dedicatedPlaylistBehavior[card.id] || 'createOnce';
             const badgeHtml = getBadgeHtml(behavior, card.id);
-            const allowSettings = card.id !== 'tastemakerProfile' && !isBroken;
+            const allowSettings = card.id !== 'tastemakerProfile' && card.id !== 'lfmTopTracks' && !isBroken;
 
             const custom = overrides[card.id] || {};
             const defaultCreationName = DEDICATED_PLAYLIST_DEFAULTS[card.id]?.name;
@@ -26957,6 +27231,7 @@
                 document.getElementById("sort-play-dedicated-settings-overlay") ||
                 document.getElementById("sort-play-appearance-overlay") ||
                 document.getElementById("sort-play-dedicated-schedule-overlay") ||
+                document.getElementById("sort-play-lfm-top-tracks-overlay") ||
                 document.getElementById("sort-play-confirmation-overlay") ||
                 document.getElementById("sort-play-simple-input-overlay") ||
                 document.getElementById("followed-releases-filter-overlay") ||
@@ -27026,6 +27301,45 @@
                     closeModal();
                     generateTastemakerProfile(targetUsername);
                 });
+                return;
+            }
+
+            if (cardId === 'lfmTopTracks') {
+                const openLfmTopTracks = () => {
+                    showLfmTopTracksModal({
+                        onRun: (runConfig) => {
+                            closeModal();
+                            generateLfmTopTracks(runConfig);
+                        },
+                        onJobsChanged: () => {
+                            try { dedicatedPlaylistBehavior = JSON.parse(localStorage.getItem(STORAGE_KEY_DEDICATED_PLAYLIST_BEHAVIOR) || '{}'); } catch (_) {}
+                            getDedicatedJobs().forEach(j => {
+                                if (j.dedicatedType && dedicatedJobRunners[j.dedicatedType]) dedicatedPlaylistBehavior[j.dedicatedType] = 'autoUpdate';
+                            });
+                            const badgeEl = modalContainer.querySelector('.slim-card[data-id="lfmTopTracks"] .badge-container');
+                            if (badgeEl) badgeEl.innerHTML = getBadgeHtml(null, 'lfmTopTracks');
+                        }
+                    });
+                };
+
+                const hasUsername = loadLastFmUsername();
+                if (!hasUsername) {
+                    const result = await showConfirmationModal({
+                        title: "Last.fm Account Required",
+                        description: "Last.fm Top Tracks requires a Last.fm username to fetch your scrobbled charts. Do you have an active Last.fm account linked to your Spotify?",
+                        confirmText: "I have one",
+                        cancelText: "I don't have one"
+                    });
+
+                    if (result === 'confirm') {
+                        showLastFmUsernameModal(() => {
+                            openLfmTopTracks();
+                        });
+                    }
+                    return;
+                }
+
+                openLfmTopTracks();
                 return;
             }
 
@@ -27336,7 +27650,11 @@
             .sp-sched-body::-webkit-scrollbar-track { background: transparent; }
             .sp-sched-body::-webkit-scrollbar-thumb { background-color: #535353; border-radius: 4px; }
             .sp-sched-footer { padding: 16px 32px 24px; border-top: 1px solid #282828; display: flex; gap: 10px; justify-content: flex-end; flex-shrink: 0; flex-wrap: wrap; background-color: #181818; }
-            .form-select { width: 100%; background: #282828; color: white; border: 1px solid #666; border-radius: 15px; padding: 8px 12px; padding-right: 32px; font-size: 13px; cursor: pointer; -webkit-appearance: none; -moz-appearance: none; appearance: none; background-image: url("${selectDropdownIconSvgDataUri}"); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; }
+            .form-select{width:100%;height:38px;background-color:rgba(255,255,255,0.07);color:#f0f0f0;border:1px solid rgba(255,255,255,0.14);border-radius:12px;padding:0 32px 0 14px;font-size:13.5px;font-weight:500;cursor:pointer;outline:none;-webkit-appearance:none;-moz-appearance:none;appearance:none;background-image:url("${selectDropdownIconSvgDataUri}");background-repeat:no-repeat;background-position:right 12px center;background-size:14px;transition:background-color .15s,border-color .15s}
+            .form-select:hover:not(:disabled){background-color:rgba(255,255,255,0.11);border-color:rgba(255,255,255,0.24)}
+            .form-select:focus-visible{border-color:#1ed760}
+            .form-select option{background:#222;color:#f0f0f0}
+            @supports (appearance:base-select){.form-select,.form-select::picker(select){appearance:base-select}.form-select{background-image:none;height:38px;line-height:1;padding:2px 12px 0 14px;display:inline-flex;align-items:center;justify-content:space-between;gap:8px}.form-select::picker-icon{content:"";display:inline-block;width:13px;height:13px;margin-top:-2px;margin-left:auto;flex-shrink:0;background-color:#a6a6a6;-webkit-mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/13px 13px;mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/13px 13px}.form-select::picker(select){background:#242424;color:#f0f0f0;border:1px solid rgba(255,255,255,0.14);border-radius:12px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,0.65);margin-block:5px;max-height:280px;overflow-y:auto;scrollbar-width:auto!important;scrollbar-color:auto!important}.form-select::picker(select)::-webkit-scrollbar{width:8px!important;background:transparent!important}.form-select::picker(select)::-webkit-scrollbar-button{display:none!important;height:0!important;width:0!important}.form-select::picker(select)::-webkit-scrollbar-track{background:transparent!important;margin:8px 0!important}.form-select::picker(select)::-webkit-scrollbar-thumb{background:#484848!important;border-radius:20px!important;border:2px solid transparent!important;background-clip:padding-box!important}.form-select::picker(select)::-webkit-scrollbar-thumb:hover{background:#666!important;border:2px solid transparent!important;background-clip:padding-box!important}.form-select option{background:transparent;display:flex;align-items:center;gap:8px;min-height:31px;padding:2px 12px 0;border-radius:8px;font-size:13px;font-weight:450;line-height:1.25;color:#e4e4e4;cursor:pointer}.form-select option+option{margin-top:2px}.form-select option:hover:not(:disabled):not(:checked){background:rgba(255,255,255,0.09);color:#fff}.form-select option:checked{color:#1ed760;background:rgba(30,215,96,0.13);font-weight:500}.form-select option:disabled{color:#5a5a5a;min-height:22px;font-size:11px;justify-content:center;cursor:default}.form-select option::checkmark{color:#1ed760;font-size:12px;line-height:1;margin-top:-2px}}
             .custom-schedule-container { display: none; align-items: center; gap: 8px; margin-top: 16px; padding: 10px; background-color: #3e3e3e; border-radius: 8px; flex-wrap: wrap; }
             .custom-schedule-container.visible { display: flex; }
             .custom-schedule-container input[type="number"] { width: 60px; padding: 6px; border-radius: 4px; border: 1px solid #666; background-color: #282828; color: white; text-align: center; }
@@ -27489,6 +27807,931 @@
             }
         });
     });
+  }
+
+  function showLfmTopTracksModal({ onRun, onJobsChanged } = {}) {
+    const existing = document.getElementById("sort-play-lfm-top-tracks-overlay");
+    if (existing) {
+      existing._cleanup?.();
+      existing.remove();
+    }
+
+    const overlay = document.createElement("div");
+    overlay.id = "sort-play-lfm-top-tracks-overlay";
+    overlay.className = "sort-play-font-scope";
+    overlay.style.cssText = `position:fixed;top:0;left:0;width:100%;height:100%;background-color:rgba(0,0,0,0.7);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:2004;display:flex;justify-content:center;align-items:center;opacity:0;transition:opacity 0.2s ease;`;
+
+    const modalContainer = document.createElement("div");
+    modalContainer.className = "sort-play-lfm-top-tracks-modal sort-play-modal-container sort-play-font-scope";
+    modalContainer.style.cssText = `box-sizing:border-box !important;width:min(510px,92vw) !important;max-width:510px !important;min-width:min(330px,92vw) !important;max-height:90vh !important;min-height:0 !important;flex-shrink:0 !important;border-radius:30px;overflow:hidden;border:2px solid #282828;background-color:#181818 !important;color:var(--spice-text,#ffffff);display:flex;flex-direction:column;z-index:2005;box-shadow:0 16px 48px rgba(0,0,0,0.65);`;
+
+    const shadowRoot = modalContainer.attachShadow({ mode: 'open' });
+    modalContainer.querySelector = (sel) => shadowRoot.querySelector(sel);
+    modalContainer.querySelectorAll = (sel) => shadowRoot.querySelectorAll(sel);
+
+    const ownUsername = (loadLastFmUsername() || '').trim();
+    const currentYear = new Date().getFullYear();
+    const cfg = loadLfmTopTracksConfig();
+    const defaultLimit = Math.min(LFM_TOP_TRACKS_MAX_LIMIT, cfg.lastLimit || topTracksLimit || 100);
+    const LIMIT_CHOICES = [25, 50, 100, 150, 200, 300, 500];
+    const snapLimit = (val) => LIMIT_CHOICES.reduce((best, c) => Math.abs(c - val) < Math.abs(best - val) ? c : best, 100);
+
+    let selectedPreset = cfg.lastPreset || 'thisYear';
+    if (!LFM_TOP_TRACKS_LIVE_PRESETS[selectedPreset] && selectedPreset !== 'lastYear' && selectedPreset !== 'year' && selectedPreset !== 'custom') {
+      selectedPreset = 'thisYear';
+    }
+    let selectedYear = (cfg.lastYear && cfg.lastYear >= 2002 && cfg.lastYear < currentYear - 1) ? cfg.lastYear : (currentYear - 2);
+    let customFrom = cfg.lastFrom || '';
+    let customTo = cfg.lastTo || '';
+    let targetUsername = ownUsername;
+    let customizeOpen = false;
+    let isDirty = false;
+
+    const readBehaviorMap = () => {
+      let map = {};
+      try { map = JSON.parse(localStorage.getItem(STORAGE_KEY_DEDICATED_PLAYLIST_BEHAVIOR) || '{}'); } catch (_) {}
+      getDedicatedJobs().forEach(j => {
+        if (j.dedicatedType?.startsWith('lfmTopTracks_')) map[j.dedicatedType] = 'autoUpdate';
+      });
+      return map;
+    };
+
+    const readPlaylistMap = () => {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_DEDICATED_PLAYLIST_MAP) || '{}'); } catch (_) { return {}; }
+    };
+
+    const isSelfUser = () => !targetUsername.trim() || targetUsername.trim().toLowerCase() === ownUsername.toLowerCase();
+    const getActiveLiveDef = () => LFM_TOP_TRACKS_LIVE_PRESETS[selectedPreset] || null;
+
+    const getSavedStateForPreset = (presetId) => {
+      const liveDef = LFM_TOP_TRACKS_LIVE_PRESETS[presetId];
+      const pKey = liveDef?.key || null;
+      const bMap = readBehaviorMap();
+      const job = pKey ? getDedicatedJobs().find(j => j.dedicatedType === pKey) : null;
+      const mode = pKey ? (job ? 'autoUpdate' : (bMap[pKey] || 'createOnce')) : 'createOnce';
+      const pOpts = (pKey && cfg.presets?.[pKey]) || {};
+      return {
+        mode,
+        schedule: job ? String(job.schedule) : '604800000',
+        silentNotifications: Boolean(job?.silentNotifications),
+        limit: snapLimit(pOpts.limit ?? defaultLimit),
+        order: pOpts.order || 'mostPlayed',
+        maxPerArtist: Number(pOpts.maxPerArtist) || 0,
+        minScrobbles: Math.max(1, Number(pOpts.minScrobbles) || 1),
+        excludeLiked: Boolean(pOpts.excludeLiked),
+        dedupIsrc: pOpts.dedupIsrc !== false
+      };
+    };
+
+    let state = getSavedStateForPreset(selectedPreset);
+    let baseline = { ...state };
+
+    const getEarlierYears = (regYear) => {
+      const maxEarlier = currentYear - 2;
+      if (Number.isFinite(regYear) && regYear > maxEarlier) return [];
+      const oldest = Math.max(2002, Number.isFinite(regYear) ? regYear : (currentYear - 15));
+      const years = [];
+      for (let y = maxEarlier; y >= oldest; y--) years.push(y);
+      return years;
+    };
+
+    const initialRegYear = ownUsername
+      ? (lfmUserRegYearCache.get(ownUsername.toLowerCase()) ?? cfg.regYears?.[ownUsername.toLowerCase()] ?? null)
+      : null;
+    if (ownUsername && Number.isFinite(initialRegYear)) {
+      lfmUserRegYearCache.set(ownUsername.toLowerCase(), initialRegYear);
+    }
+    const initialHasEarlier = Number.isFinite(initialRegYear) && getEarlierYears(initialRegYear).length > 0;
+
+    const buildYearOptionsHtml = (regYear) => {
+      const years = getEarlierYears(regYear);
+      const opts = [`<option value="" disabled hidden>Earlier Year</option>`];
+      for (const y of years) {
+        opts.push(`<option value="${y}" ${selectedPreset === 'year' && selectedYear === y ? 'selected' : ''}>${y}</option>`);
+      }
+      return opts.join('');
+    };
+
+    const buildScheduleOptionsHtml = (curSched) => `
+      <option value="10800000" ${String(curSched) === '10800000' ? 'selected' : ''}>Every 3 Hours</option>
+      <option value="21600000" ${String(curSched) === '21600000' ? 'selected' : ''}>Every 6 Hours</option>
+      <option value="43200000" ${String(curSched) === '43200000' ? 'selected' : ''}>Every 12 Hours</option>
+      <option value="86400000" ${String(curSched) === '86400000' ? 'selected' : ''}>Daily</option>
+      <option value="172800000" ${String(curSched) === '172800000' ? 'selected' : ''}>Every 2 Days</option>
+      <option value="604800000" ${String(curSched) === '604800000' ? 'selected' : ''}>Weekly</option>
+      <option value="2592000000" ${String(curSched) === '2592000000' ? 'selected' : ''}>Monthly</option>
+      <option disabled>- Custom Schedules -</option>
+      ${getCustomScheduleDropdownHtml(curSched)}
+    `;
+
+    shadowRoot.innerHTML = `
+      <style>
+        :host{font-family:'SpotifyMixUI',sans-serif!important;color:#fff;display:flex;flex-direction:column;width:100%}
+        *,*::before,*::after{box-sizing:border-box;font-family:'SpotifyMixUI',sans-serif!important}
+        .sp-lt-header{padding:19px 26px 15px;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#181818;border-bottom:1px solid rgba(255,255,255,0.07)}
+        .sp-lt-title-wrap{display:flex;align-items:center;gap:10px;min-width:0}
+        .sp-lt-title{margin:0;font-size:21px;font-weight:700;color:#fff;letter-spacing:-0.02em;white-space:nowrap}
+        .sp-lt-user-chip{display:inline-flex;align-items:center;gap:5px;max-width:160px;height:24px;padding:1px 10px 0;line-height:1;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.06);color:#cfcfcf;font-size:12px;font-weight:600;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
+        .sp-lt-user-chip:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);color:#fff}
+        .sp-lt-user-chip.other{background:rgba(209,23,14,0.18);border-color:rgba(209,23,14,0.5);color:#ff8a84}
+        .sp-lt-close-btn{width:32px;height:32px;border-radius:50%;background:transparent;border:0;padding:0;color:#b3b3b3;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:background-color .15s,color .15s}
+        .sp-lt-close-btn svg{width:16px;height:16px}
+        .sp-lt-close-btn:hover{background:rgba(255,255,255,0.09);color:#fff}
+        .sp-lt-body{overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;contain:layout style;background:#131313;padding:18px 24px 20px;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;scrollbar-width:auto!important;scrollbar-color:auto!important}
+        .sp-lt-body::-webkit-scrollbar{width:4px!important;height:4px!important;background-color:transparent!important;display:block!important}
+        .sp-lt-body::-webkit-scrollbar-button{display:none!important;height:0!important;width:0!important}
+        .sp-lt-body::-webkit-scrollbar-thumb{background-color:#282828!important;border-radius:20px!important}
+        .sp-lt-body::-webkit-scrollbar-thumb:hover{background-color:#404040!important}
+        .sp-lt-body::-webkit-scrollbar-track{background:transparent!important;margin:2px 0!important}
+        .sp-lt-card{background:#1a1a1a;border:1px solid rgba(255,255,255,0.065);border-radius:14px;overflow:visible;contain:style}
+        .sp-lt-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0 14px;background:#1f1f1f;border-bottom:1px solid rgba(255,255,255,0.055);border-radius:13px 13px 0 0;color:#9c9c9c;font-size:11px;font-weight:700;line-height:1;letter-spacing:0.08em;text-transform:uppercase;user-select:none}
+        .sp-lt-card-head-left{display:flex;align-items:center;gap:7px}
+        .sp-lt-card-head-left>span{display:inline-block;padding-top:1px}
+        .sp-lt-card-head svg{width:13px;height:13px;color:#8e8e8e;flex-shrink:0;display:block}
+        .sp-lt-card-body{display:flex;flex-direction:column;padding:2px 0}
+        .sp-lt-scope-pill{color:#8a8a8a;font-size:11px;font-weight:500;line-height:1;letter-spacing:0;text-transform:none;white-space:nowrap}
+        .sp-lt-pad{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+        .sp-lt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+        .sp-lt-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .sp-lt-pill{position:relative;height:33px;padding:1px 8px 0;line-height:1;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.035);color:#c8c8c8;font-size:12.5px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color .15s,border-color .15s,color .15s}
+        .sp-lt-pill:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.22);color:#fff}
+        .sp-lt-pill.active{background:rgba(30,215,96,0.14);border-color:#1ed760;color:#1ed760;font-weight:600}
+        .sp-lt-pill.loved.active{background:rgba(209,23,14,0.18);border-color:#e53935;color:#ff6b66}
+        .sp-lt-dot{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;pointer-events:none;display:none}
+        .sp-lt-dot.auto{display:block;background:#1ed760;box-shadow:0 0 6px rgba(30,215,96,0.8)}
+        .sp-lt-dot.replace{display:block;background:#ffaa00;box-shadow:0 0 5px rgba(255,170,0,0.65)}
+        .sp-lt-subdiv{display:flex;align-items:center;color:#787878;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;margin:1px 0}
+        .sp-lt-subdiv::before,.sp-lt-subdiv::after{content:"";flex:1;border-bottom:1px solid rgba(255,255,255,0.07)}
+        .sp-lt-subdiv::before{margin-right:9px}
+        .sp-lt-subdiv::after{margin-left:9px}
+        .sp-lt-year-select{width:100%;height:33px!important;border-radius:8px!important;border:1px solid rgba(255,255,255,0.1)!important;background-color:rgba(255,255,255,0.035)!important;color:#c8c8c8!important;font-size:12.5px!important;font-weight:500!important;padding:0 10px!important;max-width:none!important;justify-content:center}
+        .sp-lt-year-select.active{background-color:rgba(30,215,96,0.14)!important;border-color:#1ed760!important;color:#1ed760!important;font-weight:600!important}
+        .sp-lt-dates{display:none;align-items:center;gap:8px;padding-top:2px}
+        .sp-lt-dates.visible{display:flex}
+        .sp-lt-date-input{flex:1;min-width:0;height:32px;background:#141414;border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;padding:0 10px;font-size:12.5px;color-scheme:dark;outline:none;transition:border-color .15s}
+        .sp-lt-date-input:focus{border-color:#1ed760}
+        .sp-lt-date-sep{color:#666;font-weight:700;font-size:13px}
+        .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;padding:6px 0;margin:0 14px;position:relative;transition:opacity .15s}
+        .setting-row+.setting-row{border-top:1px solid rgba(255,255,255,0.055)}
+        .setting-row.disabled{opacity:0.42;pointer-events:none}
+        .setting-row .description{color:#e6e6e6;font-size:13px;font-weight:450;line-height:1.25;min-width:0;display:inline-flex;align-items:center;gap:5px}
+        .setting-row .action{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-shrink:0}
+        .sp-lt-seg{display:inline-flex;align-items:center;height:31px;background:#121212;border:1px solid rgba(255,255,255,0.09);border-radius:9px;padding:2px;gap:2px}
+        .sp-lt-seg-btn{height:100%;padding:1px 11px 0;line-height:1;border-radius:7px;border:0;background:transparent;color:#9e9e9e;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background-color .15s,color .15s}
+        .sp-lt-seg-btn:hover{color:#fff;background:rgba(255,255,255,0.06)}
+        .sp-lt-seg-btn.active{background:#1ed760;color:#000;font-weight:700}
+        .sp-lt-seg-btn.active[data-mode="replace"]{background:#ffaa00;color:#000}
+        .sp-lt-static-note{height:31px;line-height:1;font-size:12px;color:#8e8e8e;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:9px;padding:1px 11px 0;align-items:center}
+        .sp-lt-mode-row{height:44px;min-height:44px}
+        .sp-lt-auto-panel{display:none;flex-direction:column;border-top:1px solid rgba(255,255,255,0.055)}
+        .sp-lt-auto-panel.visible{display:flex}
+        .sp-lt-custom-sched-wrap{margin:0 14px}
+        .custom-schedule-container{display:none;align-items:center;gap:6px;margin:2px 0 8px;padding:8px 10px;background:#242424;border:1px solid rgba(255,255,255,0.08);border-radius:8px;flex-wrap:wrap}
+        .custom-schedule-container.visible{display:flex}
+        .custom-schedule-container input[type="number"]{width:52px;padding:4px 6px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:#161616;color:#fff;text-align:center;font-size:12.5px}
+        .custom-schedule-container label{font-size:12px;color:#a7a7a7}
+        .custom-schedule-ok-btn{padding:4px 12px;border-radius:12px;border:0;background:#1ed760;color:#000;font-size:12px;font-weight:700;cursor:pointer;margin-left:auto}
+        select{appearance:none;-webkit-appearance:none;background-color:rgba(255,255,255,0.07);background-image:url("${selectDropdownIconSvgDataUri}");background-repeat:no-repeat;background-position:right 8px center;background-size:12px 12px;border:1px solid rgba(255,255,255,0.11);border-radius:7px;color:#f0f0f0;font-size:12.5px;font-weight:500;height:27px;line-height:1;padding:0 24px 0 9px;cursor:pointer;outline:none;max-width:210px;transition:background-color .15s,border-color .15s}
+        select:hover:not(:disabled){background-color:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22)}
+        select:focus-visible{border-color:#1ed760}
+        select option{background:#222;color:#f0f0f0}
+        @supports (appearance:base-select){select,select::picker(select){appearance:base-select}select{background-image:none;height:27px;line-height:1;padding:2px 7px 0 9px;display:inline-flex;align-items:center;gap:6px}select::picker-icon{content:"";display:inline-block;width:12px;height:12px;margin-top:-2px;flex-shrink:0;background-color:#a6a6a6;-webkit-mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px;mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px}select::picker(select){background:#242424;color:#f0f0f0;border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:5px;box-shadow:0 12px 28px rgba(0,0,0,0.6);margin-block:4px;max-height:240px;overflow-y:auto;scrollbar-width:auto!important;scrollbar-color:auto!important}select::picker(select)::-webkit-scrollbar{width:8px!important;background:transparent!important}select::picker(select)::-webkit-scrollbar-button{display:none!important;height:0!important;width:0!important}select::picker(select)::-webkit-scrollbar-track{background:transparent!important;margin:6px 0!important}select::picker(select)::-webkit-scrollbar-thumb{background:#484848!important;border-radius:20px!important;border:2px solid transparent!important;background-clip:padding-box!important}select::picker(select)::-webkit-scrollbar-thumb:hover{background:#666!important;border:2px solid transparent!important;background-clip:padding-box!important}select option{background:transparent;display:flex;align-items:center;gap:8px;min-height:30px;padding:2px 12px 0;border-radius:7px;font-size:13px;font-weight:450;line-height:1.25;color:#e4e4e4;cursor:pointer}select option[value=""]{display:none}select option+option{margin-top:2px}select option:hover:not(:disabled):not(:checked){background:rgba(255,255,255,0.09);color:#fff}select option:checked{color:#1ed760;background:rgba(30,215,96,0.13);font-weight:500}select option:disabled{color:#5a5a5a;min-height:20px;font-size:11px;justify-content:center;cursor:default}select option::checkmark{color:#1ed760;font-size:12px;line-height:1;margin-top:-2px}}
+        .switch{position:relative;display:inline-block;width:36px;height:20px;flex-shrink:0}
+        .switch input{opacity:0;width:0;height:0}
+        .sliderx{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#3d3d3d;border-radius:20px;transition:.2s}
+        .sliderx:hover{background-color:#4c4c4c}
+        .sliderx:before{position:absolute;content:"";height:14px;width:14px;left:3px;bottom:3px;background-color:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,0.4);transition:.2s}
+        input:checked+.sliderx{background-color:#1DB954}
+        input:checked+.sliderx:hover{background-color:#1ed760}
+        input:checked+.sliderx:before{transform:translateX(16px)}
+        .sp-lt-cust-head{cursor:pointer;border-radius:13px;border-bottom:none;transition:background-color .15s}
+        .sp-lt-cust-head:hover{background:#252525}
+        .sp-lt-card.cust-open .sp-lt-cust-head{border-radius:13px 13px 0 0;border-bottom:1px solid rgba(255,255,255,0.055)}
+        .sp-lt-cust-right{display:flex;align-items:center;gap:8px}
+        .sp-lt-cust-badge{display:none;height:17px;padding:0 7px;align-items:center;border-radius:10px;background:rgba(30,215,96,0.16);color:#1ed760;font-size:10px;font-weight:700;line-height:1;letter-spacing:0.03em;text-transform:none}
+        .sp-lt-cust-badge.visible{display:inline-flex}
+        .sp-lt-cust-reset{display:none;height:18px;padding:0 6px;align-items:center;background:transparent;border:0;color:#9e9e9e;font-size:10.5px;font-weight:600;line-height:1;cursor:pointer;border-radius:4px;text-transform:none;letter-spacing:0}
+        .sp-lt-cust-reset.visible{display:inline-flex}
+        .sp-lt-cust-reset:hover{color:#fff;background:rgba(255,255,255,0.08)}
+        .sp-lt-chev{transition:transform .2s ease}
+        .sp-lt-card.cust-open .sp-lt-chev{transform:rotate(180deg)}
+        .sp-lt-cust-body{display:none;flex-direction:column;padding:2px 0}
+        .sp-lt-card.cust-open .sp-lt-cust-body{display:flex}
+        .sp-lt-user-input-wrap{display:flex;align-items:center;gap:6px}
+        .sp-lt-text-input{width:148px;height:27px;padding:0 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.11);background:#141414;color:#fff;font-size:12.5px;outline:none;transition:border-color .15s}
+        .sp-lt-text-input::placeholder{color:#6e6e6e}
+        .sp-lt-text-input:focus{border-color:#1ed760}
+        .sp-lt-clear-user{display:none;height:27px;padding:0 8px;border-radius:7px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.06);color:#ccc;font-size:11px;font-weight:600;cursor:pointer}
+        .sp-lt-clear-user.visible{display:inline-flex;align-items:center}
+        .sp-lt-clear-user:hover{background:rgba(255,255,255,0.12);color:#fff}
+        .tooltip-container{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:5px;margin:-5px;vertical-align:middle;cursor:help}
+        .tooltip-container>svg{margin:0!important;display:block;transition:color .15s,opacity .15s}
+        .tooltip-container:hover>svg{color:#d4d4d4!important;opacity:1!important}
+        .custom-tooltip{visibility:hidden;pointer-events:none;position:absolute;z-index:60;background-color:#303030;color:#f3f3f3;border:1px solid rgba(255,255,255,0.1);padding:8px 11px;border-radius:8px;font-size:12px;font-weight:400;max-width:min(250px,72vw);width:max-content;bottom:100%;left:50%;transform:translateX(calc(-50% + var(--tt-shift,0px)));margin-bottom:2px;box-shadow:0 8px 22px rgba(0,0,0,0.55);line-height:1.4;word-wrap:break-word;text-align:left}
+        .custom-tooltip.wide{max-width:min(310px,78vw)}
+        .custom-tooltip strong{color:#1ed760;font-weight:700}
+        .custom-tooltip::after{content:"";position:absolute;top:100%;left:calc(50% - var(--tt-shift,0px));margin-left:-5px;border-width:5px;border-style:solid;border-color:#303030 transparent transparent transparent}
+        .custom-tooltip.flip-bottom{bottom:auto;top:100%;margin-bottom:0;margin-top:2px}
+        .custom-tooltip.flip-bottom::after{top:auto;bottom:100%;border-color:transparent transparent #303030 transparent}
+        .tooltip-container:hover .custom-tooltip{visibility:visible}
+        .sp-lt-footer{padding:14px 24px 16px;border-top:1px solid rgba(255,255,255,0.07);background:#181818;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;flex-wrap:wrap}
+        .sp-lt-status{font-size:12px;color:#9a9a9a;line-height:1.3;min-width:0;flex:1 1 130px}
+        .sp-lt-status.accent{color:#1ed760}
+        .sp-lt-status.warn{color:#ffaa00}
+        .sp-lt-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+        .sp-lt-btn{height:33px;padding:2px 15px 0;line-height:1;border-radius:18px;font-weight:600;font-size:12.5px;cursor:pointer;border:none;display:inline-flex;align-items:center;justify-content:center;transition:background-color .15s,color .15s,border-color .15s}
+        .sp-lt-btn-secondary{background:rgba(255,255,255,0.07);color:#e6e6e6;border:1px solid rgba(255,255,255,0.11)}
+        .sp-lt-btn-secondary:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.2);color:#fff}
+        .sp-lt-btn-save{display:none;background:rgba(30,215,96,0.14);color:#1ed760;border:1px solid rgba(30,215,96,0.4)}
+        .sp-lt-btn-save.visible{display:inline-flex}
+        .sp-lt-btn-save:hover{background:rgba(30,215,96,0.24)}
+        .sp-lt-btn-primary{background:#1ed760;color:#000;font-weight:700;padding:2px 18px 0}
+        .sp-lt-btn-primary:hover{background:#3be377}
+      </style>
+
+      <div class="sp-lt-header">
+        <div class="sp-lt-title-wrap">
+          <h1 class="sp-lt-title">Last.fm Top Tracks</h1>
+          <button type="button" id="sp-lt-user-chip" class="sp-lt-user-chip" title="Click to change target Last.fm username">@${escapeHtml(ownUsername, "")}</button>
+        </div>
+        <button type="button" id="sp-lt-close" class="sp-lt-close-btn" aria-label="Close">${closeModalIcon20Svg}</button>
+      </div>
+
+      <div class="sp-lt-body">
+        <div class="sp-lt-card">
+          <div class="sp-lt-card-head">
+            <div class="sp-lt-card-head-left">${SETTINGS_SECTION_ICONS.calendar}<span>Timeframe</span></div>
+          </div>
+          <div class="sp-lt-pad">
+            <div class="sp-lt-grid">
+              <button type="button" class="sp-lt-pill" data-preset="7day">Last 7 Days<span class="sp-lt-dot"></span></button>
+              <button type="button" class="sp-lt-pill" data-preset="1month">Last 1 Month<span class="sp-lt-dot"></span></button>
+              <button type="button" class="sp-lt-pill" data-preset="3month">Last 3 Months<span class="sp-lt-dot"></span></button>
+              <button type="button" class="sp-lt-pill" data-preset="6month">Last 6 Months<span class="sp-lt-dot"></span></button>
+              <button type="button" class="sp-lt-pill" data-preset="12month">Last 12 Months<span class="sp-lt-dot"></span></button>
+              <button type="button" class="sp-lt-pill" data-preset="overall">All-Time<span class="sp-lt-dot"></span></button>
+              <button type="button" class="sp-lt-pill" data-preset="thisMonth">This Month<span class="sp-lt-dot"></span></button>
+              <button type="button" class="sp-lt-pill" data-preset="thisYear">This Year (${currentYear})<span class="sp-lt-dot"></span></button>
+              <button type="button" class="sp-lt-pill loved" data-preset="loved">${heartMiniSvg}Loved Tracks<span class="sp-lt-dot"></span></button>
+            </div>
+            <div class="sp-lt-subdiv"><span>Archive &amp; Custom</span></div>
+            <div id="sp-lt-archive-grid" class="sp-lt-grid${initialHasEarlier ? '' : ' cols-2'}">
+              <button type="button" class="sp-lt-pill" data-preset="lastYear">Last Year (${currentYear - 1})</button>
+              <select id="sp-lt-year-select" class="sp-lt-year-select"${initialHasEarlier ? '' : ' style="display:none;"'} aria-label="Pick an earlier year">${initialHasEarlier ? buildYearOptionsHtml(initialRegYear) : '<option value="" disabled hidden>Earlier Year</option>'}</select>
+              <button type="button" class="sp-lt-pill" data-preset="custom">Custom Range</button>
+            </div>
+            <div id="sp-lt-custom-dates" class="sp-lt-dates">
+              <input type="date" id="sp-lt-from" class="sp-lt-date-input" value="${escapeHtml(customFrom, "")}" title="Start date">
+              <span class="sp-lt-date-sep">→</span>
+              <input type="date" id="sp-lt-to" class="sp-lt-date-input" value="${escapeHtml(customTo, "")}" title="End date">
+            </div>
+          </div>
+        </div>
+
+        <div class="sp-lt-card">
+          <div class="sp-lt-card-head">
+            <div class="sp-lt-card-head-left">${SETTINGS_SECTION_ICONS.updates}<span>Playlist &amp; Schedule</span></div>
+            <span id="sp-lt-scope-pill" class="sp-lt-scope-pill"></span>
+          </div>
+          <div class="sp-lt-card-body">
+            <div class="setting-row">
+              <span class="description">
+                Max Tracks
+                <span class="tooltip-container">${infoIconSvg}<span class="custom-tooltip">Capped at 500 tracks for Last.fm to keep Spotify matching fast and reliable.</span></span>
+              </span>
+              <div class="action">
+                <select id="sp-lt-limit-select">
+                  ${LIMIT_CHOICES.map(n => `<option value="${n}">${n} tracks</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="setting-row sp-lt-mode-row">
+              <span class="description">
+                Playlist Mode
+                <span class="tooltip-container">${infoIconSvg}<span class="custom-tooltip wide">• <strong>Once</strong>: Always creates a new playlist.<br>• <strong>Replace</strong>: Updates the same playlist each time you run it.<br>• <strong>Auto</strong>: Automatically refreshes the playlist on a schedule.<br><br>Each timeframe keeps its own mode and playlist.</span></span>
+              </span>
+              <div class="action">
+                <div id="sp-lt-mode-seg" class="sp-lt-seg">
+                  <button type="button" class="sp-lt-seg-btn" data-mode="createOnce">Once</button>
+                  <button type="button" class="sp-lt-seg-btn" data-mode="replace">Replace</button>
+                  <button type="button" class="sp-lt-seg-btn" data-mode="autoUpdate">Auto</button>
+                </div>
+                <span id="sp-lt-static-note" class="sp-lt-static-note" style="display:none;">Fixed range, creates once</span>
+              </div>
+            </div>
+            <div id="sp-lt-auto-panel" class="sp-lt-auto-panel">
+              <div class="setting-row">
+                <span class="description">Update Frequency</span>
+                <div class="action">
+                  <select id="sp-lt-schedule-select">${buildScheduleOptionsHtml(state.schedule)}</select>
+                </div>
+              </div>
+              <div class="sp-lt-custom-sched-wrap">${CUSTOM_SCHEDULE_PICKER_HTML}</div>
+              <div class="setting-row">
+                <span class="description">
+                  Mute Auto-Update Toasts
+                  <span class="tooltip-container">${infoIconSvg}<span class="custom-tooltip">Hide progress and completion notifications when this preset auto-updates in the background.</span></span>
+                </span>
+                <div class="action">
+                  <label class="switch"><input type="checkbox" id="sp-lt-mute-toggle"><span class="sliderx"></span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="sp-lt-cust-card" class="sp-lt-card">
+          <div id="sp-lt-cust-head" class="sp-lt-card-head sp-lt-cust-head">
+            <div class="sp-lt-card-head-left">${SETTINGS_SECTION_ICONS.sliders}<span>Customize</span></div>
+            <div class="sp-lt-cust-right">
+              <span id="sp-lt-cust-badge" class="sp-lt-cust-badge"></span>
+              <button type="button" id="sp-lt-cust-reset" class="sp-lt-cust-reset">Reset</button>
+              ${chevronDownIconSvg.replace('<svg', '<svg class="sp-lt-chev"')}
+            </div>
+          </div>
+          <div class="sp-lt-cust-body">
+            <div class="setting-row">
+              <span class="description">Track Order</span>
+              <div class="action">
+                <select id="sp-lt-order-select">
+                  <option value="mostPlayed">Most Played</option>
+                  <option value="countdown">Countdown (#N to #1)</option>
+                  <option value="energyWave">Energy Wave</option>
+                  <option value="shuffled">Shuffled</option>
+                </select>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span class="description">
+                Max Tracks per Artist
+                <span class="tooltip-container">${infoIconSvg}<span class="custom-tooltip">Limit how many tracks from a single artist can appear in the playlist. Great for preventing one album binge from taking over.</span></span>
+              </span>
+              <div class="action">
+                <select id="sp-lt-max-artist-select">
+                  <option value="0">Unlimited</option>
+                  <option value="1">1 per artist</option>
+                  <option value="2">2 per artist</option>
+                  <option value="3">3 per artist</option>
+                  <option value="5">5 per artist</option>
+                </select>
+              </div>
+            </div>
+            <div id="sp-lt-min-scrobbles-row" class="setting-row">
+              <span class="description">
+                Minimum Scrobbles
+                <span class="tooltip-container">${infoIconSvg}<span class="custom-tooltip">Skip low-play or one-off tracks below this scrobble count in the selected range.</span></span>
+              </span>
+              <div class="action">
+                <select id="sp-lt-min-scrobbles-select">
+                  <option value="1">Any (1+)</option>
+                  <option value="2">2+ plays</option>
+                  <option value="3">3+ plays</option>
+                  <option value="5">5+ plays</option>
+                  <option value="10">10+ plays</option>
+                </select>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span class="description">
+                Exclude Liked Songs
+                <span class="tooltip-container">${infoIconSvg}<span class="custom-tooltip">Only include tracks that are not already in your Spotify Liked Songs.</span></span>
+              </span>
+              <div class="action">
+                <label class="switch"><input type="checkbox" id="sp-lt-exclude-liked-toggle"><span class="sliderx"></span></label>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span class="description">
+                Deduplicate Versions (ISRC)
+                <span class="tooltip-container">${infoIconSvg}<span class="custom-tooltip">Avoid adding both single and album or remastered editions of the same recording.</span></span>
+              </span>
+              <div class="action">
+                <label class="switch"><input type="checkbox" id="sp-lt-dedup-isrc-toggle" checked><span class="sliderx"></span></label>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span class="description">
+                Last.fm Username
+                <span class="tooltip-container">${infoIconSvg}<span class="custom-tooltip">Leave blank to use your own account, or enter any public Last.fm username to build a one-off playlist from their charts.</span></span>
+              </span>
+              <div class="action">
+                <div class="sp-lt-user-input-wrap">
+                  <input type="text" id="sp-lt-user-input" class="sp-lt-text-input" placeholder="${escapeHtml(ownUsername || 'Username', "")}" value="">
+                  <button type="button" id="sp-lt-clear-user" class="sp-lt-clear-user">Reset</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sp-lt-footer">
+        <div id="sp-lt-status" class="sp-lt-status"></div>
+        <div class="sp-lt-actions">
+          <button type="button" id="sp-lt-cancel" class="sp-lt-btn sp-lt-btn-secondary">Cancel</button>
+          <button type="button" id="sp-lt-save-only" class="sp-lt-btn sp-lt-btn-save">Save Mode</button>
+          <button type="button" id="sp-lt-run" class="sp-lt-btn sp-lt-btn-primary">Create Playlist</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    overlay.appendChild(modalContainer);
+    requestAnimationFrame(() => { overlay.style.opacity = "1"; });
+
+    const bodyEl = modalContainer.querySelector('.sp-lt-body');
+    const archiveGrid = modalContainer.querySelector('#sp-lt-archive-grid');
+    const yearSelect = modalContainer.querySelector('#sp-lt-year-select');
+    const customDatesEl = modalContainer.querySelector('#sp-lt-custom-dates');
+    const fromInput = modalContainer.querySelector('#sp-lt-from');
+    const toInput = modalContainer.querySelector('#sp-lt-to');
+    const limitSelect = modalContainer.querySelector('#sp-lt-limit-select');
+    const modeSeg = modalContainer.querySelector('#sp-lt-mode-seg');
+    const scopePill = modalContainer.querySelector('#sp-lt-scope-pill');
+    const staticNote = modalContainer.querySelector('#sp-lt-static-note');
+    const autoPanel = modalContainer.querySelector('#sp-lt-auto-panel');
+    const schedSelect = modalContainer.querySelector('#sp-lt-schedule-select');
+    const muteToggle = modalContainer.querySelector('#sp-lt-mute-toggle');
+    const custCard = modalContainer.querySelector('#sp-lt-cust-card');
+    const custBadge = modalContainer.querySelector('#sp-lt-cust-badge');
+    const custResetBtn = modalContainer.querySelector('#sp-lt-cust-reset');
+    const orderSelect = modalContainer.querySelector('#sp-lt-order-select');
+    const maxArtistSelect = modalContainer.querySelector('#sp-lt-max-artist-select');
+    const minScrobblesRow = modalContainer.querySelector('#sp-lt-min-scrobbles-row');
+    const minScrobblesSelect = modalContainer.querySelector('#sp-lt-min-scrobbles-select');
+    const excludeLikedToggle = modalContainer.querySelector('#sp-lt-exclude-liked-toggle');
+    const dedupIsrcToggle = modalContainer.querySelector('#sp-lt-dedup-isrc-toggle');
+    const userInput = modalContainer.querySelector('#sp-lt-user-input');
+    const clearUserBtn = modalContainer.querySelector('#sp-lt-clear-user');
+    const userChip = modalContainer.querySelector('#sp-lt-user-chip');
+    const statusEl = modalContainer.querySelector('#sp-lt-status');
+    const saveOnlyBtn = modalContainer.querySelector('#sp-lt-save-only');
+    const runBtn = modalContainer.querySelector('#sp-lt-run');
+
+    let isClosing = false;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        if (document.getElementById("sort-play-confirmation-overlay") || document.getElementById("sort-play-simple-input-overlay")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        closeModal();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    overlay._cleanup = () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+
+    const closeModal = () => {
+      if (isClosing) return;
+      isClosing = true;
+      overlay._cleanup?.();
+      overlay.style.pointerEvents = "none";
+      overlay.style.opacity = "0";
+      setTimeout(() => overlay.remove(), 200);
+    };
+
+    const recomputeDirty = () => {
+      const liveDef = getActiveLiveDef();
+      if (!liveDef || !isSelfUser()) {
+        isDirty = false;
+        return;
+      }
+      const modeChanged = state.mode !== baseline.mode;
+      const autoChanged = state.mode === 'autoUpdate' && (String(state.schedule) !== String(baseline.schedule) || Boolean(state.silentNotifications) !== Boolean(baseline.silentNotifications));
+      const optsChanged = (state.mode === 'replace' || state.mode === 'autoUpdate') && (
+        state.limit !== baseline.limit ||
+        state.order !== baseline.order ||
+        state.maxPerArtist !== baseline.maxPerArtist ||
+        state.minScrobbles !== baseline.minScrobbles ||
+        state.excludeLiked !== baseline.excludeLiked ||
+        state.dedupIsrc !== baseline.dedupIsrc
+      );
+      isDirty = modeChanged || autoChanged || optsChanged;
+    };
+
+    const syncPresetDots = () => {
+      const self = isSelfUser();
+      const bMap = readBehaviorMap();
+      modalContainer.querySelectorAll('.sp-lt-pill[data-preset]').forEach(btn => {
+        const pid = btn.dataset.preset;
+        const dot = btn.querySelector('.sp-lt-dot');
+        if (!dot) return;
+        const def = LFM_TOP_TRACKS_LIVE_PRESETS[pid];
+        const m = (self && def) ? (bMap[def.key] || 'createOnce') : 'createOnce';
+        dot.classList.toggle('auto', m === 'autoUpdate');
+        dot.classList.toggle('replace', m === 'replace');
+      });
+    };
+
+    const syncUi = () => {
+      const liveDef = getActiveLiveDef();
+      const self = isSelfUser();
+      const canSchedule = Boolean(liveDef && self);
+      const isLoved = selectedPreset === 'loved';
+
+      modalContainer.querySelectorAll('.sp-lt-pill[data-preset]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.preset === selectedPreset);
+      });
+      yearSelect.classList.toggle('active', selectedPreset === 'year');
+      if (selectedPreset !== 'year') yearSelect.value = '';
+      customDatesEl.classList.toggle('visible', selectedPreset === 'custom');
+
+      limitSelect.value = String(snapLimit(state.limit));
+      if (scopePill) {
+        const scopeLabel = liveDef ? liveDef.label
+          : selectedPreset === 'lastYear' ? String(currentYear - 1)
+          : selectedPreset === 'year' ? String(selectedYear)
+          : 'Custom Range';
+        scopePill.textContent = `For ${scopeLabel}`;
+      }
+
+      modeSeg.style.display = canSchedule ? 'inline-flex' : 'none';
+      staticNote.style.display = canSchedule ? 'none' : 'inline-flex';
+      if (!canSchedule) {
+        staticNote.textContent = !self ? 'Other user, creates once' : 'Fixed range, creates once';
+      }
+
+      modeSeg.querySelectorAll('.sp-lt-seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === state.mode);
+      });
+
+      const showAuto = canSchedule && state.mode === 'autoUpdate';
+      autoPanel.classList.toggle('visible', showAuto);
+      if (showAuto) {
+        if (Array.from(schedSelect.options).some(o => o.value === String(state.schedule))) {
+          schedSelect.value = String(state.schedule);
+        }
+        muteToggle.checked = Boolean(state.silentNotifications);
+      }
+
+      orderSelect.options[0].textContent = isLoved ? 'Recently Loved' : 'Most Played';
+      orderSelect.options[1].textContent = isLoved ? 'Oldest Loved' : 'Countdown (#N to #1)';
+      orderSelect.value = state.order;
+      maxArtistSelect.value = String(state.maxPerArtist);
+      minScrobblesSelect.value = String(state.minScrobbles);
+      minScrobblesRow.classList.toggle('disabled', isLoved);
+      excludeLikedToggle.checked = Boolean(state.excludeLiked);
+      dedupIsrcToggle.checked = Boolean(state.dedupIsrc);
+
+      const activeUserDisplay = targetUsername.trim() || ownUsername;
+      userChip.textContent = `@${activeUserDisplay}`;
+      userChip.classList.toggle('other', !self);
+      clearUserBtn.classList.toggle('visible', Boolean(userInput.value.trim()));
+
+      let activeCustCount = 0;
+      if (state.order !== 'mostPlayed') activeCustCount++;
+      if (state.maxPerArtist > 0) activeCustCount++;
+      if (!isLoved && state.minScrobbles > 1) activeCustCount++;
+      if (state.excludeLiked) activeCustCount++;
+      if (!state.dedupIsrc) activeCustCount++;
+      if (!self) activeCustCount++;
+      custBadge.textContent = `${activeCustCount} active`;
+      custBadge.classList.toggle('visible', activeCustCount > 0);
+      custResetBtn.classList.toggle('visible', activeCustCount > 0);
+      custCard.classList.toggle('cust-open', customizeOpen);
+
+      recomputeDirty();
+      saveOnlyBtn.classList.toggle('visible', canSchedule && isDirty);
+
+      const pMap = readPlaylistMap();
+      const hasLinked = Boolean(canSchedule && liveDef && pMap[liveDef.key]);
+      const willUpdate = canSchedule && (state.mode === 'replace' || state.mode === 'autoUpdate') && hasLinked;
+      if (canSchedule && isDirty) {
+        runBtn.textContent = willUpdate ? 'Save & Update' : 'Save & Create';
+      } else {
+        runBtn.textContent = willUpdate ? 'Update Playlist' : 'Create Playlist';
+      }
+
+      statusEl.className = 'sp-lt-status';
+      if (canSchedule && isDirty) {
+        statusEl.textContent = 'Unsaved changes';
+        statusEl.classList.add('warn');
+      } else if (canSchedule && state.mode === 'autoUpdate') {
+        const schedText = schedSelect.options[schedSelect.selectedIndex]?.text || 'Scheduled';
+        statusEl.textContent = `Auto-updates ${schedText}${hasLinked ? ' (linked)' : ''}`;
+        statusEl.classList.add('accent');
+      } else if (canSchedule && state.mode === 'replace') {
+        statusEl.textContent = hasLinked ? 'Updates your linked playlist' : 'Creates & links for future updates';
+        statusEl.classList.add('warn');
+      } else {
+        statusEl.textContent = 'Creates a new playlist';
+      }
+
+      syncPresetDots();
+    };
+
+    const commitPresetModeAndConfig = () => {
+      const liveDef = getActiveLiveDef();
+      const latestCfg = loadLfmTopTracksConfig();
+      latestCfg.lastPreset = selectedPreset;
+      latestCfg.lastLimit = state.limit;
+      if (selectedPreset === 'year') latestCfg.lastYear = selectedYear;
+      if (selectedPreset === 'custom') {
+        latestCfg.lastFrom = fromInput.value || '';
+        latestCfg.lastTo = toInput.value || '';
+      }
+
+      if (liveDef && isSelfUser()) {
+        if (state.mode === 'autoUpdate' && schedSelect.value === 'custom') {
+          showNotification("Please click 'Set' on your custom schedule or choose another interval.", true);
+          return false;
+        }
+        const pKey = liveDef.key;
+        let bMap = {};
+        try { bMap = JSON.parse(localStorage.getItem(STORAGE_KEY_DEDICATED_PLAYLIST_BEHAVIOR) || '{}'); } catch (_) {}
+        bMap[pKey] = state.mode;
+        localStorage.setItem(STORAGE_KEY_DEDICATED_PLAYLIST_BEHAVIOR, JSON.stringify(bMap));
+
+        const existingJob = getDedicatedJobs().find(j => j.dedicatedType === pKey);
+        if (state.mode === 'autoUpdate') {
+          const rawSched = schedSelect.value;
+          const schedVal = isNaN(parseInt(rawSched, 10)) ? rawSched : parseInt(rawSched, 10);
+          state.schedule = String(schedVal);
+          if (existingJob) {
+            existingJob.schedule = schedVal;
+            existingJob.silentNotifications = Boolean(state.silentNotifications);
+            existingJob.targetPlaylistName = liveDef.title;
+            updateDedicatedJob(existingJob);
+          } else {
+            addDedicatedJob({
+              id: crypto.randomUUID(),
+              dedicatedType: pKey,
+              targetPlaylistName: liveDef.title,
+              schedule: schedVal,
+              silentNotifications: Boolean(state.silentNotifications),
+              createdAt: Date.now(),
+              lastRun: null
+            });
+          }
+        } else if (existingJob) {
+          deleteDedicatedJob(existingJob.id);
+        }
+
+        if (state.mode === 'replace' || state.mode === 'autoUpdate') {
+          latestCfg.presets[pKey] = {
+            limit: state.limit,
+            order: state.order,
+            maxPerArtist: state.maxPerArtist,
+            minScrobbles: state.minScrobbles,
+            excludeLiked: state.excludeLiked,
+            dedupIsrc: state.dedupIsrc
+          };
+        } else {
+          delete latestCfg.presets[pKey];
+        }
+        cfg.presets = latestCfg.presets;
+      }
+
+      saveLfmTopTracksConfig(latestCfg);
+      baseline = { ...state };
+      isDirty = false;
+      onJobsChanged?.();
+      return true;
+    };
+
+    const applyRegYearToPicker = (regYear) => {
+      const years = getEarlierYears(regYear);
+      const hasEarlier = years.length > 0;
+      yearSelect.style.display = hasEarlier ? '' : 'none';
+      archiveGrid.classList.toggle('cols-2', !hasEarlier);
+      if (!hasEarlier) {
+        yearSelect.innerHTML = `<option value="" disabled hidden>Earlier Year</option>`;
+        if (selectedPreset === 'year') {
+          selectedPreset = 'lastYear';
+          syncUi();
+        }
+        return;
+      }
+      const curVal = selectedPreset === 'year' ? String(selectedYear) : '';
+      yearSelect.innerHTML = buildYearOptionsHtml(regYear);
+      if (curVal && years.includes(Number(curVal))) {
+        yearSelect.value = curVal;
+      } else if (selectedPreset === 'year') {
+        selectedYear = years[0];
+        yearSelect.value = String(selectedYear);
+      } else {
+        yearSelect.value = '';
+      }
+    };
+
+    const loadYearsForUser = async (uname) => {
+      const cleanKey = (uname || '').trim().toLowerCase();
+      if (!cleanKey) return;
+      const cached = lfmUserRegYearCache.get(cleanKey) ?? loadLfmTopTracksConfig().regYears?.[cleanKey] ?? null;
+      if (Number.isFinite(cached)) {
+        lfmUserRegYearCache.set(cleanKey, cached);
+        applyRegYearToPicker(cached);
+        return;
+      }
+      const regYear = await fetchLfmUserRegYear(uname);
+      if (isClosing || !overlay.isConnected) return;
+      if ((targetUsername.trim() || ownUsername).toLowerCase() !== cleanKey) return;
+      applyRegYearToPicker(regYear);
+    };
+
+    setupCustomSchedulePicker({
+      root: modalContainer,
+      selectId: 'sp-lt-schedule-select',
+      onScheduleChange: (val) => {
+        state.schedule = String(val);
+        syncUi();
+      },
+      onClearSchedules: () => {
+        state.schedule = '604800000';
+        schedSelect.innerHTML = buildScheduleOptionsHtml(state.schedule);
+        syncUi();
+      }
+    });
+
+    modalContainer.querySelectorAll('.sp-lt-pill[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextPreset = btn.dataset.preset;
+        if (nextPreset === selectedPreset) return;
+        selectedPreset = nextPreset;
+        const nextSaved = getSavedStateForPreset(nextPreset);
+        const liveDef = LFM_TOP_TRACKS_LIVE_PRESETS[nextPreset];
+        if (liveDef && isSelfUser() && (nextSaved.mode === 'replace' || nextSaved.mode === 'autoUpdate')) {
+          state = { ...nextSaved };
+        } else {
+          state = { ...state, mode: nextSaved.mode, schedule: nextSaved.schedule, silentNotifications: nextSaved.silentNotifications };
+        }
+        baseline = { ...nextSaved };
+        if (nextPreset === 'custom' && !fromInput.value && !toInput.value) {
+          const today = new Date();
+          const monthAgo = new Date();
+          monthAgo.setDate(today.getDate() - 30);
+          const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          fromInput.value = toIso(monthAgo);
+          toInput.value = toIso(today);
+        }
+        syncUi();
+      });
+    });
+
+    yearSelect.addEventListener('change', () => {
+      const y = parseInt(yearSelect.value, 10);
+      if (!isNaN(y)) {
+        selectedYear = y;
+        selectedPreset = 'year';
+        state.mode = 'createOnce';
+        baseline = { ...state };
+        syncUi();
+      }
+    });
+
+    limitSelect.addEventListener('change', () => {
+      state.limit = parseInt(limitSelect.value, 10) || 100;
+      syncUi();
+    });
+
+    modeSeg.querySelectorAll('.sp-lt-seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        syncUi();
+      });
+    });
+
+    schedSelect.addEventListener('change', () => {
+      if (schedSelect.value !== 'custom' && schedSelect.value !== 'clear-custom') {
+        state.schedule = schedSelect.value;
+        syncUi();
+      }
+    });
+
+    muteToggle.addEventListener('change', () => {
+      state.silentNotifications = muteToggle.checked;
+      syncUi();
+    });
+
+    modalContainer.querySelector('#sp-lt-cust-head').addEventListener('click', (e) => {
+      if (e.target.closest('#sp-lt-cust-reset')) return;
+      customizeOpen = !customizeOpen;
+      syncUi();
+    });
+
+    custResetBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.order = 'mostPlayed';
+      state.maxPerArtist = 0;
+      state.minScrobbles = 1;
+      state.excludeLiked = false;
+      state.dedupIsrc = true;
+      userInput.value = '';
+      targetUsername = ownUsername;
+      if (ownUsername) loadYearsForUser(ownUsername);
+      syncUi();
+    });
+
+    orderSelect.addEventListener('change', () => { state.order = orderSelect.value; syncUi(); });
+    maxArtistSelect.addEventListener('change', () => { state.maxPerArtist = parseInt(maxArtistSelect.value, 10) || 0; syncUi(); });
+    minScrobblesSelect.addEventListener('change', () => { state.minScrobbles = parseInt(minScrobblesSelect.value, 10) || 1; syncUi(); });
+    excludeLikedToggle.addEventListener('change', () => { state.excludeLiked = excludeLikedToggle.checked; syncUi(); });
+    dedupIsrcToggle.addEventListener('change', () => { state.dedupIsrc = dedupIsrcToggle.checked; syncUi(); });
+
+    let userRegTimer = null;
+    userInput.addEventListener('input', () => {
+      const typed = userInput.value.trim();
+      targetUsername = typed || ownUsername;
+      syncUi();
+      clearTimeout(userRegTimer);
+      if (targetUsername) {
+        userRegTimer = setTimeout(() => loadYearsForUser(targetUsername), 450);
+      }
+    });
+
+    clearUserBtn.addEventListener('click', () => {
+      userInput.value = '';
+      targetUsername = ownUsername;
+      if (ownUsername) loadYearsForUser(ownUsername);
+      syncUi();
+    });
+
+    userChip.addEventListener('click', () => {
+      customizeOpen = true;
+      syncUi();
+      setTimeout(() => userInput.focus(), 40);
+    });
+
+    let ttRafId = 0;
+    bodyEl?.addEventListener("mouseover", (e) => {
+      const container = e.target.closest?.(".tooltip-container");
+      if (!container || (e.relatedTarget && container.contains(e.relatedTarget))) return;
+      const tooltip = container.querySelector(".custom-tooltip");
+      if (!tooltip) return;
+      if (ttRafId) cancelAnimationFrame(ttRafId);
+      ttRafId = requestAnimationFrame(() => {
+        ttRafId = 0;
+        tooltip.classList.remove("flip-bottom");
+        tooltip.style.setProperty("--tt-shift", "0px");
+        const tRect = tooltip.getBoundingClientRect();
+        const cRect = bodyEl.getBoundingClientRect();
+        if (tRect.top < cRect.top + 6) tooltip.classList.add("flip-bottom");
+        let shift = 0;
+        if (tRect.left < cRect.left + 8) shift = Math.ceil(cRect.left + 8 - tRect.left);
+        else if (tRect.right > cRect.right - 8) shift = -Math.ceil(tRect.right - (cRect.right - 8));
+        const maxShift = Math.max(0, Math.floor(tRect.width / 2 - 14));
+        shift = Math.max(-maxShift, Math.min(maxShift, shift));
+        if (shift !== 0) tooltip.style.setProperty("--tt-shift", `${shift}px`);
+      });
+    });
+    bodyEl?.addEventListener("mouseout", (e) => {
+      const container = e.target.closest?.(".tooltip-container");
+      if (!container || (e.relatedTarget && container.contains(e.relatedTarget))) return;
+      const tooltip = container.querySelector(".custom-tooltip");
+      if (!tooltip) return;
+      tooltip.classList.remove("flip-bottom");
+      tooltip.style.setProperty("--tt-shift", "0px");
+    });
+
+    saveOnlyBtn.addEventListener('click', () => {
+      if (!commitPresetModeAndConfig()) return;
+      const label = getActiveLiveDef()?.label || 'preset';
+      showNotification(`Saved playlist settings for ${label}.`);
+      syncUi();
+    });
+
+    runBtn.addEventListener('click', () => {
+      if (selectedPreset === 'custom') {
+        if (!fromInput.value || !toInput.value) {
+          showNotification("Please select both a start and end date.", true);
+          return;
+        }
+        const s = new Date(`${fromInput.value}T00:00:00`);
+        const e = new Date(`${toInput.value}T23:59:59`);
+        if (isNaN(s.getTime()) || isNaN(e.getTime()) || s > e) {
+          showNotification("Start date must be on or before end date.", true);
+          return;
+        }
+        if (s > new Date()) {
+          showNotification("Start date cannot be in the future.", true);
+          return;
+        }
+      }
+      if (!commitPresetModeAndConfig()) return;
+      const runConfig = {
+        preset: selectedPreset,
+        year: selectedPreset === 'year' ? selectedYear : undefined,
+        customFrom: selectedPreset === 'custom' ? fromInput.value : undefined,
+        customTo: selectedPreset === 'custom' ? toInput.value : undefined,
+        limit: state.limit,
+        order: state.order,
+        maxPerArtist: state.maxPerArtist,
+        minScrobbles: state.minScrobbles,
+        excludeLiked: state.excludeLiked,
+        dedupIsrc: state.dedupIsrc,
+        targetUsername: isSelfUser() ? undefined : targetUsername.trim()
+      };
+      closeModal();
+      onRun?.(runConfig);
+    });
+
+    modalContainer.querySelector('#sp-lt-close').addEventListener('click', closeModal);
+    modalContainer.querySelector('#sp-lt-cancel').addEventListener('click', closeModal);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+
+    syncUi();
+    if (ownUsername && !Number.isFinite(initialRegYear)) loadYearsForUser(ownUsername);
   }
   
   function showScrobblesRangeModal() {
@@ -35685,21 +36928,6 @@
       }
   }
 
-  async function getTrackDetailsWithPaletteAnalysis(track) {
-      if (Spicetify.URI.isLocal(track.uri)) return { ...track, averageColor: null };
-      const albumId = track.albumId || track.track?.album?.id
-          || (track.albumUri?.startsWith("spotify:album:") ? track.albumUri.split(":")[2] : null)
-          || (track.album?.uri?.startsWith("spotify:album:") ? track.album.uri.split(":")[2] : null);
-      if (!albumId) {
-          console.warn(`Could not determine album ID for track ${track.songTitle}`);
-          return { ...track, averageColor: null };
-      }
-      
-      const analysisData = await getAlbumColorAnalysis(albumId);
-      
-      return { ...track, averageColor: analysisData };
-  }
-
   async function getTrackDetailsWithTrueReleaseDate(track, forceRefetch = false) {
     if (Spicetify.URI.isLocal(track.uri)) {
         return { ...track, trueReleaseDate: null };
@@ -43850,7 +45078,7 @@
               <div class="col-manage-item ${isLocked ? 'locked' : ''}" data-id="${c.id}" ${!isLocked ? 'draggable="true"' : ''}>
                   <div style="display: flex; align-items: center; gap: 12px;">
                       <span class="drag-handle" style="color: ${isLocked ? '#333' : '#888'}; cursor: ${isLocked ? 'default' : 'grab'}; display: flex; align-items: center;">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm12-12a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm0 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></svg>
+                          ${dragHandleIconSvg}
                       </span>
                       <span style="color: ${isLocked ? '#888' : 'white'}; font-size: 14px; font-weight: 500;">${c.label}</span>
                   </div>
@@ -46500,7 +47728,7 @@
                                 <div class="lang-filter-controls">
                                     <button type="button" id="cfLangTriggerBtn" class="cf-lang-trigger-btn" ${langBuckets.length === 0 ? "disabled" : ""}>
                                         <span class="cf-lang-trigger-label" id="cfLangTriggerLabel"></span>
-                                        <span class="cf-lang-trigger-caret"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+                                        <span class="cf-lang-trigger-caret">${langCaretIconSvg}</span>
                                     </button>
                                     <button id="resetLanguageFilterBtn" class="reset-filter-btn" title="Reset Language Filter">
                                         ${resetIconSvg}
@@ -46580,15 +47808,12 @@
               </div>
               <div class="view-controls-container" style="display: none;">
                   <button id="manageColumnsBtn" class="view-control-btn" title="Manage Columns">
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+                      ${manageColumnsIconSvg}
                       <span>Columns</span>
                   </button>
                   
                   <button id="compactModeToggleBtn" class="view-control-btn icon-only ${isCompactMode ? 'active' : ''}" title="${isCompactMode ? 'Switch to Normal View' : 'Switch to Compact View'}">
-                      ${isCompactMode ? 
-                        `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16M4 9.6h16M4 14.3h16M4 19h16" /></svg>` : 
-                        `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>`
-                      }
+                      ${isCompactMode ? compactIconSvg : normalIconSvg}
                   </button>
                   
                   <div class="view-controls-divider"></div>
@@ -48750,7 +49975,7 @@
   
   const isJobDue = (job, currentTime, brokenTypesSet = null) => {
     if (job.isDeleted) return false;
-    if (brokenTypesSet && job.dedicatedType && brokenTypesSet.has(job.dedicatedType)) return false;
+    if (brokenTypesSet && job.dedicatedType && (brokenTypesSet.has(job.dedicatedType) || brokenTypesSet.has(job.dedicatedType.split('_')[0]))) return false;
     const lastRun = job.lastRun || 0;
     const schedule = job.schedule;
 
@@ -49547,7 +50772,7 @@
                     <div class="dynamic-col-header" style="display: flex; justify-content: space-between; align-items: center;">
                         <span>Playlists</span>
                         <div class="sp-custom-select-wrapper" id="dyn-playlists-sort">
-                            <button class="sp-custom-select-btn"><span>Custom Order</span><svg viewBox="0 0 16 16"><path d="M3 6l5 5.5L13 6z"></path></svg></button>
+                            <button class="sp-custom-select-btn"><span>Custom Order</span>${selectCaretIconSvg}</button>
                             <div class="sp-custom-select-menu"></div>
                         </div>
                     </div>
@@ -49559,7 +50784,7 @@
                     <div class="dynamic-col-header" style="display: flex; justify-content: space-between; align-items: center;">
                         <span>Albums</span>
                         <div class="sp-custom-select-wrapper" id="dyn-albums-sort">
-                            <button class="sp-custom-select-btn"><span>Recent</span><svg viewBox="0 0 16 16"><path d="M3 6l5 5.5L13 6z"></path></svg></button>
+                            <button class="sp-custom-select-btn"><span>Recent</span>${selectCaretIconSvg}</button>
                             <div class="sp-custom-select-menu"></div>
                         </div>
                     </div>
@@ -49571,7 +50796,7 @@
                     <div class="dynamic-col-header" style="display: flex; justify-content: space-between; align-items: center;">
                         <span>Artists</span>
                         <div class="sp-custom-select-wrapper" id="dyn-artists-sort">
-                            <button class="sp-custom-select-btn"><span>Custom Order</span><svg viewBox="0 0 16 16"><path d="M3 6l5 5.5L13 6z"></path></svg></button>
+                            <button class="sp-custom-select-btn"><span>Custom Order</span>${selectCaretIconSvg}</button>
                             <div class="sp-custom-select-menu"></div>
                         </div>
                     </div>
@@ -49585,7 +50810,7 @@
                 <div class="list-sort-header" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #2a2a2a; border-bottom: 1px solid #3e3e3e;">
                     <span style="font-size: 13px; color: #fff; font-weight: bold;">Playlists</span>
                     <div class="sp-custom-select-wrapper" id="global-sort-select">
-                        <button class="sp-custom-select-btn"><span>Custom Order</span><svg viewBox="0 0 16 16"><path d="M3 6l5 5.5L13 6z"></path></svg></button>
+                        <button class="sp-custom-select-btn"><span>Custom Order</span>${selectCaretIconSvg}</button>
                         <div class="sp-custom-select-menu"></div>
                     </div>
                 </div>
@@ -49961,7 +51186,7 @@
                         folderSortWrapper.innerHTML = `
                             <span style="font-size: 10px; color: #888; font-weight: bold; text-transform: uppercase;">Folder Content</span>
                             <div class="sp-custom-select-wrapper folder-sort-select-wrapper">
-                                <button class="sp-custom-select-btn"><span>Custom Order</span><svg viewBox="0 0 16 16"><path d="M3 6l5 5.5L13 6z"></path></svg></button>
+                                <button class="sp-custom-select-btn"><span>Custom Order</span>${selectCaretIconSvg}</button>
                                 <div class="sp-custom-select-menu"></div>
                             </div>
                         `;
@@ -51733,7 +52958,7 @@ shadowRoot.innerHTML = `
                           <div class="dp-lang-controls">
                               <button type="button" id="dpLangTriggerBtn" class="cf-lang-trigger-btn">
                                   <span class="cf-lang-trigger-label" id="dpLangTriggerLabel"></span>
-                                  <span class="cf-lang-trigger-caret"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+                                  <span class="cf-lang-trigger-caret">${langCaretIconSvg}</span>
                               </button>
                               <button type="button" id="dpResetLanguageFilterBtn" class="cf-lang-reset-btn" title="Reset Language Filter">${resetIconSvg}</button>
                           </div>
@@ -62675,7 +63900,7 @@ shadowRoot.innerHTML = `
       svg.style.transform = "translateX(2px)";
     
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", "M6 14l6-6-6-6v12z");
+      path.setAttribute("d", ICON_PATHS.subMenuArrow);
       
       svg.appendChild(path);
       parentButton.appendChild(svg);
@@ -63047,7 +64272,7 @@ shadowRoot.innerHTML = `
         svg.style.transform = "translateX(2px)";
       
         const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("d", "M6 14l6-6-6-6v12z");
+        path.setAttribute("d", ICON_PATHS.subMenuArrow);
         
         svg.appendChild(path);
         parentButton.appendChild(svg);
@@ -63761,9 +64986,13 @@ shadowRoot.innerHTML = `
     ctx.fillText(titleUpper, size / 2, titleY);
 
     if (subUpper) {
-        let subFontSize = titleFontSize * 0.7; 
+        let subFontSize = Math.round(titleFontSize * 0.7);
         ctx.font = `bold ${subFontSize}px 'SpotifyMixUI', sans-serif`;
-        const subY = titleY + (titleFontSize * 0.95); 
+        while (ctx.measureText(subUpper).width > (size * 0.90) && subFontSize > 24) {
+            subFontSize -= 2;
+            ctx.font = `bold ${subFontSize}px 'SpotifyMixUI', sans-serif`;
+        }
+        const subY = titleY + (titleFontSize * 0.95);
         ctx.fillText(subUpper, size / 2, subY);
     }
 
@@ -64538,29 +65767,202 @@ shadowRoot.innerHTML = `
     }
     const coverImage = coverUrlStr;
     const currentEntityUri = getCurrentUri();
-    const [r, g, b] = await getDominantColor(coverImage, currentEntityUri);
-    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-    
-    let cR = r, cG = g, cB = b;
-    let bgR = Math.round(r * 0.1);
-    let bgG = Math.round(g * 0.1);
-    let bgB = Math.round(b * 0.1);
-    
-    if (brightness < 80) {
-      cR = Math.min(255, r + 60); cG = Math.min(255, g + 60); cB = Math.min(255, b + 60);
-      bgR = Math.round(cR * 0.15); bgG = Math.round(cG * 0.15); bgB = Math.round(cB * 0.15);
-    }
-    if (bgR < 18 && bgG < 18 && bgB < 18) { bgR = 18; bgG = 18; bgB = 18; }
-    const dominantColorHex = `rgb(${cR}, ${cG}, ${cB})`;
-    const lighterR = Math.round(cR + (255 - cR) * 0.45);
-    const lighterG = Math.round(cG + (255 - cG) * 0.45);
-    const lighterB = Math.round(cB + (255 - cB) * 0.45);
-    const lighterDominantColorHex = `rgb(${lighterR}, ${lighterG}, ${lighterB})`;
 
     try {
       if (!tracks || tracks.length === 0) {
         throw new Error("No tracks available to analyze. Please add tracks to the playlist.");
       }
+
+    const dominantColorPromise = getDominantColor(coverImage, currentEntityUri);
+    const genreMapPromise = getGenreMapping();
+
+    const isRealId = (id) => id && typeof id === 'string' && /^[a-zA-Z0-9]{22}$/.test(id.split(':').pop());
+    const extractTrackArtists = (track) => {
+        const artistName = track.artistName || (track.artists && track.artists[0]?.name) || "Unknown Artist";
+        if (track.artists?.length > 0) return track.artists;
+        if (track.track?.artists?.length > 0) return track.track.artists;
+        if (track.artistUris?.length > 0) {
+            const names = track.allArtists ? track.allArtists.split(', ') : [artistName];
+            return track.artistUris.map((uri, idx) => ({ id: uri.split(':')[2], uri, name: names[idx] || artistName }));
+        }
+        return [{ name: artistName, id: artistName }];
+    };
+    const extractTrackAlbumInfo = (track) => {
+        const artistName = track.artistName || (track.artists && track.artists[0]?.name) || "Unknown Artist";
+        const albId = track.albumId || track.album?.id || track.track?.album?.id || track.albumName || "Unknown Album";
+        const albName = track.albumName || track.album?.name || track.track?.album?.name || "Unknown Album";
+        let cover = null;
+        if (track.track?.album?.images?.length) {
+            cover = track.track.album.images[track.track.album.images.length > 1 ? 1 : 0].url;
+        } else if (track.album?.images?.length) {
+            cover = track.album.images[track.album.images.length > 1 ? 1 : 0].url;
+        } else if (track.metadata?.image_url) {
+            cover = track.metadata.image_url;
+        }
+        if (cover && cover.startsWith('spotify:image:')) {
+            cover = 'https://i.scdn.co/image/' + cover.split(':')[2];
+        }
+        return { albId, albName, cover, artistName };
+    };
+    const filterArtistEntries = (entries) => {
+        if (contextType === 'artist' && sourceDetails?.id) {
+            return entries.filter(a => a.id !== sourceDetails.id && a.name !== sourceDetails.name);
+        }
+        if (contextType === 'artist' && sourceDetails?.name) {
+            const targetNameLower = sourceDetails.name.toLowerCase();
+            return entries.filter(a => (a.name || '').toLowerCase() !== targetNameLower);
+        }
+        return entries;
+    };
+
+    const preloadedImageState = new Map();
+    const preloadedImageRefs = [];
+    const IMG_PRELOAD_CONCURRENCY = 10;
+    let imgActiveWorkers = 0;
+    const imgPendingQueue = [];
+    const pumpImgQueue = () => {
+        while (imgActiveWorkers < IMG_PRELOAD_CONCURRENCY && imgPendingQueue.length > 0) {
+            const task = imgPendingQueue.shift();
+            imgActiveWorkers++;
+            task().finally(() => {
+                imgActiveWorkers--;
+                pumpImgQueue();
+            });
+        }
+    };
+    const preloadAnalysisImage = (url) => {
+        if (!url) return Promise.resolve(null);
+        if (preloadedImageState.has(url)) return preloadedImageState.get(url).promise;
+        const entry = { done: false, img: null, promise: null };
+        const loadAttempt = (timeoutMs, allowRetry) => new Promise((resolve) => {
+            let settled = false;
+            const img = new Image();
+            const finish = (ok) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                img.onload = img.onerror = null;
+                if (!ok) {
+                    img.src = '';
+                    if (allowRetry) {
+                        loadAttempt(8000, false).then(resolve);
+                        return;
+                    }
+                }
+                resolve(ok ? img : null);
+            };
+            const timer = setTimeout(() => finish(false), timeoutMs);
+            img.onload = () => finish(true);
+            img.onerror = () => finish(false);
+            img.src = url;
+        });
+        entry.promise = new Promise((resolve) => {
+            imgPendingQueue.push(async () => {
+                const img = await loadAttempt(10000, true);
+                entry.done = true;
+                entry.img = img;
+                if (img) preloadedImageRefs.push(img);
+                resolve(img);
+            });
+            pumpImgQueue();
+        });
+        preloadedImageState.set(url, entry);
+        return entry.promise;
+    };
+
+    const resolvedInRun = new Set();
+    const resolveTreemapVisualUrls = async (artistItems, albumItems) => {
+        const uncachedUris = [];
+        const seenUncached = new Set();
+        const addIfUncached = (cleanId, isArtist) => {
+            const cacheKey = `${isArtist ? 'artist' : 'album'}_img_${cleanId}`;
+            const cached = spotifyImageCache.get(cacheKey);
+            if (cached?.data) return cached.data;
+            const uri = `spotify:${isArtist ? 'artist' : 'album'}:${cleanId}`;
+            if (!resolvedInRun.has(uri) && !seenUncached.has(uri)) {
+                seenUncached.add(uri);
+                uncachedUris.push(uri);
+            }
+            return null;
+        };
+        for (const a of artistItems) {
+            if (!a.avatar && isRealId(a.id)) {
+                const hit = addIfUncached(a.id.split(':').pop(), true);
+                if (hit) a.avatar = hit;
+            }
+        }
+        for (const a of albumItems) {
+            if (!a.cover && isRealId(a.id)) {
+                const hit = addIfUncached(a.id.split(':').pop(), false);
+                if (hit) a.cover = hit;
+            }
+        }
+        if (uncachedUris.length > 0) {
+            const fetched = await fetchVisualIdentityImagesBatch(uncachedUris);
+            uncachedUris.forEach(u => resolvedInRun.add(u));
+            const nowTs = Date.now();
+            for (const [uri, url] of fetched.entries()) {
+                const parts = uri.split(':');
+                const cacheKey = `${parts[1]}_img_${parts[2]}`;
+                spotifyImageCache.set(cacheKey, { ts: nowTs, data: url });
+            }
+            for (const a of artistItems) {
+                if (!a.avatar && isRealId(a.id)) {
+                    const url = fetched.get(`spotify:artist:${a.id.split(':').pop()}`);
+                    if (url) a.avatar = url;
+                }
+            }
+            for (const a of albumItems) {
+                if (!a.cover && isRealId(a.id)) {
+                    const url = fetched.get(`spotify:album:${a.id.split(':').pop()}`);
+                    if (url) a.cover = url;
+                }
+            }
+        }
+    };
+
+    let prefetchTreemapUrlsDone = contextType === 'album';
+    let prefetchTreemapUrlsPromise = Promise.resolve();
+    if (contextType !== 'album') {
+        const preArtistCounts = new Map();
+        const preAlbumCounts = new Map();
+        for (const track of tracks) {
+            for (const a of extractTrackArtists(track)) {
+                const aId = a.id || a.uri?.split(':')[2] || a.name;
+                let st = preArtistCounts.get(aId);
+                if (!st) {
+                    st = { name: a.name, count: 0, id: aId, avatar: null };
+                    preArtistCounts.set(aId, st);
+                }
+                st.count++;
+            }
+            const { albId, albName, cover, artistName } = extractTrackAlbumInfo(track);
+            let alb = preAlbumCounts.get(albId);
+            if (!alb) {
+                alb = { name: albName, count: 0, id: albId, cover, artist: artistName };
+                preAlbumCounts.set(albId, alb);
+            }
+            alb.count++;
+        }
+        const preSortedArtists = filterArtistEntries(Array.from(preArtistCounts.values())).sort((a, b) => (b.count - a.count) || (a.name || '').localeCompare(b.name || ''));
+        const artistCutoff = preSortedArtists.length >= 30 ? preSortedArtists[29].count : 0;
+        const preCandidateArtists = preSortedArtists.filter((a, idx) => idx < 30 || a.count >= artistCutoff).slice(0, 45);
+        const preTopAlbums = Array.from(preAlbumCounts.values()).sort((a, b) => b.count - a.count).slice(0, 30);
+
+        prefetchTreemapUrlsPromise = (async () => {
+            try {
+                await resolveTreemapVisualUrls(preCandidateArtists, preTopAlbums);
+                for (const a of preCandidateArtists.slice(0, 30)) {
+                    if (a.avatar) preloadAnalysisImage(a.avatar);
+                }
+                for (const a of preTopAlbums) {
+                    if (a.cover) preloadAnalysisImage(a.cover);
+                }
+            } catch {} finally {
+                prefetchTreemapUrlsDone = true;
+            }
+        })();
+    }
 
     const trackIds = tracks.map(t => {
         if (t.uri && Spicetify.URI.isLocal(t.uri)) return null;
@@ -64781,8 +66183,6 @@ shadowRoot.innerHTML = `
         onProgress?.(100);
     };
 
-    const genreMap = await getGenreMapping();
-
     let pDates = 0, pStats = 0, pPlays = 0, pGenres = 0;
     const updateFetchProgress = () => {
         const avg = Math.floor((pDates + pStats + pPlays + pGenres) / 4);
@@ -64791,7 +66191,9 @@ shadowRoot.innerHTML = `
     updateFetchProgress();
 
     let tracksWithLangs = tracks;
-    const [withDates, statsMap, , tracksWithPlays] = await Promise.all([
+    const [[r, g, b], genreMap, withDates, statsMap, , tracksWithPlays] = await Promise.all([
+        dominantColorPromise,
+        genreMapPromise,
         (async () => {
             tracksWithLangs = await enrichTracksWithLanguage(tracks, {
                 mutate: false,
@@ -64807,6 +66209,22 @@ shadowRoot.innerHTML = `
         ensureAnalysisGenresFetched(analysisGenreConfig, { onProgress: (p) => { pGenres = p; updateFetchProgress(); } }),
         enrichTracksWithPlayCounts(tracks, (p) => { pPlays = p; updateFetchProgress(); })
     ]);
+
+    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+    let cR = r, cG = g, cB = b;
+    let bgR = Math.round(r * 0.1);
+    let bgG = Math.round(g * 0.1);
+    let bgB = Math.round(b * 0.1);
+    if (brightness < 80) {
+      cR = Math.min(255, r + 60); cG = Math.min(255, g + 60); cB = Math.min(255, b + 60);
+      bgR = Math.round(cR * 0.15); bgG = Math.round(cG * 0.15); bgB = Math.round(cB * 0.15);
+    }
+    if (bgR < 18 && bgG < 18 && bgB < 18) { bgR = 18; bgG = 18; bgB = 18; }
+    const dominantColorHex = `rgb(${cR}, ${cG}, ${cB})`;
+    const lighterR = Math.round(cR + (255 - cR) * 0.45);
+    const lighterG = Math.round(cG + (255 - cG) * 0.45);
+    const lighterB = Math.round(cB + (255 - cB) * 0.45);
+    const lighterDominantColorHex = `rgb(${lighterR}, ${lighterG}, ${lighterB})`;
 
       updateProgress("Math...");
 
@@ -64937,22 +66355,7 @@ shadowRoot.innerHTML = `
         const stats = statsMap[tid];
         const trackName = track.songTitle || track.name || "Unknown Track";
         const artistName = track.artistName || (track.artists && track.artists[0]?.name) || "Unknown Artist";
-        
-        let trackArtists = [];
-        if (track.artists && track.artists.length > 0) {
-            trackArtists = track.artists;
-        } else if (track.track?.artists && track.track.artists.length > 0) {
-            trackArtists = track.track.artists;
-        } else if (track.artistUris && track.artistUris.length > 0) {
-            const names = track.allArtists ? track.allArtists.split(', ') : [artistName];
-            trackArtists = track.artistUris.map((uri, idx) => ({
-                id: uri.split(':')[2],
-                uri: uri,
-                name: names[idx] || artistName
-            }));
-        } else {
-            trackArtists = [{name: artistName, id: artistName}];
-        }
+        const trackArtists = extractTrackArtists(track);
 
         const pc = playCountMap.get(tid);
         const streamCount = pc !== undefined ? pc : 0;
@@ -64975,21 +66378,9 @@ shadowRoot.innerHTML = `
             stat.totalPlays += streamCount;
         });
 
-        const albId = track.albumId || track.album?.id || track.track?.album?.id || track.albumName || "Unknown Album";
-        const albName = track.albumName || track.album?.name || track.track?.album?.name || "Unknown Album";
+        const { albId, albName, cover } = extractTrackAlbumInfo(track);
         if (!albumStatsMap.has(albId)) {
-            let cover = null;
-            if (track.track?.album?.images?.length) {
-                cover = track.track.album.images[track.track.album.images.length > 1 ? 1 : 0].url;
-            } else if (track.album?.images?.length) {
-                cover = track.album.images[track.album.images.length > 1 ? 1 : 0].url;
-            } else if (track.metadata?.image_url) {
-                cover = track.metadata.image_url;
-            }
-            if (cover && cover.startsWith('spotify:image:')) {
-                cover = 'https://i.scdn.co/image/' + cover.split(':')[2];
-            }
-            albumStatsMap.set(albId, { name: albName, count: 0, id: albId, cover: cover, artist: artistName });
+            albumStatsMap.set(albId, { name: albName, count: 0, id: albId, cover, artist: artistName });
         }
         albumStatsMap.get(albId).count++;
 
@@ -65503,15 +66894,7 @@ shadowRoot.innerHTML = `
       const formattedTotalPlays = formatPlayCount(totalPlayCount, 'abbreviated');
       const formattedMedianPlays = formatPlayCount(medianPlays, 'abbreviated');
 
-      updateProgress("Artists...");
-      
-      let artistArray = Array.from(artistStatsMap.values());
-      if (contextType === 'artist' && sourceDetails?.id) {
-          artistArray = artistArray.filter(a => a.id !== sourceDetails.id && a.name !== sourceDetails.name);
-      } else if (contextType === 'artist' && sourceDetails?.name) {
-          const targetNameLower = sourceDetails.name.toLowerCase();
-          artistArray = artistArray.filter(a => a.name.toLowerCase() !== targetNameLower);
-      }
+      const artistArray = filterArtistEntries(Array.from(artistStatsMap.values()));
 
       const allSortedArtists = artistArray.sort((a, b) => {
           if (b.count !== a.count) return b.count - a.count;
@@ -65519,39 +66902,25 @@ shadowRoot.innerHTML = `
           return (a.name || "").localeCompare(b.name || "");
       });
       const sortedArtists = allSortedArtists.slice(0, 30);
-      
-      const isRealId = (id) => id && typeof id === 'string' && /^[a-zA-Z0-9]{22}$/.test(id.split(':').pop());
-      const topArtistsForImages = sortedArtists.filter(a => isRealId(a.id)).slice(0, 30);
-      
-      await Promise.all(topArtistsForImages.map(async (a) => {
-          try {
-              const cleanId = a.id.split(':').pop();
-              const cacheKey = `artist_img_${cleanId}`;
-              
-              let url = null;
-              if (spotifyImageCache.has(cacheKey)) {
-                  url = spotifyImageCache.get(cacheKey).data;
-              } else {
-                  const res = await Spicetify.GraphQL.Request(Spicetify.GraphQL.Definitions.queryArtistOverview, { uri: `spotify:artist:${cleanId}`, locale: "en", includePrerelease: false });
-                  const sources = res.data?.artistUnion?.visuals?.avatarImage?.sources;
-                  if (sources && sources.length > 0) {
-                      sources.sort((x, y) => x.width - y.width);
-                      url = sources.length > 1 ? sources[1].url : sources[0].url;
-                      spotifyImageCache.set(cacheKey, { ts: Date.now(), data: url });
-                  }
-              }
 
-              if (url) {
-                  a.avatar = url;
-                  await new Promise((resolve) => {
-                      const img = new Image();
-                      img.onload = resolve;
-                      img.onerror = resolve;
-                      img.src = url;
-                  });
-              }
-          } catch(e) {}
-      }));
+      const allSortedAlbums = Array.from(albumStatsMap.values()).sort((a, b) => b.count - a.count);
+      const sortedAlbums = allSortedAlbums.slice(0, 30);
+
+      if (contextType !== 'album') {
+          if (!prefetchTreemapUrlsDone) updateProgress("Opening...");
+          await prefetchTreemapUrlsPromise;
+          await resolveTreemapVisualUrls(sortedArtists, sortedAlbums);
+
+          const pendingUrls = [...new Set([
+              ...sortedArtists.map(a => a.avatar),
+              ...sortedAlbums.map(a => a.cover)
+          ].filter(Boolean))].filter(u => !preloadedImageState.get(u)?.done);
+
+          if (pendingUrls.length > 0) {
+              updateProgress("Opening...");
+              await Promise.all(pendingUrls.map(preloadAnalysisImage));
+          }
+      }
 
       function generateTreemap(items, x, y, w, h) {
           if (items.length === 0) return [];
@@ -66226,41 +67595,6 @@ shadowRoot.innerHTML = `
             `;
         }
       }
-
-      const allSortedAlbums = Array.from(albumStatsMap.values()).sort((a, b) => b.count - a.count);
-      const sortedAlbums = allSortedAlbums.slice(0, 30);
-      
-      const topAlbumsForImages = sortedAlbums.filter(a => !a.cover && isRealId(a.id)).slice(0, 30);
-      
-      await Promise.all(topAlbumsForImages.map(async (a) => {
-          try {
-              const cleanId = a.id.split(':').pop();
-              const cacheKey = `album_img_${cleanId}`;
-              
-              let url = null;
-              if (spotifyImageCache.has(cacheKey)) {
-                  url = spotifyImageCache.get(cacheKey).data;
-              } else {
-                  const res = await Spicetify.GraphQL.Request(Spicetify.GraphQL.Definitions.getAlbum, { uri: `spotify:album:${cleanId}`, locale: "en", offset: 0, limit: 1 });
-                  const sources = res.data?.albumUnion?.coverArt?.sources;
-                  if (sources && sources.length > 0) {
-                      sources.sort((x, y) => x.width - y.width);
-                      url = sources.length > 1 ? sources[1].url : sources[0].url;
-                      spotifyImageCache.set(cacheKey, { ts: Date.now(), data: url });
-                  }
-              }
-
-              if (url) {
-                  a.cover = url;
-                  await new Promise((resolve) => {
-                      const img = new Image();
-                      img.onload = resolve;
-                      img.onerror = resolve;
-                      img.src = url;
-                  });
-              }
-          } catch(e) {}
-      }));
 
       const albumTreemapNodes = generateTreemap(sortedAlbums, 0, 0, 100, 100);
 
@@ -67209,6 +68543,7 @@ shadowRoot.innerHTML = `
 
       requestAnimationFrame(() => {
         overlay.style.opacity = "1";
+        preloadedImageRefs.length = 0;
       });
 
       overlay.addEventListener('click', (e) => {
@@ -68388,10 +69723,13 @@ shadowRoot.innerHTML = `
     }
   }
 
-  async function getOrCreateDedicatedPlaylist(sortType, name, description, maxRetries = 5, initialDelay = 1000) {
-    const actualSortType = sortType.startsWith('tastemakerProfile_') ? 'tastemakerProfile' : sortType;
+  async function getOrCreateDedicatedPlaylist(sortType, name, description, maxRetries = 5, initialDelay = 1000, extraOptions = null) {
+    const isLfmTopTracks = sortType.startsWith('lfmTopTracks_');
+    const actualSortType = sortType.startsWith('tastemakerProfile_') ? 'tastemakerProfile' : (isLfmTopTracks ? 'lfmTopTracks' : sortType);
     const dedicatedPlaylistBehavior = JSON.parse(localStorage.getItem(STORAGE_KEY_DEDICATED_PLAYLIST_BEHAVIOR) || '{}');
-    const behavior = dedicatedPlaylistBehavior[actualSortType] || 'createOnce';
+    const behavior = isLfmTopTracks
+        ? (dedicatedPlaylistBehavior[sortType] || 'createOnce')
+        : (dedicatedPlaylistBehavior[actualSortType] || 'createOnce');
     const isUpdateEnabled = behavior === 'replace' || behavior === 'autoUpdate';
 
     let finalPlaylistName = name;
@@ -68408,14 +69746,17 @@ shadowRoot.innerHTML = `
     }
 
     if (sortType.startsWith('tastemakerProfile_')) {
-        const username = sortType.split('_')[1];
+        const username = sortType.slice('tastemakerProfile_'.length);
         coverTitle = "Taste of";
         coverSubtitle = username;
     }
 
+    if (extraOptions?.coverTitle) coverTitle = extraOptions.coverTitle;
+    if (extraOptions?.coverSubtitle !== undefined) coverSubtitle = extraOptions.coverSubtitle;
+
     let overrides = {};
     try { overrides = JSON.parse(localStorage.getItem(STORAGE_KEY_DEDICATED_OVERRIDES) || '{}'); } catch(e) {}
-    const custom = overrides[actualSortType] || {};
+    const custom = isLfmTopTracks ? {} : (overrides[actualSortType] || {});
 
     if (custom.name) finalPlaylistName = custom.name;
 
@@ -68437,15 +69778,17 @@ shadowRoot.innerHTML = `
         .map(card => card.id) || [];
     
     let usernameColor;
-    if (discoveryPlaylistTypes.includes(sortType)) {
+    if (discoveryPlaylistTypes.includes(actualSortType)) {
         usernameColor = discoveryPlaylistColor;
-    } else if (releasePlaylistTypes.includes(sortType)) {
+    } else if (releasePlaylistTypes.includes(actualSortType)) {
         usernameColor = releasePlaylistColor;
-    } else if (lastFmPlaylistTypes.includes(sortType) || sortType.startsWith('tastemakerProfile_')) {
+    } else if (lastFmPlaylistTypes.includes(actualSortType)) {
         usernameColor = lastFmPlaylistColor;
     } else {
         usernameColor = defaultUsernameColor;
     }
+
+    const resolveCoverUserName = async () => extraOptions?.coverUserName || (await Spicetify.Platform.UserAPI.getUser())?.displayName || "";
 
     let replacedDeletedUri = null;
     let activePlaylistsSet = null;
@@ -68503,16 +69846,16 @@ shadowRoot.innerHTML = `
                                         if (customBase64) {
                                             await setPlaylistImage(playlistId, customBase64);
                                         } else {
-                                            const user = await Spicetify.Platform.UserAPI.getUser();
+                                            const coverUserName = await resolveCoverUserName();
                                             const baseImageUrl = DEDICATED_PLAYLIST_COVERS[actualSortType] || DEDICATED_PLAYLIST_COVERS['default'];
-                                            const coverBase64 = await generatePlaylistCover(coverTitle, coverSubtitle, user.displayName, baseImageUrl, usernameColor);
+                                            const coverBase64 = await generatePlaylistCover(coverTitle, coverSubtitle, coverUserName, baseImageUrl, usernameColor);
                                             await setPlaylistImage(playlistId, coverBase64);
                                         }
                                     }
                                 } else if (!hasCustomCover) {
-                                    const user = await Spicetify.Platform.UserAPI.getUser();
+                                    const coverUserName = await resolveCoverUserName();
                                     const baseImageUrl = DEDICATED_PLAYLIST_COVERS[actualSortType] || DEDICATED_PLAYLIST_COVERS['default'];
-                                    const coverBase64 = await generatePlaylistCover(coverTitle, coverSubtitle, user.displayName, baseImageUrl, usernameColor);
+                                    const coverBase64 = await generatePlaylistCover(coverTitle, coverSubtitle, coverUserName, baseImageUrl, usernameColor);
                                     await setPlaylistImage(playlistId, coverBase64);
                                 }
                             } catch (coverError) {
@@ -68559,15 +69902,15 @@ shadowRoot.innerHTML = `
                         if (customBase64) {
                             await setPlaylistImage(newPlaylist.id, customBase64);
                         } else {
-                            const user = await Spicetify.Platform.UserAPI.getUser();
+                            const coverUserName = await resolveCoverUserName();
                             const baseImageUrl = DEDICATED_PLAYLIST_COVERS[actualSortType] || DEDICATED_PLAYLIST_COVERS['default'];
-                            const coverBase64 = await generatePlaylistCover(coverTitle, coverSubtitle, user.displayName, baseImageUrl, usernameColor);
+                            const coverBase64 = await generatePlaylistCover(coverTitle, coverSubtitle, coverUserName, baseImageUrl, usernameColor);
                             await setPlaylistImage(newPlaylist.id, coverBase64);
                         }
                     } else {
-                        const user = await Spicetify.Platform.UserAPI.getUser();
+                        const coverUserName = await resolveCoverUserName();
                         const baseImageUrl = DEDICATED_PLAYLIST_COVERS[actualSortType] || DEDICATED_PLAYLIST_COVERS['default'];
-                        const coverBase64 = await generatePlaylistCover(coverTitle, coverSubtitle, user.displayName, baseImageUrl, usernameColor);
+                        const coverBase64 = await generatePlaylistCover(coverTitle, coverSubtitle, coverUserName, baseImageUrl, usernameColor);
                         await setPlaylistImage(newPlaylist.id, coverBase64);
                     }
                 } catch (coverError) {
@@ -79909,6 +81252,775 @@ shadowRoot.innerHTML = `
     }
   }
 
+  const lfmUserRegYearCache = new Map();
+
+  function loadLfmTopTracksConfig() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY_LFM_TOP_TRACKS_CONFIG) || '{}');
+      if (parsed && typeof parsed === 'object') {
+        return {
+          lastPreset: parsed.lastPreset || 'thisYear',
+          lastLimit: Number.isFinite(Number(parsed.lastLimit)) && Number(parsed.lastLimit) > 0 ? Math.min(LFM_TOP_TRACKS_MAX_LIMIT, Math.round(Number(parsed.lastLimit))) : null,
+          lastYear: Number.isFinite(Number(parsed.lastYear)) ? parseInt(parsed.lastYear, 10) : null,
+          lastFrom: typeof parsed.lastFrom === 'string' ? parsed.lastFrom : '',
+          lastTo: typeof parsed.lastTo === 'string' ? parsed.lastTo : '',
+          presets: (parsed.presets && typeof parsed.presets === 'object') ? parsed.presets : {},
+          regYears: (parsed.regYears && typeof parsed.regYears === 'object') ? parsed.regYears : {}
+        };
+      }
+    } catch (_) {}
+    return { lastPreset: 'thisYear', lastLimit: null, lastYear: null, lastFrom: '', lastTo: '', presets: {}, regYears: {} };
+  }
+
+  function saveLfmTopTracksConfig(cfg) {
+    try {
+      localStorage.setItem(STORAGE_KEY_LFM_TOP_TRACKS_CONFIG, JSON.stringify(cfg));
+    } catch (_) {}
+  }
+
+  async function fetchLfmUserRegYear(username) {
+    const clean = (username || '').trim();
+    if (!clean) return null;
+    const cacheKey = clean.toLowerCase();
+    if (lfmUserRegYearCache.has(cacheKey)) return lfmUserRegYearCache.get(cacheKey);
+    const storedCfg = loadLfmTopTracksConfig();
+    if (Number.isFinite(storedCfg.regYears?.[cacheKey])) {
+      lfmUserRegYearCache.set(cacheKey, storedCfg.regYears[cacheKey]);
+      return storedCfg.regYears[cacheKey];
+    }
+    try {
+      if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
+      const res = await fetchLfmWithGateway(new URLSearchParams({ method: 'user.getinfo', user: clean, format: 'json' }));
+      const data = await res.json().catch(() => null);
+      const unix = parseInt(data?.user?.registered?.unixtime, 10);
+      const year = Number.isFinite(unix) && unix > 0 ? new Date(unix * 1000).getUTCFullYear() : null;
+      if (Number.isFinite(year)) {
+        lfmUserRegYearCache.set(cacheKey, year);
+        const latest = loadLfmTopTracksConfig();
+        const entries = Object.entries(latest.regYears || {}).filter(([k]) => k !== cacheKey).slice(-9);
+        latest.regYears = { ...Object.fromEntries(entries), [cacheKey]: year };
+        saveLfmTopTracksConfig(latest);
+      }
+      return year;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function fetchLfmTopTracksChart({ username, preset, fromSec = null, toSec = null, targetFetchCount = 150, isSelf = true, updateProgress = () => {} }) {
+    if (!username) throw new Error("Last.fm username is not set.");
+    if (L_F_M_Key_Pool.length === 0) await fetchLastFmKeys();
+
+    const checkLfmError = (data, res) => {
+      if (data?.error === 17) {
+        throw new Error(isSelf
+          ? "Your Last.fm listening history is set to private. Make it public in Last.fm Privacy Settings."
+          : `${username}'s Last.fm listening history is set to private.`);
+      }
+      if (data?.error === 6) {
+        throw new Error(`Last.fm user "${username}" was not found.`);
+      }
+      if (data?.error) {
+        const err = new Error(data.message || "Last.fm API Error");
+        err.lfmCode = data.error;
+        throw err;
+      }
+      if (!res?.ok || !data) {
+        const err = new Error(`Last.fm request failed (${res?.status || 'network'}).`);
+        err.httpStatus = res?.status || 0;
+        throw err;
+      }
+    };
+
+    const toArr = (raw) => Array.isArray(raw) ? raw : (raw ? [raw] : []);
+
+    if (preset === 'loved') {
+      const pageSize = Math.min(200, Math.max(50, targetFetchCount));
+      const fetchLovedPage = async (page) => {
+        const res = await fetchLfmWithGateway(new URLSearchParams({
+          method: 'user.getlovedtracks', user: username, limit: String(pageSize), page: String(page), format: 'json'
+        }));
+        const data = await res.json().catch(() => null);
+        checkLfmError(data, res);
+        return data;
+      };
+      const firstData = await fetchLovedPage(1);
+      const totalPages = Math.max(1, parseInt(firstData?.lovedtracks?.['@attr']?.totalPages, 10) || 1);
+      const neededPages = Math.min(totalPages, Math.ceil(targetFetchCount / pageSize));
+      const pages = [firstData];
+      if (neededPages > 1) {
+        const rest = await Promise.allSettled(Array.from({ length: neededPages - 1 }, (_, i) => fetchLovedPage(i + 2)));
+        for (const r of rest) {
+          if (r.status === 'fulfilled') pages.push(r.value);
+        }
+      }
+      const tracks = [];
+      let rank = 0;
+      for (const p of pages) {
+        for (const t of toArr(p?.lovedtracks?.track)) {
+          const artist = (t?.artist?.name || t?.artist?.['#text'] || '').trim();
+          const name = (t?.name || '').trim();
+          if (!artist || !name) continue;
+          tracks.push({ artist, name, playcount: null, lovedAt: parseInt(t?.date?.uts, 10) || 0, rank: ++rank });
+        }
+      }
+      return tracks;
+    }
+
+    const liveDef = LFM_TOP_TRACKS_LIVE_PRESETS[preset];
+    if (liveDef?.period) {
+      const pageSize = targetFetchCount <= 200 ? Math.max(25, targetFetchCount) : 200;
+      const fetchTopPage = async (page) => {
+        const res = await fetchLfmWithGateway(new URLSearchParams({
+          method: 'user.gettoptracks', user: username, period: liveDef.period, limit: String(pageSize), page: String(page), format: 'json'
+        }));
+        const data = await res.json().catch(() => null);
+        checkLfmError(data, res);
+        return data;
+      };
+      const firstData = await fetchTopPage(1);
+      const totalPages = Math.max(1, parseInt(firstData?.toptracks?.['@attr']?.totalPages, 10) || 1);
+      const neededPages = Math.min(totalPages, Math.ceil(targetFetchCount / pageSize));
+      const pages = [firstData];
+      if (neededPages > 1) {
+        updateProgress("LFM 30%");
+        const rest = await Promise.allSettled(Array.from({ length: neededPages - 1 }, (_, i) => fetchTopPage(i + 2)));
+        for (const r of rest) {
+          if (r.status === 'fulfilled') pages.push(r.value);
+        }
+      }
+      const tracks = [];
+      let rank = 0;
+      for (const p of pages) {
+        for (const t of toArr(p?.toptracks?.track)) {
+          const artist = (t?.artist?.name || t?.artist?.['#text'] || '').trim();
+          const name = (t?.name || '').trim();
+          if (!artist || !name) continue;
+          tracks.push({ artist, name, playcount: parseInt(t?.playcount, 10) || 0, rank: ++rank });
+        }
+      }
+      return tracks;
+    }
+
+    const reqLimit = Math.min(1000, Math.max(25, targetFetchCount));
+    const fetchWeekly = async (from, to, lim) => {
+      const res = await fetchLfmWithGateway(new URLSearchParams({
+        method: 'user.getweeklytrackchart', user: username, from: String(Math.floor(from)), to: String(Math.floor(to)), limit: String(lim), format: 'json'
+      }));
+      const data = await res.json().catch(() => null);
+      checkLfmError(data, res);
+      return toArr(data?.weeklytrackchart?.track);
+    };
+
+    let rawList = [];
+    try {
+      rawList = await fetchWeekly(fromSec, toSec, reqLimit);
+    } catch (err) {
+      const canBisect = reqLimit > 250 && (toSec - fromSec) > 86400 && (err.lfmCode === 8 || err.lfmCode === 16 || (err.httpStatus && err.httpStatus >= 500));
+      if (!canBisect) throw err;
+      const mid = Math.floor((fromSec + toSec) / 2);
+      const halfLimit = Math.min(500, reqLimit);
+      const [left, right] = await Promise.all([
+        fetchWeekly(fromSec, mid, halfLimit),
+        fetchWeekly(mid + 1, toSec, halfLimit)
+      ]);
+      const merged = new Map();
+      let idx = 0;
+      for (const list of [left, right]) {
+        for (const t of list) {
+          const artist = (t?.artist?.['#text'] || t?.artist?.name || '').trim();
+          const name = (t?.name || '').trim();
+          if (!artist || !name) continue;
+          const pc = parseInt(t?.playcount, 10) || 0;
+          const k = `${artist.toLowerCase()}|${name.toLowerCase()}`;
+          const prev = merged.get(k);
+          if (prev) {
+            prev.playcount += pc;
+            if (pc > prev._maxHalf) { prev.artist = artist; prev.name = name; prev._maxHalf = pc; }
+          } else {
+            merged.set(k, { artist, name, playcount: pc, _maxHalf: pc, _idx: idx++ });
+          }
+        }
+      }
+      return Array.from(merged.values())
+        .sort((a, b) => (b.playcount - a.playcount) || (a._idx - b._idx))
+        .slice(0, reqLimit)
+        .map((t, i) => ({ artist: t.artist, name: t.name, playcount: t.playcount, rank: i + 1 }));
+    }
+
+    return rawList
+      .map((t, idx) => ({
+        artist: (t?.artist?.['#text'] || t?.artist?.name || '').trim(),
+        name: (t?.name || '').trim(),
+        playcount: parseInt(t?.playcount, 10) || 0,
+        _idx: idx
+      }))
+      .filter(t => t.artist && t.name)
+      .sort((a, b) => (b.playcount - a.playcount) || (a._idx - b._idx))
+      .map((t, i) => ({ artist: t.artist, name: t.name, playcount: t.playcount, rank: i + 1 }));
+  }
+
+  async function resolveLfmTracksToSpotify(lfmTracks, options = {}) {
+    const {
+      limit = 100,
+      maxPerArtist = 0,
+      excludeLiked = false,
+      likedUris = null,
+      likedIsrcs = null,
+      likedTitleArtistSet = null,
+      dedupIsrc = true,
+      updateProgress = () => {}
+    } = options;
+
+    if (!Array.isArray(lfmTracks) || lfmTracks.length === 0) {
+      return { tracks: [], attempted: 0, unmatched: 0 };
+    }
+
+    const normSimple = (s) => stripDiacritics(String(s || '')).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const normCollapsed = (s) => stripDiacritics(String(s || '')).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    const getFirstWord = (s) => {
+      const m = stripDiacritics(String(s || '')).toLowerCase().match(/[\p{L}\p{N}]+/u);
+      return m ? m[0] : '';
+    };
+    const hasNonLatin = (s) => /[^\u0000-\u024F\u1E00-\u1EFF\p{P}\p{S}\p{Z}\p{N}]/u.test(String(s || ''));
+    const WORD_NUMS = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' };
+    const extractNums = (s) => {
+      const cleaned = stripDiacritics(String(s || '')).toLowerCase().replace(/\b(19|20)\d{2}\b/g, ' ');
+      const tokens = cleaned.match(/[\p{L}\p{N}]+/gu) || [];
+      const nums = new Set();
+      for (const tok of tokens) {
+        if (/^\d{1,3}$/.test(tok)) nums.add(String(parseInt(tok, 10)));
+        else if (WORD_NUMS[tok]) nums.add(WORD_NUMS[tok]);
+      }
+      return nums;
+    };
+    const HARD_DRIFT_TERMS = ['karaoke', 'tribute', '8-bit', '8 bit', 'lullaby', 'sped up', 'slowed', 'cover version', 'originally performed by'];
+    const SOFT_DRIFT_TERMS = ['live', 'remix', 'acoustic', 'instrumental', 'reverb', 'piano version', 'orchestral', 'demo', 'a cappella', 'acapella'];
+
+    const scoreCandidate = (lfmArtist, lfmName, sp, hitIdx) => {
+      if (!sp?.name || !sp?.uri) return -Infinity;
+      const lfmNorm = normSimple(lfmName);
+      const spNorm = normSimple(sp.name);
+      if (!lfmNorm || !spNorm) return -Infinity;
+
+      const spArtistStr = stripDiacritics((sp.artists || []).map(a => a.name).join(' ')).toLowerCase();
+      const spArtistCollapsed = normCollapsed((sp.artists || []).map(a => a.name).join(' '));
+      const lfmArtistCollapsed = normCollapsed(lfmArtist);
+      const rawArtTokens = stripDiacritics(lfmArtist).toLowerCase().split(/[\s,;.&+/\\]+/).filter(Boolean);
+      const multiArtTokens = rawArtTokens.filter(w => w.length > 1);
+      const artTokens = multiArtTokens.length > 0 ? multiArtTokens : rawArtTokens;
+
+      const primarySpArtist = normSimple(sp.artists?.[0]?.name || '');
+      const primaryLfmArtist = normSimple(lfmArtist.split(/[;,]/)[0] || lfmArtist);
+      const artistTokenMatch = artTokens.some(w => spArtistStr.includes(w));
+      const artistCollapsedMatch = Boolean(lfmArtistCollapsed.length >= 3 && (spArtistCollapsed.includes(lfmArtistCollapsed) || lfmArtistCollapsed.includes(spArtistCollapsed)));
+      const artistDice = (primaryLfmArtist && primarySpArtist) ? getBigramDiceSimilarity(primaryLfmArtist, primarySpArtist) : 0;
+      const artistMatches = artistTokenMatch || artistCollapsedMatch || artistDice >= 0.72;
+      const scriptMismatch = !artistMatches && (hasNonLatin(lfmArtist) !== hasNonLatin(spArtistStr));
+
+      const lfmNums = extractNums(lfmName);
+      const spNums = extractNums(sp.name);
+      if (lfmNums.size > 0 && spNums.size > 0) {
+        let sharedNum = false;
+        for (const n of lfmNums) { if (spNums.has(n)) { sharedNum = true; break; } }
+        if (!sharedNum) return -Infinity;
+      }
+
+      const firstWordMatch = getFirstWord(lfmName) === getFirstWord(sp.name);
+      const lfmClean = getCleanTitle(lfmName);
+      const spClean = getCleanTitle(sp.name);
+      const exactTitle = lfmNorm === spNorm;
+      const exactClean = Boolean(lfmClean && spClean && lfmClean === spClean);
+      const titleDice = exactTitle ? 1 : getBigramDiceSimilarity(lfmNorm, spNorm);
+      const lfmWords = new Set(lfmNorm.split(' ').filter(w => w.length > 1));
+      const spWords = new Set(spNorm.split(' ').filter(w => w.length > 1));
+      let wordOverlap = 0;
+      if (lfmWords.size > 0 && spWords.size > 0) {
+        let hit = 0;
+        for (const w of lfmWords) if (spWords.has(w)) hit++;
+        wordOverlap = hit / Math.max(lfmWords.size, spWords.size);
+      }
+
+      let accepted = false;
+      if (artistMatches) {
+        accepted = exactTitle || exactClean || firstWordMatch || titleDice >= 0.65 || wordOverlap >= 0.6;
+      } else if (scriptMismatch) {
+        accepted = exactTitle || exactClean || (titleDice >= 0.85 && lfmNorm.length >= 6);
+      }
+      if (!accepted) return -Infinity;
+
+      let score = 0;
+      if (sp.is_playable !== false) score += 50;
+      if (exactTitle) score += 40;
+      else if (exactClean) score += 28;
+      if (firstWordMatch) score += 12;
+      if (artistMatches) score += 18 + Math.round(artistDice * 10);
+      score += Math.round(titleDice * 22);
+
+      const lfmContext = `${lfmNorm} ${normSimple(lfmArtist)}`;
+      const spAlbumNorm = normSimple(sp.album?.name || '');
+      const spContext = `${spNorm} ${spAlbumNorm}`;
+      for (const term of HARD_DRIFT_TERMS) {
+        if (!lfmContext.includes(term) && spContext.includes(term)) score -= 45;
+      }
+      for (const term of SOFT_DRIFT_TERMS) {
+        if (!lfmContext.includes(term) && spNorm.includes(term)) score -= 22;
+      }
+
+      score -= hitIdx * 1.5;
+      return score;
+    };
+
+    const pickBestHit = (lfmArtist, lfmName, items) => {
+      let best = null;
+      let bestScore = -Infinity;
+      for (let i = 0; i < (items || []).length; i++) {
+        const s = scoreCandidate(lfmArtist, lfmName, items[i], i);
+        if (s > bestScore) {
+          bestScore = s;
+          best = items[i];
+        }
+      }
+      return best ? { track: best, score: bestScore } : null;
+    };
+
+    const overrides = getLfmOverrides();
+    const reverseOverrides = new Map();
+    for (const [trackId, entry] of Object.entries(overrides || {})) {
+      if (entry?.artist && entry?.track) {
+        reverseOverrides.set(`${normSimple(entry.artist)}|${normSimple(entry.track)}`, trackId);
+      }
+    }
+
+    const filteredCandidates = [];
+    const preArtistCounts = new Map();
+    const preCap = maxPerArtist > 0 ? maxPerArtist + 2 : Infinity;
+    for (const item of lfmTracks) {
+      if (excludeLiked && likedTitleArtistSet) {
+        const primaryArt = normSimple(item.artist.split(/[;,]/)[0] || item.artist);
+        const normTitle = normSimple(item.name);
+        if (likedTitleArtistSet.has(`${primaryArt}|${normTitle}`)) continue;
+      }
+      const artKey = normSimple(item.artist.split(/[;,]/)[0] || item.artist);
+      const curArt = preArtistCounts.get(artKey) || 0;
+      if (curArt >= preCap) continue;
+      preArtistCounts.set(artKey, curArt + 1);
+      filteredCandidates.push(item);
+    }
+
+    if (filteredCandidates.length === 0) {
+      return { tracks: [], attempted: 0, unmatched: 0 };
+    }
+
+    const searchWithRetry = async (query, maxRetries = 2) => {
+      const delays = [800, 1800];
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          return await searchTracks(query, 5);
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise(r => setTimeout(r, delays[attempt] || 1800));
+        }
+      }
+    };
+
+    const targetBeforeIsrc = (dedupIsrc || excludeLiked)
+      ? Math.min(filteredCandidates.length, limit + Math.max(10, Math.ceil(limit * 0.1)))
+      : limit;
+
+    const accepted = [];
+    const seenUris = new Set();
+    const spotifyArtistCounts = new Map();
+    let attempted = 0;
+    let unmatched = 0;
+    const BATCH_SIZE = 30;
+
+    for (let i = 0; i < filteredCandidates.length && accepted.length < targetBeforeIsrc; i += BATCH_SIZE) {
+      const batch = filteredCandidates.slice(i, i + BATCH_SIZE);
+      const pct = Math.min(99, Math.round((accepted.length / Math.max(1, targetBeforeIsrc)) * 100));
+      updateProgress(`Find ${pct}%`);
+
+      const batchResults = await Promise.all(batch.map(async (item) => {
+        const revKey = `${normSimple(item.artist)}|${normSimple(item.name)}`;
+        const overrideId = reverseOverrides.get(revKey);
+        if (overrideId) {
+          const overrideTrack = {
+            uri: `spotify:track:${overrideId}`,
+            id: overrideId,
+            name: item.name,
+            artists: [{ name: item.artist }],
+            artistName: item.artist,
+            allArtists: item.artist,
+            is_playable: undefined,
+            _fromOverride: true,
+            _lfm: item
+          };
+          const avail = await checkTracksAvailabilityBatch([overrideTrack], 1);
+          if (avail[0]) return overrideTrack;
+        }
+
+        const uniqueArtists = [...new Set(item.artist.split(/[;,]/).map(a => a.trim()).filter(Boolean))];
+        const artistTerm = uniqueArtists.join(' ');
+        const lenientQuery = `${item.name} ${artistTerm}`;
+
+        try {
+          const lenientRes = await searchWithRetry(lenientQuery);
+          let best = pickBestHit(item.artist, item.name, lenientRes?.tracks?.items || []);
+
+          if (!best || best.track.is_playable === false || best.score < 55) {
+            let cleanTitleForRetry = item.name;
+            const artPrefixRe = new RegExp(`^${escapeRegExp(uniqueArtists[0] || item.artist)}\\s*[/\\-:]\\s+`, 'i');
+            const stripped = item.name.replace(artPrefixRe, '').trim();
+            if (stripped && stripped !== item.name) {
+              cleanTitleForRetry = stripped;
+              const strippedRes = await searchWithRetry(`${cleanTitleForRetry} ${artistTerm}`);
+              const strippedBest = pickBestHit(item.artist, cleanTitleForRetry, strippedRes?.tracks?.items || []);
+              if (strippedBest && (!best || strippedBest.score > best.score)) best = strippedBest;
+            }
+            if (!best || best.track.is_playable === false || best.score < 55) {
+              const strictQuery = `track:"${cleanTitleForRetry.replace(/"/g, '')}" artist:"${artistTerm.replace(/"/g, '')}"`;
+              const strictRes = await searchWithRetry(strictQuery);
+              const strictBest = pickBestHit(item.artist, cleanTitleForRetry, strictRes?.tracks?.items || []);
+              if (strictBest && (!best || strictBest.score > best.score)) best = strictBest;
+            }
+          }
+
+          if (!best) return null;
+          const sp = best.track;
+          return {
+            uri: sp.uri,
+            id: sp.id || sp.uri.split(':')[2],
+            name: sp.name,
+            is_playable: sp.is_playable,
+            explicit: sp.explicit || false,
+            artists: sp.artists,
+            albumUri: sp.album?.uri,
+            albumName: sp.album?.name || '',
+            artistUris: (sp.artists || []).map(a => a.uri).filter(Boolean),
+            allArtists: (sp.artists || []).map(a => a.name).join(', '),
+            artistName: sp.artists?.[0]?.name || item.artist,
+            durationMs: sp.duration_ms,
+            durationMilis: sp.duration_ms,
+            track: {
+              id: sp.id || sp.uri.split(':')[2],
+              name: sp.name,
+              artists: sp.artists,
+              album: sp.album,
+              duration_ms: sp.duration_ms
+            },
+            _lfm: item
+          };
+        } catch (_) {
+          return null;
+        }
+      }));
+
+      const resolvedInBatch = batchResults.filter(Boolean);
+      const needsAvail = resolvedInBatch.filter(t => t.is_playable === undefined);
+      if (needsAvail.length > 0) {
+        await checkTracksAvailabilityBatch(needsAvail, 12);
+      }
+
+      for (const res of batchResults) {
+        if (accepted.length >= targetBeforeIsrc) break;
+        attempted++;
+        if (!res || res.is_playable === false) {
+          unmatched++;
+          continue;
+        }
+        if (seenUris.has(res.uri)) continue;
+        if (excludeLiked && likedUris?.has(res.uri)) continue;
+
+        if (maxPerArtist > 0) {
+          const primaryArt = res.artists?.[0];
+          const primaryArtKey = primaryArt?.id || (primaryArt?.uri ? primaryArt.uri.split(':')[2] : null) || normSimple(primaryArt?.name || res.artistName);
+          if (primaryArtKey) {
+            const count = spotifyArtistCounts.get(primaryArtKey) || 0;
+            if (count >= maxPerArtist) continue;
+            spotifyArtistCounts.set(primaryArtKey, count + 1);
+          }
+        }
+
+        seenUris.add(res.uri);
+        accepted.push(res);
+      }
+
+      if (i + BATCH_SIZE < filteredCandidates.length && accepted.length < targetBeforeIsrc) {
+        await new Promise(r => setTimeout(r, 100));
+      }
+    }
+
+    let finalPool = accepted;
+    if ((dedupIsrc || excludeLiked) && accepted.length > 0) {
+      updateProgress("Dedup...");
+      try {
+        const metaMap = await fetchCoreMetadataBatch(accepted.map(t => t.uri));
+        const seenIsrcs = new Set();
+        finalPool = accepted.filter(t => {
+          const meta = metaMap?.get(t.uri);
+          const isrc = meta?.isrc || meta?.external_ids?.isrc || null;
+          if (!isrc) return true;
+          if (excludeLiked && likedIsrcs?.has(isrc)) return false;
+          if (dedupIsrc) {
+            if (seenIsrcs.has(isrc)) return false;
+            seenIsrcs.add(isrc);
+          }
+          return true;
+        });
+      } catch (_) {}
+    }
+
+    return { tracks: finalPool.slice(0, limit), attempted, unmatched };
+  }
+
+  async function generateLfmTopTracks(options = {}) {
+    const { isHeadless = false, preset = 'thisYear' } = options;
+    const savedCfg = loadLfmTopTracksConfig();
+    const liveDef = LFM_TOP_TRACKS_LIVE_PRESETS[preset] || null;
+    const presetKey = liveDef ? liveDef.key : null;
+    const savedPresetOpts = (presetKey && savedCfg.presets?.[presetKey]) || {};
+
+    const ownUsername = (loadLastFmUsername() || '').trim();
+    const targetUsername = (options.targetUsername || '').trim() || ownUsername;
+    const isSelf = !options.targetUsername || options.targetUsername.trim().toLowerCase() === ownUsername.toLowerCase();
+
+    if (!targetUsername) {
+      if (!isHeadless) showNotification("Last.fm username not set. Please set it in Settings.", true, undefined, { category: 'dedicated' });
+      return { skipped: true, reason: "Last.fm username not set.", isSoft: true };
+    }
+
+    const limit = Math.max(1, Math.min(LFM_TOP_TRACKS_MAX_LIMIT, parseInt(options.limit ?? savedPresetOpts.limit ?? savedCfg.lastLimit ?? topTracksLimit, 10) || 100));
+    const order = options.order ?? savedPresetOpts.order ?? LFM_TOP_TRACKS_DEFAULT_OPTS.order;
+    const maxPerArtist = Math.max(0, parseInt(options.maxPerArtist ?? savedPresetOpts.maxPerArtist ?? 0, 10) || 0);
+    const minScrobbles = preset === 'loved' ? 1 : Math.max(1, parseInt(options.minScrobbles ?? savedPresetOpts.minScrobbles ?? 1, 10) || 1);
+    const excludeLiked = Boolean(options.excludeLiked ?? savedPresetOpts.excludeLiked ?? false);
+    const dedupIsrc = (options.dedupIsrc ?? savedPresetOpts.dedupIsrc ?? true) !== false;
+
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const nowSec = Math.floor(now.getTime() / 1000);
+    const fmtShortDate = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const fmtCompactDate = (d, includeYear = true) => d.toLocaleDateString('en-US', includeYear ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' });
+
+    let fromSec = null;
+    let toSec = null;
+    let rangeLabel = liveDef ? liveDef.label : '';
+    let playlistName = '';
+    let playlistDescription = '';
+    let coverTitle = liveDef?.coverTitle || 'Top Tracks';
+    let coverSubtitle = liveDef?.sub || 'Last.fm';
+    let sortTypeKey = (isSelf && presetKey) ? presetKey : `lfmTopTracks_once_${preset}`;
+
+    if (preset === 'thisYear') {
+      const start = new Date(currentYear, 0, 1, 0, 0, 0);
+      fromSec = Math.floor(start.getTime() / 1000);
+      toSec = nowSec;
+      rangeLabel = `This Year (${currentYear})`;
+      playlistName = isSelf ? liveDef.title : `${targetUsername}'s Last.fm Top Tracks: ${currentYear}`;
+      playlistDescription = `${isSelf ? 'Your' : `${targetUsername}'s`} most scrobbled Last.fm tracks from ${fmtShortDate(start)} to present (updated ${fmtShortDate(now)}).`;
+      coverSubtitle = isSelf ? 'This Year' : String(currentYear);
+    } else if (preset === 'thisMonth') {
+      const start = new Date(currentYear, now.getMonth(), 1, 0, 0, 0);
+      const monthName = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      fromSec = Math.floor(start.getTime() / 1000);
+      toSec = nowSec;
+      rangeLabel = `This Month (${monthName})`;
+      playlistName = isSelf ? liveDef.title : `${targetUsername}'s Last.fm Top Tracks: ${monthName}`;
+      playlistDescription = `${isSelf ? 'Your' : `${targetUsername}'s`} most scrobbled Last.fm tracks in ${monthName} (updated ${fmtShortDate(now)}).`;
+      coverSubtitle = isSelf ? 'This Month' : now.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    } else if (preset === 'lastYear' || preset === 'year') {
+      const yr = preset === 'lastYear' ? (currentYear - 1) : (parseInt(options.year, 10) || (currentYear - 1));
+      const start = new Date(yr, 0, 1, 0, 0, 0);
+      const end = new Date(yr, 11, 31, 23, 59, 59);
+      fromSec = Math.floor(start.getTime() / 1000);
+      toSec = Math.min(Math.floor(end.getTime() / 1000), nowSec);
+      rangeLabel = String(yr);
+      playlistName = isSelf ? `My Last.fm Top Tracks: ${yr}` : `${targetUsername}'s Last.fm Top Tracks: ${yr}`;
+      playlistDescription = `${isSelf ? 'Your' : `${targetUsername}'s`} most scrobbled Last.fm tracks in ${yr}.`;
+      coverSubtitle = String(yr);
+      sortTypeKey = `lfmTopTracks_year_${yr}`;
+    } else if (preset === 'custom') {
+      const fromStr = options.customFrom || '';
+      const toStr = options.customTo || '';
+      const start = new Date(`${fromStr}T00:00:00`);
+      const end = new Date(`${toStr}T23:59:59`);
+      if (!fromStr || !toStr || isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
+        if (!isHeadless) showNotification("Please select a valid custom date range.", true, undefined, { category: 'dedicated' });
+        return { skipped: true, reason: "Invalid custom date range.", isSoft: true };
+      }
+      fromSec = Math.floor(start.getTime() / 1000);
+      toSec = Math.min(Math.floor(end.getTime() / 1000), nowSec);
+      const sameYear = start.getFullYear() === end.getFullYear();
+      const rangeDisplay = sameYear
+        ? `${fmtCompactDate(start, false)} - ${fmtCompactDate(end, true)}`
+        : `${fmtCompactDate(start, true)} - ${fmtCompactDate(end, true)}`;
+      rangeLabel = rangeDisplay;
+      playlistName = isSelf ? `My Last.fm Top Tracks: ${rangeDisplay}` : `${targetUsername}'s Last.fm Top Tracks: ${rangeDisplay}`;
+      playlistDescription = `${isSelf ? 'Your' : `${targetUsername}'s`} most scrobbled Last.fm tracks from ${fmtShortDate(start)} to ${fmtShortDate(end)}.`;
+      coverSubtitle = rangeDisplay;
+      sortTypeKey = `lfmTopTracks_custom`;
+    } else if (preset === 'loved') {
+      rangeLabel = 'Loved Tracks';
+      playlistName = isSelf ? liveDef.title : `${targetUsername}'s Last.fm Loved Tracks`;
+      playlistDescription = `${isSelf ? 'Your' : `${targetUsername}'s`} loved tracks on Last.fm (updated ${fmtShortDate(now)}).`;
+      coverTitle = 'Loved Tracks';
+      coverSubtitle = 'Last.fm';
+    } else {
+      const def = liveDef || LFM_TOP_TRACKS_LIVE_PRESETS['overall'];
+      rangeLabel = def.label;
+      playlistName = isSelf ? def.title : `${targetUsername}'s Last.fm Top Tracks: ${def.label}`;
+      playlistDescription = `${isSelf ? 'Your' : `${targetUsername}'s`} most scrobbled Last.fm tracks (${def.label}, updated ${fmtShortDate(now)}).`;
+      coverSubtitle = def.sub;
+    }
+
+    const detailTags = [];
+    if (maxPerArtist > 0) detailTags.push(`Max ${maxPerArtist}/artist`);
+    if (minScrobbles > 1) detailTags.push(`Min ${minScrobbles} scrobbles`);
+    if (excludeLiked) detailTags.push('Excluding Liked');
+    if (order === 'countdown') detailTags.push(preset === 'loved' ? 'Oldest First' : 'Countdown Order');
+    else if (order === 'energyWave') detailTags.push('Energy Wave');
+    else if (order === 'shuffled') detailTags.push('Shuffled');
+    playlistDescription = `${playlistDescription}${detailTags.length ? ` ${detailTags.join(', ')}.` : ''} Created by Sort-Play.`;
+
+    if (!isHeadless) startProcessing();
+    const updateProgress = (msg) => { if (!isHeadless) setMainButtonProgress(msg); };
+
+    try {
+      updateProgress("LFM...");
+
+      const hasRestrictiveFilter = maxPerArtist > 0 || excludeLiked || minScrobbles > 1;
+      const targetFetchCount = hasRestrictiveFilter
+        ? Math.min(1000, Math.max(limit * 3, limit + 250))
+        : Math.min(1000, Math.ceil(limit * 1.25) + 20);
+
+      const likedPromise = excludeLiked ? (async () => {
+        const likedSongs = await getLikedSongs();
+        const likedUris = new Set(likedSongs.map(s => s.uri));
+        const likedTitleArtistSet = new Set();
+        const normSimple = (s) => stripDiacritics(String(s || '')).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        for (const s of likedSongs) {
+          const art = normSimple(s.artists?.[0]?.name || s.artistName || '');
+          const title = normSimple(s.name || '');
+          if (art && title) likedTitleArtistSet.add(`${art}|${title}`);
+        }
+        const likedIsrcs = await getLikedIsrcsSet(likedSongs, () => {});
+        return { likedUris, likedIsrcs, likedTitleArtistSet };
+      })() : Promise.resolve(null);
+
+      const [rawChart, likedData] = await Promise.all([
+        fetchLfmTopTracksChart({ username: targetUsername, preset, fromSec, toSec, targetFetchCount, isSelf, updateProgress }),
+        likedPromise
+      ]);
+
+      if (!rawChart || rawChart.length === 0) {
+        const msg = preset === 'loved'
+          ? `No loved tracks found for ${targetUsername} on Last.fm.`
+          : `No Last.fm scrobbles found for "${rangeLabel}".`;
+        if (isHeadless) return { skipped: true, reason: msg, isSoft: true };
+        showNotification(msg, 'warning', undefined, { category: 'dedicated' });
+        return;
+      }
+
+      const qualifiedChart = minScrobbles > 1
+        ? rawChart.filter(t => (t.playcount || 0) >= minScrobbles)
+        : rawChart;
+
+      if (qualifiedChart.length === 0) {
+        const msg = `No tracks met the minimum of ${minScrobbles} scrobbles in "${rangeLabel}".`;
+        if (isHeadless) return { skipped: true, reason: msg, isSoft: true };
+        showNotification(msg, 'warning', undefined, { category: 'dedicated' });
+        return;
+      }
+
+      updateProgress("Resolving...");
+      const { tracks: resolvedTracks, unmatched } = await resolveLfmTracksToSpotify(qualifiedChart, {
+        limit,
+        maxPerArtist,
+        excludeLiked,
+        likedUris: likedData?.likedUris || null,
+        likedIsrcs: likedData?.likedIsrcs || null,
+        likedTitleArtistSet: likedData?.likedTitleArtistSet || null,
+        dedupIsrc,
+        updateProgress
+      });
+
+      if (!resolvedTracks || resolvedTracks.length === 0) {
+        const msg = excludeLiked
+          ? `No matching unliked tracks found on Spotify for "${rangeLabel}".`
+          : `Couldn't match any tracks from "${rangeLabel}" on Spotify.`;
+        if (isHeadless) return { skipped: true, reason: msg, isSoft: true };
+        showNotification(msg, 'warning', undefined, { category: 'dedicated' });
+        return;
+      }
+
+      let finalTracks = [...resolvedTracks];
+      if (order === 'countdown') {
+        finalTracks.reverse();
+      } else if (order === 'shuffled') {
+        finalTracks = shuffleArray(finalTracks);
+      } else if (order === 'energyWave' && finalTracks.length >= 3) {
+        updateProgress("Wave...");
+        try {
+          const trackIds = finalTracks.map(t => t.id || t.uri.split(':')[2]);
+          const stats = await getBatchTrackStats(trackIds);
+          const withFeatures = finalTracks.map(t => ({ ...t, features: stats[t.id || t.uri.split(':')[2]] }));
+          const validForWave = withFeatures.filter(t => t.features && t.features.energy != null);
+          const others = withFeatures.filter(t => !t.features || t.features.energy == null);
+          const waved = [];
+          const CHUNK_SIZE = 25;
+          for (let i = 0; i < validForWave.length; i += CHUNK_SIZE) {
+            const chunk = validForWave.slice(i, i + CHUNK_SIZE);
+            if (chunk.length < 3) {
+              waved.push(...chunk);
+            } else {
+              const prev = waved.length > 0 ? waved[waved.length - 1] : null;
+              const sortedChunk = await energyWaveSort(chunk, 'wave', { previousTrack: prev });
+              waved.push(...sortedChunk);
+            }
+          }
+          finalTracks = [...waved, ...others];
+        } catch (waveErr) {
+          console.warn("[Sort-Play] Energy Wave sort failed for Last.fm Top Tracks, keeping rank order:", waveErr);
+        }
+      }
+
+      const finalUris = finalTracks.map(t => t.uri);
+      updateProgress("Creating...");
+      const { playlist: newPlaylist, wasUpdated } = await getOrCreateDedicatedPlaylist(
+        sortTypeKey,
+        playlistName,
+        playlistDescription,
+        5,
+        1000,
+        { coverTitle, coverSubtitle, coverUserName: isSelf ? null : targetUsername }
+      );
+
+      updateProgress("Saving...");
+      if (wasUpdated) {
+        await replacePlaylistTracks(newPlaylist.id, finalUris);
+      } else {
+        await addTracksToPlaylist(newPlaylist.id, finalUris);
+      }
+
+      if (isSelf && presetKey) {
+        notifyDedicatedPlaylistUpdated(presetKey, newPlaylist.uri, isHeadless);
+      }
+
+      if (!isHeadless) {
+        const missNote = (finalUris.length < limit && unmatched > 0) ? ` (${unmatched} unmatched on Spotify)` : '';
+        showNotification(`Playlist "${playlistName}" ${wasUpdated ? 'updated' : 'created'} with ${finalUris.length} tracks${missNote}!`, 'info', undefined, { category: 'dedicated' });
+        await navigateToPlaylist(newPlaylist);
+      }
+      return { playlist: newPlaylist, wasUpdated, playlistName, trackCount: finalUris.length };
+    } catch (error) {
+      console.error("Error generating Last.fm Top Tracks:", error);
+      if (isHeadless) throw error;
+      showNotification(`Last.fm Top Tracks failed: ${error.message}`, true, undefined, { category: 'dedicated' });
+    } finally {
+      if (!isHeadless) resetButtons();
+    }
+  }
+
   async function generateRandomGenrePlaylist(options = {}) {
     const { isHeadless = false } = options;
     if (!isHeadless) {
@@ -87615,7 +89727,7 @@ shadowRoot.innerHTML = `
                         <div class="lfm-comments-loader" style="display:none; padding:20px; justify-content:center;"><div class="loader"></div></div>
                     </div>
                     <a href="${trackUrl}/+shoutbox" target="_blank" class="lfm-fab-add-comment" title="Add a Shout">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        ${plusIcon16Svg.replace('width="16" height="16"', 'width="24" height="24"')}
                     </a>
                 </div>
             </div>
@@ -89983,24 +92095,6 @@ shadowRoot.innerHTML = `
       return { minW, weight, fmtBucket: `w${Math.round(minW / 8)}` };
   }
 
-  function formatExtraColumnNumber(value, format = 'raw', allowZero = false) {
-      const num = Number(value);
-      if (value === null || value === undefined || isNaN(num) || (allowZero ? num < 0 : num <= 0)) return "―";
-      if (format === 'abbreviated') {
-          if (num >= 1_000_000_000) return (num / 1_000_000_000).toFixed(1).replace(/\.0$/, '') + 'B';
-          if (num >= 1_000_000) return (num / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
-          if (num >= 1_000) return (num / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
-          return String(Math.round(num));
-      }
-      if (format === 'rounded_abbreviated') {
-          if (num >= 1_000_000_000) return Math.round(num / 1_000_000_000) + 'B';
-          if (num >= 1_000_000) return Math.round(num / 1_000_000) + 'M';
-          if (num >= 1_000) return Math.round(num / 1_000) + 'K';
-          return String(Math.round(num));
-      }
-      return spNumberFormatter.format(num);
-  }
-
   function pickNextExtraColumnType(context) {
       const order = context === 'playlist'
           ? ['playCount', 'scrobbles', 'releaseDate', 'tasteMatch', 'artistMonthlyListeners', 'releaseType', 'language', 'tempo', 'key', 'popularity', 'personalScrobbles', 'lastScrobbled', 'trueReleaseDate', 'djInfo', 'energy', 'danceability', 'valence', 'loudness', 'acousticness', 'instrumentalness', 'speechiness', 'liveness']
@@ -90237,24 +92331,6 @@ shadowRoot.innerHTML = `
       if (!col || !saved || typeof saved !== 'object') return false;
       applySavedConfigToExtraCol(col, col.type, saved);
       saveExtraColumnTypeDefault(col.type, saved);
-      saveSettings();
-      document.querySelectorAll(`[data-sp-col-val="${colId}"]`).forEach(resetExtraColumnCell);
-      if (context === 'playlist' && (col.type === 'key' || col.type === 'djInfo' || col.type === 'artistMonthlyListeners' || col.type === 'releaseType')) {
-          handleExtraColumnFormatChanged(col.type, colId);
-      }
-      syncOpenExtraColumnsUi();
-      if (!skipRefresh) refreshExtraColumnsForContext(context);
-      return true;
-  }
-
-  function setExtraColumnFormat(context, colId, format, skipRefresh = false) {
-      const col = getExtraColumnById(context, colId);
-      if (!col) return false;
-      delete col.format;
-      if (format && typeof format === 'object') col.opts = normalizeFormatOptions(col.type, format, 'ec');
-      else if (typeof format === 'string' && format.trim()) col.opts = migrateLegacyFormatToOptions(col.type, format.trim(), 'ec');
-      else delete col.opts;
-      if (col.opts) saveExtraColumnTypeDefault(col.type, col);
       saveSettings();
       document.querySelectorAll(`[data-sp-col-val="${colId}"]`).forEach(resetExtraColumnCell);
       if (context === 'playlist' && (col.type === 'key' || col.type === 'djInfo' || col.type === 'artistMonthlyListeners' || col.type === 'releaseType')) {
@@ -93875,7 +95951,7 @@ shadowRoot.innerHTML = `
       const durCol = document.createElement('div');
       durCol.className = 'main-trackList-rowSectionEnd';
       durCol.setAttribute('role', 'columnheader');
-      durCol.innerHTML = '<div aria-label="Duration" class="main-trackList-column main-trackList-durationHeader"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true" style="display:block;"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8z"></path><path d="M8 3.25a.75.75 0 0 1 .75.75v3.25H11a.75.75 0 0 1 0 1.5H7.25V4A.75.75 0 0 1 8 3.25z"></path></svg></div>';
+      durCol.innerHTML = `<div aria-label="Duration" class="main-trackList-column main-trackList-durationHeader">${durationIconSvg}</div>`;
 
       headerRowEl.appendChild(idxCol);
       headerRowEl.appendChild(titleCol);
