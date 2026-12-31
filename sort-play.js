@@ -12,7 +12,7 @@
     return;
   }
 
-  const SORT_PLAY_VERSION = "6.21.0";
+  const SORT_PLAY_VERSION = "6.22.0";
 
   const SCHEDULER_INTERVAL_MINUTES = 10;
   const RANDOM_GENRE_HISTORY_SIZE = 200;
@@ -363,7 +363,7 @@
     { id: "gemini-pro-latest", label: "Gemini Pro Latest", requiresCustomKey: true }
   ];
   const DEFAULT_AI_MODEL = AI_MODELS[0].id;
-  const DEFAULT_FR_CONFIG = { keywords: [], filterMode: 'exclude', matchWholeWord: false, filterTitle: true, filterAlbum: true, versions: { live: 'all', remix: 'all', acoustic: 'all', instrumental: 'all' }, artistFilterMode: 'exclude', selectedArtists: [], releaseDateMode: 'standard' };
+  const DEFAULT_FR_CONFIG = { keywords: [], filterMode: 'exclude', matchWholeWord: false, filterTitle: true, filterAlbum: true, versions: { live: 'all', remix: 'all', acoustic: 'all', instrumental: 'all' }, releaseTypes: { album: true, single: true, compilation: true }, includeAppearsOn: true, includeAppearsOnCompilations: false, keepFullAlbumTracklists: false, artistFilterMode: 'exclude', selectedArtists: [], releaseDateMode: 'standard' };
   const STRICT_VERSION_REGEX_STR = "(?:\\(|\\[|-).*?\\b";
   const STRICT_LIVE_REGEX = new RegExp(STRICT_VERSION_REGEX_STR + "live\\b.*?(?:\\)|\\]|$)", "i");
   const STRICT_REMIX_REGEX = new RegExp(STRICT_VERSION_REGEX_STR + "remix\\b.*?(?:\\)|\\]|$)", "i");
@@ -527,7 +527,7 @@
   let hasUnreadErrorNotification = false;
   let cfFetchLastFm = false;
   let genreSeparator = ',';
-  let followedReleasesConfig = { ...DEFAULT_FR_CONFIG };
+  let followedReleasesConfig = { ...DEFAULT_FR_CONFIG, versions: { ...DEFAULT_FR_CONFIG.versions }, releaseTypes: { ...DEFAULT_FR_CONFIG.releaseTypes }, selectedArtists: [] };
   let cfReleaseDateFormat = 'YYYY-MM-DD';
   let cfMyScrobblesDisplayMode = 'number';
   let cfKeyDisplayMode = 'standard';
@@ -651,6 +651,9 @@
   const albumReleaseDateCache = {};
   const albumTracksDataCache = {};
   const inFlightAlbumRequests = {};
+  const followedReleasesAlbumMetaCache = new Map();
+  const followedReleasesArtistExpireTs = new Map();
+  const followedReleasesAlbumExpireTs = new Map();
 
   const shoutboxCache = new Map();
   const lfmDetailsCache = new Map();
@@ -7789,9 +7792,64 @@
   const pendingCoreMetadataFetches = new Map();
 
   async function fetchCoreMetadataBatch(uris, options = {}) {
-      const { requireFull = false, requireLanguage = false, isCancelled = () => false, onProgress = null, failedUrisOut = null } = options || {};
+      const { requireFull = false, requireLanguage = false, isCancelled = () => false, onProgress = null, failedUrisOut = null, skipIdb = false, concurrency = 1, batchSize = 1000 } = options || {};
       const validUris = [...new Set((uris || []).filter(uri => uri && uri.startsWith("spotify:track:")))];
       if (validUris.length === 0) return new Map();
+
+      if (skipIdb) {
+          const client = getMetadataClient();
+          if (!client) throw new Error("Metadata client not available");
+          const results = new Map();
+          const BATCH_SIZE = Math.max(50, Math.min(1000, Number(batchSize) || 500));
+          const batches = [];
+          for (let i = 0; i < validUris.length; i += BATCH_SIZE) {
+              batches.push(validUris.slice(i, i + BATCH_SIZE));
+          }
+          let nextIdx = 0;
+          let processed = 0;
+          const workerCount = Math.max(1, Math.min(Number(concurrency) || 1, batches.length));
+          const worker = async () => {
+              while (nextIdx < batches.length && !isCancelled()) {
+                  const batch = batches[nextIdx++];
+                  let response = null;
+                  for (let attempt = 0; attempt < 2; attempt++) {
+                      try {
+                          response = await fetchMetadataWithTimeout(client, {
+                              extensionQuery: [{ extensionKind: 10, entityUri: batch }]
+                          });
+                          break;
+                      } catch (e) {
+                          if (attempt === 0 && !isCancelled()) {
+                              await new Promise(r => setTimeout(r, 300));
+                          } else {
+                              console.warn("[Sort-Play] fetchCoreMetadataBatch (raw) failed for a batch", e);
+                          }
+                      }
+                  }
+                  const ext = response?.extension?.find(e => e.extensionKind === 10) || response?.extension?.[0];
+                  if (ext?.entityExtension) {
+                      const answeredUris = failedUrisOut ? new Set() : null;
+                      for (const item of ext.entityExtension) {
+                          const status = item?.header?.statusCode;
+                          if (answeredUris && item?.entityUri && !(status >= 500 || status === 429)) answeredUris.add(item.entityUri);
+                          if ((status !== undefined && status !== 200) || item?.header?.isEmpty || !item?.extensionData?.value || !item?.entityUri) continue;
+                          const id = item.entityUri.split(':')[2];
+                          results.set(item.entityUri, extractCoreMetadataFromExtKind10(item.extensionData.value, id));
+                      }
+                      if (failedUrisOut) {
+                          for (const u of batch) if (!answeredUris.has(u)) failedUrisOut.add(u);
+                      }
+                  } else if (failedUrisOut) {
+                      for (const u of batch) failedUrisOut.add(u);
+                  }
+                  processed += batch.length;
+                  if (onProgress && !isCancelled()) onProgress(Math.min(100, Math.round((processed / validUris.length) * 100)));
+              }
+          };
+          await Promise.all(Array.from({ length: workerCount }, () => worker()));
+          if (onProgress && !isCancelled()) onProgress(100);
+          return results;
+      }
 
       const trackIds = validUris.map(u => u.split(':')[2]);
       const cachedMetaMap = await idb.getMany('trackMetadata', trackIds, CACHE_EXPIRE_METADATA);
@@ -7989,6 +8047,7 @@
       let releaseDate = null;
       let datePrecision = null;
       let popularity = null;
+      const artists = [];
       const trackUris = [];
       const images = [];
 
@@ -8010,6 +8069,27 @@
                   if (!Number.isFinite(fLen) || fLen < 0 || pos + fLen > len) break;
                   name = protoTextDecoder.decode(bytes.subarray(pos, pos + fLen));
                   pos += fLen;
+              } else if (field === 3 && wire === 2) {
+                  const aLen = Number(readVarint(len));
+                  if (!Number.isFinite(aLen) || aLen < 0 || pos + aLen > len) break;
+                  const aEnd = pos + aLen;
+                  while (pos < aEnd) {
+                      const aTagBig = readVarint(aEnd);
+                      if (!aTagBig) break;
+                      const aTag = Number(aTagBig);
+                      const aField = aTag >>> 3;
+                      const aWire = aTag & 7;
+                      if (aField === 2 && aWire === 2) {
+                          const nLen = Number(readVarint(aEnd));
+                          if (!Number.isFinite(nLen) || nLen < 0 || pos + nLen > aEnd) break;
+                          const aName = protoTextDecoder.decode(bytes.subarray(pos, pos + nLen));
+                          if (aName) artists.push(aName);
+                          pos += nLen;
+                      } else if (!skipWire(aWire, aEnd)) {
+                          break;
+                      }
+                  }
+                  pos = aEnd;
               } else if (field === 4 && wire === 0) {
                   const vBig = readVarint(len);
                   if (vBig === null) break;
@@ -8117,6 +8197,7 @@
       return {
           id: id || fallbackAlbumId,
           name,
+          artists,
           albumType: ALBUM_TYPE_MAP[albumTypeEnum] || "album",
           releaseDate,
           datePrecision,
@@ -8126,7 +8207,7 @@
       };
   }
 
-  async function fetchAlbumMetadataBatch(albumUris) {
+  async function fetchAlbumMetadataBatch(albumUris, options = {}) {
       const client = getMetadataClient();
       const results = new Map();
       if (!client) return results;
@@ -8134,26 +8215,64 @@
       const validUris = [...new Set((albumUris || []).filter(u => typeof u === "string" && u.startsWith("spotify:album:")))];
       if (validUris.length === 0) return results;
 
-      const BATCH_SIZE = 500;
+      const { concurrency = 12, batchSize = 500, forceFresh = false, onProgress = null, failedUrisOut = null } = options || {};
+      const BATCH_SIZE = Math.max(50, Math.min(1000, Number(batchSize) || 500));
+      const batches = [];
       for (let i = 0; i < validUris.length; i += BATCH_SIZE) {
-          const batch = validUris.slice(i, i + BATCH_SIZE);
-          try {
-              const response = await fetchMetadataWithTimeout(client, {
-                  extensionQuery: [{ extensionKind: 9, entityUri: batch }]
-              });
-              const ext = response?.extension?.find(e => e.extensionKind === 9) || response?.extension?.[0];
-              if (ext?.entityExtension) {
-                  for (const item of ext.entityExtension) {
-                      const status = item?.header?.statusCode;
-                      if ((status !== undefined && status !== 200) || item?.header?.isEmpty || !item?.extensionData?.value || !item?.entityUri) continue;
-                      const albumId = item.entityUri.split(':')[2];
-                      results.set(albumId, extractAlbumMetadataFromExtKind9(item.extensionData.value, albumId));
+          batches.push(validUris.slice(i, i + BATCH_SIZE));
+      }
+
+      if (forceFresh && typeof client.expire === "function") {
+          await Promise.all(batches.map(b => client.expire({ extensionKind: 9, entityUri: b }).catch(() => {})));
+      }
+
+      let nextIdx = 0;
+      let processed = 0;
+      const workerCount = Math.max(1, Math.min(concurrency, batches.length));
+
+      const worker = async () => {
+          while (nextIdx < batches.length) {
+              const batch = batches[nextIdx++];
+              let response = null;
+              for (let attempt = 0; attempt < 2; attempt++) {
+                  try {
+                      response = await fetchMetadataWithTimeout(client, {
+                          extensionQuery: [{ extensionKind: 9, entityUri: batch }]
+                      });
+                      break;
+                  } catch (e) {
+                      if (attempt === 0) {
+                          await new Promise(r => setTimeout(r, 300));
+                      } else {
+                          console.warn("[Sort-Play] fetchAlbumMetadataBatch failed for a batch", e);
+                      }
                   }
               }
-          } catch (e) {
-              console.warn("[Sort-Play] fetchAlbumMetadataBatch failed for a batch", e);
+              try {
+                  const ext = response?.extension?.find(e => e.extensionKind === 9) || response?.extension?.[0];
+                  if (ext?.entityExtension) {
+                      const answeredUris = failedUrisOut ? new Set() : null;
+                      for (const item of ext.entityExtension) {
+                          const status = item?.header?.statusCode;
+                          if (answeredUris && item?.entityUri && !(status >= 500 || status === 429)) answeredUris.add(item.entityUri);
+                          if ((status !== undefined && status !== 200) || item?.header?.isEmpty || !item?.extensionData?.value || !item?.entityUri) continue;
+                          const albumId = item.entityUri.split(':')[2];
+                          results.set(albumId, extractAlbumMetadataFromExtKind9(item.extensionData.value, albumId));
+                      }
+                      if (failedUrisOut) {
+                          for (const u of batch) if (!answeredUris.has(u)) failedUrisOut.add(u);
+                      }
+                  } else if (failedUrisOut) {
+                      for (const u of batch) failedUrisOut.add(u);
+                  }
+              } finally {
+                  processed += batch.length;
+                  if (onProgress) onProgress(Math.min(processed, validUris.length), validUris.length);
+              }
           }
-      }
+      };
+
+      await Promise.all(Array.from({ length: workerCount }, () => worker()));
       return results;
   }
 
@@ -8351,6 +8470,185 @@
       } catch {}
       images.sort((a, b) => (a.width || 0) - (b.width || 0));
       return images;
+  }
+
+  function extractArtistDiscographyFromExtKind8(rawBytes, options = {}) {
+      const { includeAppearsOn = true, maxAppearsOn = 50 } = options || {};
+      const bytes = toUint8Array(rawBytes);
+      const len = bytes.length;
+      let pos = 0;
+      const readVarint = (limit = len) => {
+          let val = 0n, shift = 0n;
+          while (pos < limit) {
+              const b = bytes[pos++];
+              val |= BigInt(b & 0x7f) << shift;
+              if (!(b & 0x80)) return val;
+              shift += 7n;
+              if (shift > 63n) return null;
+          }
+          return null;
+      };
+      const skipWire = (wire, limit = len) => {
+          if (wire === 0) return readVarint(limit) !== null;
+          if (wire === 1) { if (pos + 8 > limit) return false; pos += 8; return true; }
+          if (wire === 2) {
+              const lBig = readVarint(limit);
+              if (lBig === null) return false;
+              const l = Number(lBig);
+              if (!Number.isFinite(l) || l < 0 || pos + l > limit) return false;
+              pos += l;
+              return true;
+          }
+          if (wire === 5) { if (pos + 4 > limit) return false; pos += 4; return true; }
+          return false;
+      };
+      const parseFirstAlbumId = (gEnd) => {
+          let foundId = null;
+          while (pos < gEnd) {
+              const gTagBig = readVarint(gEnd);
+              if (!gTagBig) break;
+              const gTag = Number(gTagBig);
+              const gField = gTag >>> 3;
+              const gWire = gTag & 7;
+              if (gField === 1 && gWire === 2 && !foundId) {
+                  const aLen = Number(readVarint(gEnd));
+                  if (!Number.isFinite(aLen) || aLen < 0 || pos + aLen > gEnd) break;
+                  const aEnd = pos + aLen;
+                  while (pos < aEnd) {
+                      const aTagBig = readVarint(aEnd);
+                      if (!aTagBig) break;
+                      const aTag = Number(aTagBig);
+                      const aField = aTag >>> 3;
+                      const aWire = aTag & 7;
+                      if (aField === 1 && aWire === 2) {
+                          const gidLen = Number(readVarint(aEnd));
+                          if (!Number.isFinite(gidLen) || gidLen < 0 || pos + gidLen > aEnd) break;
+                          if (gidLen === 16) foundId = hexToBase62(bytesToHex(bytes.subarray(pos, pos + 16)));
+                          pos += gidLen;
+                          break;
+                      } else if (!skipWire(aWire, aEnd)) {
+                          break;
+                      }
+                  }
+                  pos = aEnd;
+                  break;
+              } else if (!skipWire(gWire, gEnd)) {
+                  break;
+              }
+          }
+          pos = gEnd;
+          return foundId;
+      };
+
+      const albums = [];
+      const singles = [];
+      const compilations = [];
+      const appearsOn = [];
+      try {
+          while (pos < len) {
+              const tagBig = readVarint(len);
+              if (!tagBig) break;
+              const tag = Number(tagBig);
+              const field = tag >>> 3;
+              const wire = tag & 7;
+              const isPrimaryField = (field === 5 || field === 6 || field === 7) && wire === 2;
+              const isAoField = field === 8 && wire === 2 && includeAppearsOn && appearsOn.length < maxAppearsOn;
+              if (isPrimaryField || isAoField) {
+                  const gLen = Number(readVarint(len));
+                  if (!Number.isFinite(gLen) || gLen < 0 || pos + gLen > len) break;
+                  const foundId = parseFirstAlbumId(pos + gLen);
+                  if (foundId) {
+                      if (field === 5) albums.push(foundId);
+                      else if (field === 6) singles.push(foundId);
+                      else if (field === 7) compilations.push(foundId);
+                      else appearsOn.push(foundId);
+                  }
+              } else if (!skipWire(wire, len)) {
+                  break;
+              }
+          }
+      } catch {}
+      return { albums, singles, compilations, appearsOn };
+  }
+
+  async function fetchArtistDiscographyBatchEsperanto(artistUris, options = {}) {
+      const client = getMetadataClient();
+      const results = new Map();
+      const validUris = [...new Set((artistUris || []).filter(u => typeof u === "string" && u.startsWith("spotify:artist:")))];
+      const { concurrency = 8, batchSize = 250, includeAppearsOn = true, maxAppearsOn = 50, forceFresh = true, freshCooldownMs = 60000, onProgress = null, failedUrisOut = null } = options || {};
+      if (!client) {
+          if (failedUrisOut) validUris.forEach(u => failedUrisOut.add(u));
+          return results;
+      }
+      if (validUris.length === 0) return results;
+
+      const BATCH_SIZE = Math.max(50, Math.min(500, Number(batchSize) || 250));
+      if (forceFresh && typeof client.expire === "function") {
+          const nowMs = Date.now();
+          const toExpire = validUris.filter(u => nowMs - (followedReleasesArtistExpireTs.get(u) || 0) >= freshCooldownMs);
+          if (toExpire.length > 0) {
+              const expBatches = [];
+              for (let i = 0; i < toExpire.length; i += BATCH_SIZE) expBatches.push(toExpire.slice(i, i + BATCH_SIZE));
+              await Promise.all(expBatches.map(b => client.expire({ extensionKind: 8, entityUri: b }).then(() => {
+                  const ts = Date.now();
+                  for (const u of b) followedReleasesArtistExpireTs.set(u, ts);
+              }).catch(() => {})));
+          }
+      }
+
+      const batches = [];
+      for (let i = 0; i < validUris.length; i += BATCH_SIZE) {
+          batches.push(validUris.slice(i, i + BATCH_SIZE));
+      }
+
+      let nextIdx = 0;
+      let processed = 0;
+      const workerCount = Math.max(1, Math.min(concurrency, batches.length));
+
+      const worker = async () => {
+          while (nextIdx < batches.length) {
+              const batch = batches[nextIdx++];
+              let response = null;
+              for (let attempt = 0; attempt < 2; attempt++) {
+                  try {
+                      response = await fetchMetadataWithTimeout(client, {
+                          extensionQuery: [{ extensionKind: 8, entityUri: batch }]
+                      });
+                      break;
+                  } catch (e) {
+                      if (attempt === 0) {
+                          await new Promise(r => setTimeout(r, 300));
+                      } else {
+                          console.warn("[Sort-Play] fetchArtistDiscographyBatchEsperanto failed for a batch", e);
+                      }
+                  }
+              }
+              try {
+                  const ext = response?.extension?.find(e => e.extensionKind === 8) || response?.extension?.[0];
+                  if (ext?.entityExtension) {
+                      const answeredUris = failedUrisOut ? new Set() : null;
+                      for (const item of ext.entityExtension) {
+                          const status = item?.header?.statusCode;
+                          if (answeredUris && item?.entityUri && !(status >= 500 || status === 429)) answeredUris.add(item.entityUri);
+                          if ((status !== undefined && status !== 200) || item?.header?.isEmpty || !item?.extensionData?.value || !item?.entityUri) continue;
+                          const artistId = item.entityUri.split(':')[2];
+                          results.set(artistId, extractArtistDiscographyFromExtKind8(item.extensionData.value, { includeAppearsOn, maxAppearsOn }));
+                      }
+                      if (failedUrisOut) {
+                          for (const u of batch) if (!answeredUris.has(u)) failedUrisOut.add(u);
+                      }
+                  } else if (failedUrisOut) {
+                      for (const u of batch) failedUrisOut.add(u);
+                  }
+              } finally {
+                  processed += batch.length;
+                  if (onProgress) onProgress(Math.min(processed, validUris.length), validUris.length);
+              }
+          }
+      };
+
+      await Promise.all(Array.from({ length: workerCount }, () => worker()));
+      return results;
   }
 
   async function fetchVisualIdentityImagesBatch(uris, options = {}) {
@@ -11774,7 +12072,7 @@
     {
         title: 'New Releases',
         cards: [
-            { id: 'followedReleasesChronological', name: DEDICATED_PLAYLIST_DEFAULTS.followedReleasesChronological.uiName, description: 'Every new track from the artists you follow.', thumbnailUrl: DEDICATED_PLAYLIST_COVERS.followedReleasesChronological, broken: false },
+            { id: 'followedReleasesChronological', name: DEDICATED_PLAYLIST_DEFAULTS.followedReleasesChronological.uiName, description: 'Every new track from the artists you follow.', thumbnailUrl: DEDICATED_PLAYLIST_COVERS.followedReleasesChronological, version: 'v2', broken: false },
         ]
     },
     {
@@ -12017,17 +12315,26 @@
     }
     applyNotificationWrapperLayout();
     genreSeparator = localStorage.getItem(STORAGE_KEY_GENRE_SEPARATOR) || ',';
-    followedReleasesConfig = { ...DEFAULT_FR_CONFIG, versions: { ...DEFAULT_FR_CONFIG.versions }, selectedArtists: [] };
+    followedReleasesConfig = { ...DEFAULT_FR_CONFIG, versions: { ...DEFAULT_FR_CONFIG.versions }, releaseTypes: { ...DEFAULT_FR_CONFIG.releaseTypes }, selectedArtists: [] };
     const storedFrConfig = localStorage.getItem(STORAGE_KEY_FOLLOWED_RELEASES_CONFIG);
     if (storedFrConfig) {
-        try { 
+        try {
             const parsed = JSON.parse(storedFrConfig);
             followedReleasesConfig = { ...DEFAULT_FR_CONFIG, ...parsed };
             followedReleasesConfig.versions = { ...DEFAULT_FR_CONFIG.versions, ...(parsed.versions || {}) };
+            const rt = {
+                album: parsed.releaseTypes?.album !== false,
+                single: parsed.releaseTypes?.single !== false,
+                compilation: parsed.releaseTypes?.compilation !== false
+            };
+            followedReleasesConfig.releaseTypes = (rt.album || rt.single || rt.compilation) ? rt : { ...DEFAULT_FR_CONFIG.releaseTypes };
+            followedReleasesConfig.includeAppearsOn = parsed.includeAppearsOn !== false;
+            followedReleasesConfig.includeAppearsOnCompilations = Boolean(parsed.includeAppearsOnCompilations);
+            followedReleasesConfig.keepFullAlbumTracklists = Boolean(parsed.keepFullAlbumTracklists);
             if (!Array.isArray(followedReleasesConfig.selectedArtists)) {
                 followedReleasesConfig.selectedArtists = [];
             }
-            if (!['standard', 'trueFilterSort', 'trueSortOnly'].includes(followedReleasesConfig.releaseDateMode)) {
+            if (!['standard', 'trueCompAppearsOn', 'trueFilterSort', 'trueSortOnly'].includes(followedReleasesConfig.releaseDateMode)) {
                 followedReleasesConfig.releaseDateMode = 'standard';
             }
         } catch(e) {}
@@ -12415,6 +12722,20 @@
             const parsed = JSON.parse(value);
             if (parsed && typeof parsed === 'object') {
               return parsed.spotify_track !== false && parsed.spotify_artist !== false && parsed.everynoise_artist !== false && parsed.lastfm_artist !== false && (!parsed.artist_limit || Number(parsed.artist_limit) <= 0);
+            }
+          } catch (e) {}
+          return false;
+        }
+
+        if (key === STORAGE_KEY_FOLLOWED_RELEASES_CONFIG) {
+          try {
+            const parsed = JSON.parse(value);
+            if (parsed && typeof parsed === 'object') {
+              const kwEmpty = !Array.isArray(parsed.keywords) || parsed.keywords.length === 0;
+              const verDef = !parsed.versions || ['live', 'remix', 'acoustic', 'instrumental'].every(k => !parsed.versions[k] || parsed.versions[k] === 'all');
+              const rtDef = !parsed.releaseTypes || ['album', 'single', 'compilation'].every(k => parsed.releaseTypes[k] !== false);
+              const artEmpty = !Array.isArray(parsed.selectedArtists) || parsed.selectedArtists.length === 0;
+              return kwEmpty && (!parsed.filterMode || parsed.filterMode === 'exclude') && !parsed.matchWholeWord && parsed.filterTitle !== false && parsed.filterAlbum !== false && verDef && rtDef && parsed.includeAppearsOn !== false && !parsed.includeAppearsOnCompilations && !parsed.keepFullAlbumTracklists && (!parsed.artistFilterMode || parsed.artistFilterMode === 'exclude') && artEmpty && (!parsed.releaseDateMode || parsed.releaseDateMode === 'standard');
             }
           } catch (e) {}
           return false;
@@ -25429,7 +25750,7 @@
         });
   }
   
-  function showFollowedReleasesFilterModal() {
+  function showFollowedReleasesFilterModal(onSaved = null) {
     const existingOverlay = document.getElementById("followed-releases-filter-overlay");
     if (existingOverlay) {
         existingOverlay._cleanup?.();
@@ -25437,8 +25758,22 @@
     }
 
     const abortController = new AbortController();
-    let tempConfig = JSON.parse(JSON.stringify(followedReleasesConfig));
-    let tempKeywords = new Set(tempConfig.keywords);
+    const tempConfig = {
+        ...DEFAULT_FR_CONFIG,
+        ...JSON.parse(JSON.stringify(followedReleasesConfig)),
+        versions: { ...DEFAULT_FR_CONFIG.versions, ...(followedReleasesConfig.versions || {}) },
+        releaseTypes: {
+            album: followedReleasesConfig.releaseTypes?.album !== false,
+            single: followedReleasesConfig.releaseTypes?.single !== false,
+            compilation: followedReleasesConfig.releaseTypes?.compilation !== false
+        },
+        includeAppearsOn: followedReleasesConfig.includeAppearsOn !== false,
+        includeAppearsOnCompilations: Boolean(followedReleasesConfig.includeAppearsOnCompilations)
+    };
+    if (!tempConfig.releaseTypes.album && !tempConfig.releaseTypes.single && !tempConfig.releaseTypes.compilation) {
+        tempConfig.releaseTypes = { ...DEFAULT_FR_CONFIG.releaseTypes };
+    }
+    const tempKeywords = new Set(tempConfig.keywords || []);
 
     const overlay = document.createElement("div");
     overlay.id = "followed-releases-filter-overlay";
@@ -25457,20 +25792,20 @@
     modalContainer.className = "sort-play-fr-filter-modal sort-play-font-scope";
     modalContainer.style.cssText = `
         box-sizing: border-box !important;
-        width: min(435px, 92vw) !important;
-        max-width: 435px !important;
-        min-width: min(320px, 92vw) !important;
+        width: min(468px, 92vw) !important;
+        max-width: 468px !important;
+        min-width: min(330px, 92vw) !important;
         min-height: 0 !important;
-        max-height: 85vh !important;
+        max-height: 86vh !important;
         flex-shrink: 0 !important;
         background-color: #181818 !important;
         color: var(--spice-text, #ffffff);
-        border-radius: 20px;
+        border-radius: 26px;
         border: 2px solid #282828;
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+        box-shadow: 0 16px 48px rgba(0,0,0,0.6);
     `;
 
     const shadowRoot = modalContainer.attachShadow({ mode: 'open' });
@@ -25479,143 +25814,251 @@
 
     shadowRoot.innerHTML = `
         <style>
-            :host { font-family: 'SpotifyMixUI', sans-serif !important; color: #fff; display: flex; flex-direction: column; width: 100%; }
-            *, *::before, *::after { box-sizing: border-box; font-family: 'SpotifyMixUI', sans-serif !important; }
-            .sp-fr-header { padding: 24px 24px 10px; border-bottom: 1px solid #282828; flex-shrink: 0; }
-            .sp-fr-title { margin: 0; font-size: 22px; font-weight: 700; color: white; }
-            .modal-body { padding: 20px 24px; overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: #535353 transparent; }
-            .modal-body::-webkit-scrollbar { width: 8px; }
-            .modal-body::-webkit-scrollbar-track { background: transparent; }
-            .modal-body::-webkit-scrollbar-thumb { background-color: #535353; border-radius: 4px; }
-            .filter-mode-radio-group { display: flex; align-items: center; gap: 16px; margin: 0; }
-            .radio-button-container { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-            .radio-button { width: 16px; height: 16px; border: 2px solid #b3b3b3; border-radius: 50%; display: flex; padding: 2px; }
-            .radio-button input { display: none; }
-            .radio-button-inner { width: 8px; height: 8px; background-color: #1DB954; border-radius: 50%; display: none; }
-            .radio-button input:checked + .radio-button-inner { display: block; }
-            .radio-label { color: #b3b3b3; font-size: 13px; }
-            .keyword-input-container { position: relative; display: flex; flex-direction: column; background: #282828; border-radius: 6px; min-height: 96px; max-height: 150px; width: 100%; margin-top: 10px; }
-            .keyword-tags-container { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; overflow-y: auto; flex-grow: 1; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
-            .keyword-input-wrapper { position: relative; padding: 3px; border-top: 1px solid #444; background: #313131; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; display: flex; align-items: center; }
-            .keyword-input { background: none; border: none; color: white; padding: 4px; width: 100%; height: 24px; margin: 0; flex: 1; min-width: 0; outline: none; }
-            .keyword-actions-container { display: flex; margin-left: auto; flex-shrink: 0; }
-            .keyword-action-button { background-color: transparent; border: none; color: white; padding: 2px 7px; border-radius: 12px; font-size: 12px; cursor: pointer; transition: background-color 0.2s ease; height: 24px; }
-            .keyword-action-button:hover { background-color: #484848; }
-            .keyword-action-button svg { width: 14px; height: 14px; fill: #fff; display: block; margin: 0 auto; }
-            .keyword-tag { display: inline-flex; align-items: center; background: #383838; border-radius: 12px; padding: 2px 8px; color: white; font-size: 12px; white-space: nowrap; flex-shrink: 0; height: 24px; }
-            .keyword-tag-remove { margin-left: 4px; cursor: pointer; color: #ccc; font-size: 14px; }
-            .switch { position: relative; display: inline-block; width: 36px; height: 20px; flex-shrink: 0; }
-            .switch input { opacity: 0; width: 0; height: 0; }
-            .sliderx { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #484848; border-radius: 24px; transition: .2s; }
-            .sliderx:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; border-radius: 50%; transition: .2s; }
-            input:checked + .sliderx { background-color: #1DB954; }
-            input:checked + .sliderx:before { transform: translateX(16px); }
-            .sp-segmented-control { display: grid; grid-template-columns: 55px 1.2fr 1fr; border: 1px solid #454545; border-radius: 4px; padding: 0; width: 100%; box-sizing: border-box; overflow: hidden; }
-            .sp-segment-btn { background: #282828; border: none; border-left: 1px solid #454545; color: #b3b3b3; padding: 4px 2px; font-size: 11px; font-weight: 500; cursor: pointer; border-radius: 0; transition: background-color 0.2s, color 0.2s; display: flex; align-items: center; justify-content: center; height: 24px; text-transform: uppercase; }
-            .sp-segment-btn:first-child { border-left: none; }
-            .sp-segment-btn:hover { color: white; background-color: #333; }
-            .sp-segment-btn.active { background-color: #555; color: white; font-weight: 700; }
-            .sp-segment-btn.active[data-value="require"], .sp-segment-btn.active[data-value="exclude"] { background-color: #1ED760; color: black; }
-            .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; }
-            .tooltip-container { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; cursor: help; }
-            .custom-tooltip { visibility: hidden; position: absolute; z-index: 2008; background-color: #373737; color: white; padding: 8px 12px; border-radius: 4px; font-size: 13px; max-width: min(260px, 75vw); width: max-content; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); line-height: 1.4; font-weight: normal; opacity: 0; transition: opacity 0.2s, visibility 0.2s; text-align: left; }
-            .custom-tooltip::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border-width: 6px; border-style: solid; border-color: #373737 transparent transparent transparent; }
-            .tooltip-container:hover .custom-tooltip { visibility: visible; opacity: 1; }
-            #frCancelBtn { padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 13px; cursor: pointer; border: none; background-color: #333; color: white; transition: background-color 0.2s; }
-            #frCancelBtn:hover { background-color: #444; }
-            #frSaveBtn { padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 13px; cursor: pointer; border: none; background-color: #1ED760; color: black; transition: background-color 0.2s, transform 0.1s; }
-            #frSaveBtn:hover { background-color: #3BE377; }
-            #frSaveBtn:active { transform: scale(0.96); }
+            :host{font-family:'SpotifyMixUI',sans-serif!important;color:#fff;display:flex;flex-direction:column;width:100%}
+            *,*::before,*::after{box-sizing:border-box;font-family:'SpotifyMixUI',sans-serif!important}
+            .sp-fr-header{padding:18px 24px 14px;border-bottom:1px solid rgba(255,255,255,0.07);flex-shrink:0;display:flex;justify-content:space-between;align-items:center;background:#181818}
+            .sp-fr-title{margin:0;font-size:21px;font-weight:700;color:#fff;letter-spacing:-0.02em}
+            .sp-fr-close-btn{width:32px;height:32px;border-radius:50%;background:transparent;border:0;padding:0;color:#b3b3b3;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background-color .15s,color .15s}
+            .sp-fr-close-btn svg{width:16px;height:16px}
+            .sp-fr-close-btn:hover{background:rgba(255,255,255,0.09);color:#fff}
+            .modal-body{padding:16px 22px 20px;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;contain:layout style;background:#131313;flex:1;min-height:0;scrollbar-width:auto!important;scrollbar-color:auto!important}
+            .modal-body::-webkit-scrollbar{width:4px!important;height:4px!important;background-color:transparent!important;display:block!important}
+            .modal-body::-webkit-scrollbar-button{display:none!important;height:0!important;width:0!important;background-color:transparent!important}
+            .modal-body::-webkit-scrollbar-thumb{background-color:#282828!important;border-radius:20px!important;border:none!important}
+            .modal-body::-webkit-scrollbar-thumb:hover{background-color:#404040!important}
+            .modal-body::-webkit-scrollbar-track{background:transparent!important;border:none!important;margin:2px 0!important}
+            .sp-fr-sections{display:flex;flex-direction:column;gap:12px}
+            .sp-fr-card{background:#1a1a1a;border:1px solid rgba(255,255,255,0.065);border-radius:14px;overflow:visible;contain:style}
+            .sp-fr-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;height:32px;padding:0 10px 0 14px;background:#1f1f1f;border-bottom:1px solid rgba(255,255,255,0.055);border-radius:13px 13px 0 0;user-select:none}
+            .sp-fr-card-head-left{display:flex;align-items:center;gap:7px;color:#9c9c9c;font-size:11px;font-weight:700;line-height:1;letter-spacing:0.08em;text-transform:uppercase}
+            .sp-fr-card-head-left>span:not(.tooltip-container){display:inline-block;padding-top:1px}
+            .sp-fr-card-head-left>svg{width:13px;height:13px;color:#8e8e8e;flex-shrink:0;display:block}
+            .sp-fr-reset-btn{background:transparent;border:none;color:#8f8f8f;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border-radius:50%;transition:color .15s,background-color .15s}
+            .sp-fr-reset-btn svg{width:13px;height:13px;display:block}
+            .sp-fr-reset-btn:hover{color:#fff;background:rgba(255,255,255,0.08)}
+            .sp-fr-card-body{display:flex;flex-direction:column;padding:2px 0}
+            .sp-fr-pill-group{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 14px}
+            .sp-fr-pill{height:30px;padding:2px 8px 0;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:#242424;color:#a0a0a0;font-size:12.5px;font-weight:500;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background-color .15s,border-color .15s,color .15s}
+            .sp-fr-pill:hover{background:#2d2d2d;color:#e4e4e4;border-color:rgba(255,255,255,0.2)}
+            .sp-fr-pill.active{background:rgba(30,215,96,0.15);border-color:#1ed760;color:#fff;font-weight:600}
+            .sp-fr-pill.active:hover{background:rgba(30,215,96,0.22)}
+            .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:6px 0;margin:0 14px;position:relative}
+            .setting-row+.setting-row,.sp-fr-pill-group+.setting-row{border-top:1px solid rgba(255,255,255,0.055)}
+            .sp-fr-subrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;padding:3px 0 7px 26px;margin:-4px 14px 4px;position:relative}
+            .sp-fr-subrow::before{content:"";position:absolute;left:7px;top:-4px;width:13px;height:calc(50% + 2px);border-left:1.5px solid rgba(255,255,255,0.22);border-bottom:1.5px solid rgba(255,255,255,0.22);border-bottom-left-radius:10px;pointer-events:none;transition:border-color .15s}
+            .sp-fr-subrow.is-disabled::before{border-color:rgba(255,255,255,0.12)}
+            .sp-fr-subrow.is-disabled .setting-label{color:rgba(201,201,201,0.45)}
+            .sp-fr-subrow.is-disabled .tooltip-container>svg{opacity:0.4!important}
+            .sp-fr-subrow.is-disabled .tooltip-container:hover>svg{opacity:1!important}
+            .sp-fr-subrow.is-disabled .switch{opacity:0.45}
+            .sp-fr-subrow.is-disabled .switch,.sp-fr-subrow.is-disabled .sliderx{cursor:not-allowed}
+            .sp-fr-subrow .setting-label{color:#c9c9c9;font-size:12.5px;transition:color .15s}
+            .sp-fr-subrow .switch{transition:opacity .15s}
+            .setting-label{color:#e2e2e2;font-size:13px;font-weight:450;line-height:1.25;display:inline-flex;align-items:center;gap:5px}
+            .sp-fr-subnote{display:flex;align-items:flex-start;gap:7px;padding:7px 10px;margin:2px 14px 10px;border-radius:8px;font-size:11.5px;line-height:1.4}
+            .sp-fr-subnote>svg{width:14px;height:14px;flex-shrink:0;margin:1px 0 0!important;cursor:default!important;color:currentColor!important;opacity:0.9!important}
+            .sp-fr-subnote.is-tip{color:#f5cf6b;background:rgba(255,193,7,0.09);border:1px solid rgba(255,193,7,0.24)}
+            .sp-fr-subnote.is-tip strong{color:#ffe494;font-weight:600}
+            .sp-fr-subnote.is-info{color:#a8a8a8;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09)}
+            .sp-segmented-control{display:grid;grid-template-columns:56px 1.2fr 1fr;border:1px solid rgba(255,255,255,0.13);border-radius:7px;padding:0;width:192px;box-sizing:border-box;overflow:hidden;flex-shrink:0}
+            .sp-segment-btn{background:#242424;border:none;border-left:1px solid rgba(255,255,255,0.1);color:#a8a8a8;padding:2px 2px 0;font-size:11px;font-weight:500;line-height:1;cursor:pointer;border-radius:0;transition:background-color .15s,color .15s;display:flex;align-items:center;justify-content:center;height:25px;text-transform:uppercase}
+            .sp-segment-btn:first-child{border-left:none}
+            .sp-segment-btn:hover{color:#fff;background-color:#303030}
+            .sp-segment-btn.active{background-color:#4b4b4b;color:#fff;font-weight:700}
+            .sp-segment-btn.active[data-value="require"],.sp-segment-btn.active[data-value="exclude"]{background-color:#1ED760;color:#000}
+            .sp-fr-kw-body{padding:10px 14px 12px;display:flex;flex-direction:column;gap:10px}
+            .sp-fr-kw-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+            .filter-mode-radio-group{display:flex;align-items:center;gap:14px;margin:0}
+            .radio-button-container{display:flex;align-items:center;gap:7px;cursor:pointer}
+            .radio-button{width:16px;height:16px;border:2px solid #9c9c9c;border-radius:50%;display:flex;padding:2px;flex-shrink:0}
+            .radio-button input{display:none}
+            .radio-button-inner{width:8px;height:8px;background-color:#1DB954;border-radius:50%;display:none}
+            .radio-button input:checked+.radio-button-inner{display:block}
+            .radio-label{color:#c9c9c9;font-size:13px;line-height:1;padding-top:1px}
+            .keyword-input-container{position:relative;display:flex;flex-direction:column;background:#242424;border:1px solid rgba(255,255,255,0.08);border-radius:8px;min-height:84px;max-height:136px;width:100%}
+            .keyword-tags-container{display:flex;flex-wrap:wrap;gap:4px;padding:6px;overflow-y:auto;flex-grow:1;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+            .keyword-input-wrapper{position:relative;padding:3px 4px;border-top:1px solid rgba(255,255,255,0.08);background:#2c2c2c;border-bottom-left-radius:7px;border-bottom-right-radius:7px;display:flex;align-items:center}
+            .keyword-input{background:none;border:none;color:#fff;padding:4px;width:100%;height:24px;margin:0;flex:1;min-width:0;outline:none;font-size:12.5px}
+            .keyword-actions-container{display:flex;margin-left:auto;flex-shrink:0}
+            .keyword-action-button{background-color:transparent;border:none;color:#fff;padding:2px 7px;border-radius:12px;font-size:12px;cursor:pointer;transition:background-color .15s ease;height:24px}
+            .keyword-action-button:hover{background-color:#444}
+            .keyword-action-button svg{width:14px;height:14px;fill:#fff;display:block;margin:0 auto}
+            .keyword-tag{display:inline-flex;align-items:center;background:#363636;border-radius:12px;padding:2px 8px;color:#fff;font-size:12px;white-space:nowrap;flex-shrink:0;height:24px}
+            .keyword-tag-remove{margin-left:5px;cursor:pointer;color:#ccc;font-size:14px;line-height:1}
+            .switch{position:relative;display:inline-block;width:36px;height:20px;flex-shrink:0}
+            .switch input{opacity:0;width:0;height:0}
+            .sliderx{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#3d3d3d;border-radius:20px;transition:.2s}
+            .sliderx:hover{background-color:#4c4c4c}
+            .sliderx:before{position:absolute;content:"";height:14px;width:14px;left:3px;bottom:3px;background-color:#fff;border-radius:50%;transition:.2s}
+            input:checked+.sliderx{background-color:#1DB954}
+            input:checked+.sliderx:hover{background-color:#1ed760}
+            input:checked+.sliderx:before{transform:translateX(16px)}
+            .tooltip-container{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:5px;margin:-5px;vertical-align:middle;cursor:help;text-transform:none;letter-spacing:normal}
+            .tooltip-container>svg{margin:0!important;display:block;transition:color .15s,opacity .15s}
+            .tooltip-container:hover>svg{color:#d4d4d4!important;opacity:1!important}
+            .custom-tooltip{visibility:hidden;pointer-events:none;position:absolute;z-index:60;background-color:#303030;color:#f3f3f3;border:1px solid rgba(255,255,255,0.1);padding:8px 12px;border-radius:8px;font-size:12.5px;font-weight:400;max-width:min(270px,78vw);width:max-content;bottom:100%;left:50%;transform:translateX(calc(-50% + var(--tt-shift,0px)));margin-bottom:2px;box-shadow:0 8px 22px rgba(0,0,0,0.55);line-height:1.4;word-wrap:break-word;text-align:left;text-transform:none;letter-spacing:normal}
+            .custom-tooltip::after{content:"";position:absolute;top:100%;left:calc(50% - var(--tt-shift,0px));margin-left:-5px;border-width:5px;border-style:solid;border-color:#303030 transparent transparent transparent}
+            .custom-tooltip.wide{max-width:min(330px,82vw)}
+            .custom-tooltip strong{color:#1ed760;font-weight:700}
+            .custom-tooltip.flip-bottom{bottom:auto;top:100%;margin-bottom:0;margin-top:2px}
+            .custom-tooltip.flip-bottom::after{top:auto;bottom:100%;border-color:transparent transparent #303030 transparent}
+            .tooltip-container:hover .custom-tooltip{visibility:visible}
+            .sp-fr-footer{padding:14px 22px;background:#181818;border-top:1px solid rgba(255,255,255,0.07);display:flex;justify-content:flex-end;gap:10px;flex-shrink:0;flex-wrap:wrap}
+            #frCancelBtn,#frSaveBtn{height:34px;padding:2px 18px 0;border-radius:20px;font-weight:700;font-size:13px;line-height:1;cursor:pointer;border:none;display:inline-flex;align-items:center;justify-content:center;transition:background-color .15s,transform .1s}
+            #frCancelBtn{background-color:#2e2e2e;color:#fff}
+            #frCancelBtn:hover{background-color:#3d3d3d}
+            #frSaveBtn{background-color:#1ED760;color:#000}
+            #frSaveBtn:hover{background-color:#3BE377}
+            #frSaveBtn:active{transform:scale(0.96)}
         </style>
         <div class="sp-fr-header">
             <h1 class="sp-fr-title">Release Filters</h1>
+            <button type="button" class="sp-fr-close-btn" id="frCloseBtn" aria-label="Close">
+                ${closeModalIcon20Svg}
+            </button>
         </div>
         <div class="modal-body">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 8px;">
-                <div class="filter-mode-radio-group">
-                    <div style="color: #fff; font-size: 13px; font-weight: 500;">Mode:</div>
-                    <label class="radio-button-container"><span class="radio-button"><input type="radio" name="frFilterMode" value="exclude" ${tempConfig.filterMode === 'exclude' ? 'checked' : ''}><span class="radio-button-inner"></span></span><span class="radio-label">Exclude</span></label>
-                    <label class="radio-button-container"><span class="radio-button"><input type="radio" name="frFilterMode" value="keep" ${tempConfig.filterMode === 'keep' ? 'checked' : ''}><span class="radio-button-inner"></span></span><span class="radio-label">Keep</span></label>
+            <div class="sp-fr-sections">
+                <div class="sp-fr-card">
+                    <div class="sp-fr-card-head">
+                        <div class="sp-fr-card-head-left">
+                            ${SETTINGS_SECTION_ICONS.discography}
+                            <span>Release Types</span>
+                            <span class="tooltip-container">
+                                ${infoIconSvg}
+                                <span class="custom-tooltip">Choose which release formats to include in your New Releases playlist. Applies to both primary discographies and Appears On releases.</span>
+                            </span>
+                        </div>
+                        <button type="button" id="frResetTypesBtn" class="sp-fr-reset-btn" title="Reset Release Types">${resetIconSvg}</button>
+                    </div>
+                    <div class="sp-fr-card-body">
+                        <div class="sp-fr-pill-group" id="fr-release-types">
+                            <button type="button" class="sp-fr-pill ${tempConfig.releaseTypes.album ? 'active' : ''}" data-type="album">Albums</button>
+                            <button type="button" class="sp-fr-pill ${tempConfig.releaseTypes.single ? 'active' : ''}" data-type="single">Singles &amp; EPs</button>
+                            <button type="button" class="sp-fr-pill ${tempConfig.releaseTypes.compilation ? 'active' : ''}" data-type="compilation">Compilations</button>
+                        </div>
+                        <div class="setting-row">
+                            <span class="setting-label">
+                                Include Appears On
+                                <span class="tooltip-container">
+                                    ${infoIconSvg}
+                                    <span class="custom-tooltip wide">Also include tracks where a followed artist appears on another artist's release (guest features, remixes, or soundtracks). Respects the release types selected above.<br><br>Spotify returns up to 50 ranked appearances per artist. Keep Full Album Tracklists never expands Appears On releases.</span>
+                                </span>
+                            </span>
+                            <label class="switch">
+                                <input type="checkbox" id="frIncludeAppearsOnToggle" ${tempConfig.includeAppearsOn ? 'checked' : ''}>
+                                <span class="sliderx"></span>
+                            </label>
+                        </div>
+                        <div class="sp-fr-subrow" id="frAppearsOnCompRow">
+                            <span class="setting-label">
+                                Include Appears On Compilations
+                                <span class="tooltip-container">
+                                    ${infoIconSvg}
+                                    <span class="custom-tooltip wide">Also include compilation albums from Appears On (such as Various Artists mixes and label collections).<br><br>Spotify's Appears On contains many repackaged seasonal and playlist-style compilations. Setting Release Date Mode to <strong>True Date (Compilations &amp; Appears On)</strong> is recommended.</span>
+                                </span>
+                            </span>
+                            <label class="switch">
+                                <input type="checkbox" id="frIncludeAppearsOnCompToggle" ${tempConfig.includeAppearsOnCompilations ? 'checked' : ''}>
+                                <span class="sliderx"></span>
+                            </label>
+                        </div>
+                        <div class="sp-fr-subnote" id="frAppearsOnNote" style="display:none;"></div>
+                    </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="color: #fff; font-size: 13px; font-weight: 500;">Match Whole Word:</span>
-                    <label class="switch"><input type="checkbox" id="frMatchWholeWordToggle" ${tempConfig.matchWholeWord ? 'checked' : ''}><span class="sliderx"></span></label>
-                </div>
-            </div>
-            
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="color: #b3b3b3; font-size: 13px;">Applies to:</span>
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="color: #b3b3b3; font-size: 13px;">Title</span>
-                    <label class="switch"><input type="checkbox" id="frTitleToggle" ${tempConfig.filterTitle ? 'checked' : ''}><span class="sliderx"></span></label>
-                    <span style="color: #b3b3b3; font-size: 13px; margin-left: 4px;">Album</span>
-                    <label class="switch"><input type="checkbox" id="frAlbumToggle" ${tempConfig.filterAlbum ? 'checked' : ''}><span class="sliderx"></span></label>
-                </div>
-            </div>
 
-            <div class="keyword-input-container" id="frKeywordContainer">
-                <div class="keyword-tags-container"></div>
-                <div class="keyword-input-wrapper">
-                    <input type="text" class="keyword-input" placeholder="Type keyword and press Enter...">
-                    <div class="keyword-actions-container">
-                        <button class="keyword-action-button keyword-remove-all-button" title="Clear Keywords">${clearIconSVG}</button>
+                <div class="sp-fr-card">
+                    <div class="sp-fr-card-head">
+                        <div class="sp-fr-card-head-left">
+                            ${SETTINGS_SECTION_ICONS.sliders}
+                            <span>Track Versions</span>
+                            <span class="tooltip-container">
+                                ${infoIconSvg}
+                                <span class="custom-tooltip">Identifies versions based on track and album titles.<br><br>Selecting multiple ONLYs keeps tracks that match ANY of them (e.g., Live OR Remix).</span>
+                            </span>
+                        </div>
+                        <button type="button" id="frResetVersionsBtn" class="sp-fr-reset-btn" title="Reset Versions">${resetIconSvg}</button>
+                    </div>
+                    <div class="sp-fr-card-body">
+                        <div class="setting-row">
+                            <span class="setting-label">Live</span>
+                            <div class="sp-segmented-control" id="fr-live-control">
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.live === 'all' ? 'active' : ''}" data-value="all">Any</button>
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.live === 'exclude' ? 'active' : ''}" data-value="exclude">Exclude</button>
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.live === 'require' ? 'active' : ''}" data-value="require">Only</button>
+                            </div>
+                        </div>
+                        <div class="setting-row">
+                            <span class="setting-label">Remix</span>
+                            <div class="sp-segmented-control" id="fr-remix-control">
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.remix === 'all' ? 'active' : ''}" data-value="all">Any</button>
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.remix === 'exclude' ? 'active' : ''}" data-value="exclude">Exclude</button>
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.remix === 'require' ? 'active' : ''}" data-value="require">Only</button>
+                            </div>
+                        </div>
+                        <div class="setting-row">
+                            <span class="setting-label">Acoustic</span>
+                            <div class="sp-segmented-control" id="fr-acoustic-control">
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.acoustic === 'all' ? 'active' : ''}" data-value="all">Any</button>
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.acoustic === 'exclude' ? 'active' : ''}" data-value="exclude">Exclude</button>
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.acoustic === 'require' ? 'active' : ''}" data-value="require">Only</button>
+                            </div>
+                        </div>
+                        <div class="setting-row">
+                            <span class="setting-label">Instrumental</span>
+                            <div class="sp-segmented-control" id="fr-instrumental-control">
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.instrumental === 'all' ? 'active' : ''}" data-value="all">Any</button>
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.instrumental === 'exclude' ? 'active' : ''}" data-value="exclude">Exclude</button>
+                                <button type="button" class="sp-segment-btn ${tempConfig.versions.instrumental === 'require' ? 'active' : ''}" data-value="require">Only</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div style="height: 1px; background: #282828; width: 100%; margin: 20px 0;"></div>
-
-            <div class="track-versions-wrapper">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                    <div style="color: white; font-weight: bold; font-size: 15px; display: flex; align-items: center;">
-                        Track Versions
-                        <span class="tooltip-container">
-                            ${infoIconSvg.replace('margin-bottom: 4px;', 'margin-bottom: 0px;')}
-                            <span class="custom-tooltip">Identifies versions based on track and album titles.<br><br>Selecting multiple ONLYs keeps tracks that match ANY of them (e.g., Live OR Remix).</span>
-                        </span>
+                <div class="sp-fr-card">
+                    <div class="sp-fr-card-head">
+                        <div class="sp-fr-card-head-left">
+                            ${SETTINGS_SECTION_ICONS.contextMenus}
+                            <span>Keywords</span>
+                        </div>
                     </div>
-                    <button id="frResetVersionsBtn" title="Reset Versions" style="background: transparent; border: none; color: #b3b3b3; cursor: pointer; display: flex; padding: 4px; border-radius: 50%;">
-                        ${resetIconSvg}
-                    </button>
-                </div>
-
-                <div class="setting-row">
-                    <span style="color: #c1c1c1; font-size: 13px;">Live</span>
-                    <div class="sp-segmented-control" id="fr-live-control" style="width: 180px;">
-                        <button class="sp-segment-btn ${tempConfig.versions.live === 'all' ? 'active' : ''}" data-value="all">Any</button>
-                        <button class="sp-segment-btn ${tempConfig.versions.live === 'exclude' ? 'active' : ''}" data-value="exclude">Exclude</button>
-                        <button class="sp-segment-btn ${tempConfig.versions.live === 'require' ? 'active' : ''}" data-value="require">Only</button>
-                    </div>
-                </div>
-                <div class="setting-row">
-                    <span style="color: #c1c1c1; font-size: 13px;">Remix</span>
-                    <div class="sp-segmented-control" id="fr-remix-control" style="width: 180px;">
-                        <button class="sp-segment-btn ${tempConfig.versions.remix === 'all' ? 'active' : ''}" data-value="all">Any</button>
-                        <button class="sp-segment-btn ${tempConfig.versions.remix === 'exclude' ? 'active' : ''}" data-value="exclude">Exclude</button>
-                        <button class="sp-segment-btn ${tempConfig.versions.remix === 'require' ? 'active' : ''}" data-value="require">Only</button>
-                    </div>
-                </div>
-                <div class="setting-row">
-                    <span style="color: #c1c1c1; font-size: 13px;">Acoustic</span>
-                    <div class="sp-segmented-control" id="fr-acoustic-control" style="width: 180px;">
-                        <button class="sp-segment-btn ${tempConfig.versions.acoustic === 'all' ? 'active' : ''}" data-value="all">Any</button>
-                        <button class="sp-segment-btn ${tempConfig.versions.acoustic === 'exclude' ? 'active' : ''}" data-value="exclude">Exclude</button>
-                        <button class="sp-segment-btn ${tempConfig.versions.acoustic === 'require' ? 'active' : ''}" data-value="require">Only</button>
-                    </div>
-                </div>
-                <div class="setting-row">
-                    <span style="color: #c1c1c1; font-size: 13px;">Instrumental</span>
-                    <div class="sp-segmented-control" id="fr-instrumental-control" style="width: 180px;">
-                        <button class="sp-segment-btn ${tempConfig.versions.instrumental === 'all' ? 'active' : ''}" data-value="all">Any</button>
-                        <button class="sp-segment-btn ${tempConfig.versions.instrumental === 'exclude' ? 'active' : ''}" data-value="exclude">Exclude</button>
-                        <button class="sp-segment-btn ${tempConfig.versions.instrumental === 'require' ? 'active' : ''}" data-value="require">Only</button>
+                    <div class="sp-fr-kw-body">
+                        <div class="sp-fr-kw-row">
+                            <div class="filter-mode-radio-group">
+                                <span style="color:#fff;font-size:13px;font-weight:500;">Mode:</span>
+                                <label class="radio-button-container"><span class="radio-button"><input type="radio" name="frFilterMode" value="exclude" ${tempConfig.filterMode === 'exclude' ? 'checked' : ''}><span class="radio-button-inner"></span></span><span class="radio-label">Exclude</span></label>
+                                <label class="radio-button-container"><span class="radio-button"><input type="radio" name="frFilterMode" value="keep" ${tempConfig.filterMode === 'keep' ? 'checked' : ''}><span class="radio-button-inner"></span></span><span class="radio-label">Keep</span></label>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <span style="color:#d6d6d6;font-size:12.5px;font-weight:500;">Whole Word</span>
+                                <label class="switch"><input type="checkbox" id="frMatchWholeWordToggle" ${tempConfig.matchWholeWord ? 'checked' : ''}><span class="sliderx"></span></label>
+                            </div>
+                        </div>
+                        <div class="sp-fr-kw-row">
+                            <span style="color:#a8a8a8;font-size:12.5px;">Applies to:</span>
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="color:#c9c9c9;font-size:12.5px;">Title</span>
+                                <label class="switch"><input type="checkbox" id="frTitleToggle" ${tempConfig.filterTitle ? 'checked' : ''}><span class="sliderx"></span></label>
+                                <span style="color:#c9c9c9;font-size:12.5px;margin-left:4px;">Album</span>
+                                <label class="switch"><input type="checkbox" id="frAlbumToggle" ${tempConfig.filterAlbum ? 'checked' : ''}><span class="sliderx"></span></label>
+                            </div>
+                        </div>
+                        <div class="keyword-input-container" id="frKeywordContainer">
+                            <div class="keyword-tags-container"></div>
+                            <div class="keyword-input-wrapper">
+                                <input type="text" class="keyword-input" placeholder="Type keyword and press Enter...">
+                                <div class="keyword-actions-container">
+                                    <button type="button" class="keyword-action-button keyword-remove-all-button" title="Clear Keywords">${clearIconSVG}</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div style="padding: 16px 24px; border-top: 1px solid #282828; display: flex; justify-content: flex-end; gap: 10px; flex-shrink: 0; flex-wrap: wrap;">
-            <button id="frCancelBtn">Cancel</button>
-            <button id="frSaveBtn">Save</button>
+        <div class="sp-fr-footer">
+            <button type="button" id="frCancelBtn">Cancel</button>
+            <button type="button" id="frSaveBtn">Save</button>
         </div>
     `;
 
@@ -25628,6 +26071,38 @@
 
     overlay.addEventListener("click", (e) => {
         if (e.target === overlay) closeModal();
+    });
+
+    const frScrollBody = modalContainer.querySelector(".modal-body");
+    let frTooltipRafId = 0;
+    frScrollBody?.addEventListener("mouseover", (e) => {
+        const container = e.target.closest?.(".tooltip-container");
+        if (!container || (e.relatedTarget && container.contains(e.relatedTarget))) return;
+        const tooltip = container.querySelector(".custom-tooltip");
+        if (!tooltip) return;
+        if (frTooltipRafId) cancelAnimationFrame(frTooltipRafId);
+        frTooltipRafId = requestAnimationFrame(() => {
+            frTooltipRafId = 0;
+            tooltip.classList.remove("flip-bottom");
+            tooltip.style.setProperty("--tt-shift", "0px");
+            const tRect = tooltip.getBoundingClientRect();
+            const cRect = frScrollBody.getBoundingClientRect();
+            if (tRect.top < cRect.top + 6) tooltip.classList.add("flip-bottom");
+            let shift = 0;
+            if (tRect.left < cRect.left + 8) shift = Math.ceil(cRect.left + 8 - tRect.left);
+            else if (tRect.right > cRect.right - 8) shift = -Math.ceil(tRect.right - (cRect.right - 8));
+            const maxShift = Math.max(0, Math.floor(tRect.width / 2 - 14));
+            shift = Math.max(-maxShift, Math.min(maxShift, shift));
+            if (shift !== 0) tooltip.style.setProperty("--tt-shift", `${shift}px`);
+        });
+    });
+    frScrollBody?.addEventListener("mouseout", (e) => {
+        const container = e.target.closest?.(".tooltip-container");
+        if (!container || (e.relatedTarget && container.contains(e.relatedTarget))) return;
+        const tooltip = container.querySelector(".custom-tooltip");
+        if (!tooltip) return;
+        tooltip.classList.remove("flip-bottom");
+        tooltip.style.setProperty("--tt-shift", "0px");
     });
 
     const container = modalContainer.querySelector("#frKeywordContainer");
@@ -25648,6 +26123,63 @@
         tempConfig.filterAlbum = e.target.checked;
     });
 
+    const appearsOnToggle = modalContainer.querySelector('#frIncludeAppearsOnToggle');
+    const appearsOnCompRow = modalContainer.querySelector('#frAppearsOnCompRow');
+    const appearsOnCompToggle = modalContainer.querySelector('#frIncludeAppearsOnCompToggle');
+    const appearsOnNote = modalContainer.querySelector('#frAppearsOnNote');
+
+    const syncAppearsOnUi = () => {
+        const aoOn = Boolean(tempConfig.includeAppearsOn);
+        const compAllowed = Boolean(tempConfig.releaseTypes.compilation);
+        if (appearsOnCompRow) {
+            appearsOnCompRow.style.display = aoOn ? 'flex' : 'none';
+            appearsOnCompRow.classList.toggle('is-disabled', !compAllowed);
+        }
+        if (appearsOnCompToggle) {
+            appearsOnCompToggle.disabled = !aoOn || !compAllowed;
+            appearsOnCompToggle.checked = compAllowed && Boolean(tempConfig.includeAppearsOnCompilations);
+        }
+        if (appearsOnNote) {
+            if (!aoOn) {
+                appearsOnNote.style.display = 'none';
+                appearsOnNote.className = 'sp-fr-subnote';
+                appearsOnNote.innerHTML = '';
+            } else if (!compAllowed) {
+                appearsOnNote.className = 'sp-fr-subnote is-info';
+                appearsOnNote.innerHTML = `${infoIconSvg}<span>Compilations are excluded by your Release Types above.</span>`;
+                appearsOnNote.style.display = 'flex';
+            } else if (tempConfig.includeAppearsOnCompilations && followedReleasesConfig.releaseDateMode !== 'trueCompAppearsOn' && followedReleasesConfig.releaseDateMode !== 'trueFilterSort') {
+                appearsOnNote.className = 'sp-fr-subnote is-tip';
+                appearsOnNote.innerHTML = `${infoIconSvg}<span>Tip: set <strong>Release Date Mode</strong> to <strong>True Date (Compilations &amp; Appears On)</strong> to skip older recycled tracks.</span>`;
+                appearsOnNote.style.display = 'flex';
+            } else {
+                appearsOnNote.style.display = 'none';
+                appearsOnNote.className = 'sp-fr-subnote';
+                appearsOnNote.innerHTML = '';
+            }
+        }
+    };
+
+    const typePills = modalContainer.querySelectorAll('#fr-release-types .sp-fr-pill');
+    typePills.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const typeKey = btn.dataset.type;
+            const activeCount = Object.values(tempConfig.releaseTypes).filter(Boolean).length;
+            if (tempConfig.releaseTypes[typeKey] && activeCount <= 1) {
+                btn.animate([
+                    { transform: 'translateX(0)' },
+                    { transform: 'translateX(-3px)' },
+                    { transform: 'translateX(3px)' },
+                    { transform: 'translateX(0)' }
+                ], { duration: 200 });
+                return;
+            }
+            tempConfig.releaseTypes[typeKey] = !tempConfig.releaseTypes[typeKey];
+            btn.classList.toggle('active', tempConfig.releaseTypes[typeKey]);
+            syncAppearsOnUi();
+        });
+    });
+
     const setSegmented = (id, callback) => {
         const control = modalContainer.querySelector(`#${id}`);
         if (!control) return;
@@ -25659,6 +26191,28 @@
             });
         });
     };
+
+    appearsOnToggle?.addEventListener('change', (e) => {
+        tempConfig.includeAppearsOn = e.target.checked;
+        syncAppearsOnUi();
+    });
+
+    appearsOnCompToggle?.addEventListener('change', (e) => {
+        tempConfig.includeAppearsOnCompilations = e.target.checked;
+        syncAppearsOnUi();
+    });
+
+    syncAppearsOnUi();
+
+    modalContainer.querySelector('#frResetTypesBtn')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        tempConfig.releaseTypes = { ...DEFAULT_FR_CONFIG.releaseTypes };
+        typePills.forEach(btn => btn.classList.add('active'));
+        tempConfig.includeAppearsOn = true;
+        tempConfig.includeAppearsOnCompilations = false;
+        if (appearsOnToggle) appearsOnToggle.checked = true;
+        syncAppearsOnUi();
+    });
 
     setSegmented('fr-live-control', val => tempConfig.versions.live = val);
     setSegmented('fr-remix-control', val => tempConfig.versions.remix = val);
@@ -25703,15 +26257,28 @@
     }, { capture: true, signal: abortController.signal });
 
     modalContainer.querySelector("#frSaveBtn").addEventListener("click", () => {
-        followedReleasesConfig = { ...tempConfig, keywords: Array.from(tempKeywords) };
+        followedReleasesConfig = {
+            ...followedReleasesConfig,
+            filterMode: tempConfig.filterMode,
+            matchWholeWord: tempConfig.matchWholeWord,
+            filterTitle: tempConfig.filterTitle,
+            filterAlbum: tempConfig.filterAlbum,
+            keywords: Array.from(tempKeywords),
+            versions: { ...tempConfig.versions },
+            releaseTypes: { ...tempConfig.releaseTypes },
+            includeAppearsOn: tempConfig.includeAppearsOn,
+            includeAppearsOnCompilations: tempConfig.includeAppearsOnCompilations
+        };
         saveSettings();
+        onSaved?.();
         closeModal();
     });
 
     modalContainer.querySelector("#frCancelBtn").addEventListener("click", closeModal);
+    modalContainer.querySelector("#frCloseBtn")?.addEventListener("click", closeModal);
   }
 
-  function showArtistFilterModal() {
+  function showArtistFilterModal(onSaved = null) {
       const existingOverlay = document.getElementById("artist-filter-overlay");
       if (existingOverlay) {
           existingOverlay._cleanup?.();
@@ -26136,6 +26703,7 @@
           followedReleasesConfig.artistFilterMode = tempMode;
           followedReleasesConfig.selectedArtists = finalSelected;
           saveSettings();
+          onSaved?.();
           closeModal();
       });
 
@@ -26214,13 +26782,14 @@
       .setting-row+.setting-row{border-top:1px solid rgba(255,255,255,0.055)}
       .setting-row .col.description{color:#e6e6e6;font-size:13.5px;font-weight:450;line-height:1.25;min-width:0;display:inline-flex;align-items:center;flex-wrap:wrap;gap:0 5px}
       .setting-row .col.action{display:flex;align-items:center;justify-content:flex-end;gap:8px;position:relative;flex-shrink:0}
-      select{appearance:none;-webkit-appearance:none;background-color:rgba(255,255,255,0.07);background-image:url("${selectDropdownIconSvgDataUri}");background-repeat:no-repeat;background-position:right 8px center;background-size:12px 12px;border:1px solid rgba(255,255,255,0.11);border-radius:7px;color:#f0f0f0;font-size:12.5px;font-weight:500;height:26px;line-height:1;padding:0 24px 0 9px;cursor:pointer;outline:none;max-width:210px;field-sizing:content;transition:background-color .15s,border-color .15s}
+      select{appearance:none;-webkit-appearance:none;background-color:rgba(255,255,255,0.07);background-image:url("${selectDropdownIconSvgDataUri}");background-repeat:no-repeat;background-position:right 8px center;background-size:12px 12px;border:1px solid rgba(255,255,255,0.11);border-radius:7px;color:#f0f0f0;font-size:12.5px;font-weight:500;height:26px;line-height:1;padding:0 24px 0 9px;cursor:pointer;outline:none;max-width:270px;field-sizing:content;transition:background-color .15s,border-color .15s}
       select:hover:not(:disabled){background-color:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22)}
       select:focus-visible{border-color:#1ed760}
       select option{background:#222;color:#f0f0f0}
       @supports (appearance:base-select){select,select::picker(select){appearance:base-select}select{background-image:none;height:26px;line-height:1;padding:2px 7px 0 9px;display:inline-flex;align-items:center;gap:6px}select::picker-icon{content:"";display:inline-block;width:12px;height:12px;margin-top:-2px;flex-shrink:0;background-color:#a6a6a6;-webkit-mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px;mask:url("${selectDropdownIconSvgDataUri}") no-repeat center/12px 12px}select::picker(select){background:#242424;color:#f0f0f0;border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:5px;box-shadow:0 12px 28px rgba(0,0,0,0.6);margin-block:4px}select option{background:transparent;display:flex;align-items:center;gap:8px;min-height:30px;padding:2px 12px 0;border-radius:7px;font-size:13px;font-weight:450;line-height:1.25;color:#e4e4e4;cursor:pointer}select option+option{margin-top:2px}select option:hover:not(:disabled):not(:checked){background:rgba(255,255,255,0.09);color:#fff}select option:checked{color:#1ed760;background:rgba(30,215,96,0.13);font-weight:500}select option:disabled{color:#5a5a5a;min-height:20px;font-size:11px;justify-content:center;cursor:default}select option::checkmark{color:#1ed760;font-size:12px;line-height:1;margin-top:-2px}}
       .sp-ds-action-btn{height:26px;padding:2px 11px 0;border-radius:7px;border:1px solid rgba(255,255,255,0.11);background:rgba(255,255,255,0.07);color:#e6e6e6;font-size:12px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;transition:background-color .15s,border-color .15s,color .15s}
       .sp-ds-action-btn:hover{background:rgba(255,255,255,0.13);border-color:rgba(255,255,255,0.22);color:#fff}
+      .sp-ds-meta{color:#8f8f8f;font-size:11.5px;font-weight:500;line-height:1;padding-top:1px;white-space:nowrap}
       .switch{position:relative;display:inline-block;width:38px;height:22px;flex-shrink:0}
       .switch input{opacity:0;width:0;height:0}
       .sliderx{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#3d3d3d;border-radius:22px;transition:.2s}
@@ -26302,12 +26871,13 @@
                             Release Date Mode
                             <span class="tooltip-container">
                                 ${infoIconSvg}
-                                <span class="custom-tooltip wide">Choose how track release dates are checked:<br><br>• <strong>Standard (Fast)</strong>: Uses Spotify's album release date.<br>• <strong>True Date (Filter &amp; Sort)</strong>: Checks original debut dates and excludes older reissues or singles outside your window.<br>• <strong>True Date (Sort Only)</strong>: Keeps all tracks and moves older debuts lower.</span>
+                                <span class="custom-tooltip wide">Choose how track release dates are checked:<br><br>• <strong>Standard (Fast)</strong>: Uses Spotify's album release date.<br>• <strong>True Date (Compilations &amp; Appears On)</strong>: Only checks original debut dates on compilations and Appears On releases, filtering out recycled older tracks while keeping regular albums and singles fast and intact.<br>• <strong>True Date (Filter &amp; Sort)</strong>: Checks original debut dates on all tracks and excludes older reissues or singles outside your window.<br>• <strong>True Date (Sort Only)</strong>: Checks all tracks, keeps them all, and moves older debuts lower.</span>
                             </span>
                         </label>
                         <div class="col action">
                             <select id="followedReleasesDateModeSelect">
                                 <option value="standard">Standard (Fast)</option>
+                                <option value="trueCompAppearsOn">True Date (Compilations &amp; Appears On)</option>
                                 <option value="trueFilterSort">True Date (Filter &amp; Sort)</option>
                                 <option value="trueSortOnly">True Date (Sort Only)</option>
                             </select>
@@ -26316,10 +26886,10 @@
 
                     <div class="setting-row" id="followedReleasesLimitSetting">
                         <label class="col description">
-                            Followed Artist Tracks Per Album
+                            Max Tracks Per Release
                             <span class="tooltip-container">
                                 ${infoIconSvg}
-                                <span class="custom-tooltip">Limit the number of tracks added from each album in the "Followed Artist (Full)" playlist.</span>
+                                <span class="custom-tooltip">Limit the maximum number of tracks added from each release in the "Followed Artist (Full)" playlist.</span>
                             </span>
                         </label>
                         <div class="col action">
@@ -26333,15 +26903,32 @@
                         </div>
                     </div>
 
-                    <div class="setting-row" id="followedReleasesFilterSetting">
+                    <div class="setting-row" id="keepFullAlbumTracklistsSetting">
                         <label class="col description">
-                            Keywords &amp; Track Versions
+                            Keep Full Album Tracklists
                             <span class="tooltip-container">
                                 ${infoIconSvg}
-                                <span class="custom-tooltip">Filter out specific terms, remixes, live performances, and acoustic versions from your followed releases.</span>
+                                <span class="custom-tooltip wide">Keep all tracks from releases in a followed artist's discography, even tracks by artists you do not follow. Helpful for collaborative albums, soundtracks, and label compilations.<br><br>Does not apply to Appears On releases. If Max Tracks Per Release is set below All Tracks, that limit still caps total tracks per release.</span>
                             </span>
                         </label>
                         <div class="col action">
+                            <label class="switch">
+                                <input type="checkbox" id="keepFullAlbumTracklistsToggle" ${followedReleasesConfig.keepFullAlbumTracklists ? 'checked' : ''}>
+                                <span class="sliderx"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="setting-row" id="followedReleasesFilterSetting">
+                        <label class="col description">
+                            Release Filters
+                            <span class="tooltip-container">
+                                ${infoIconSvg}
+                                <span class="custom-tooltip">Filter followed releases by release type, guest appearances (Appears On), track versions, and keywords.</span>
+                            </span>
+                        </label>
+                        <div class="col action">
+                            <span class="sp-ds-meta" id="frFilterSummary"></span>
                             <button type="button" id="configFollowedReleasesFilterBtn" class="sp-ds-action-btn">Configure</button>
                         </div>
                     </div>
@@ -26355,6 +26942,7 @@
                             </span>
                         </label>
                         <div class="col action">
+                            <span class="sp-ds-meta" id="frArtistFilterSummary"></span>
                             <button type="button" id="configArtistFilterBtn" class="sp-ds-action-btn">Configure</button>
                         </div>
                     </div>
@@ -26486,17 +27074,41 @@
         tooltip.style.setProperty("--tt-shift", "0px");
     });
 
+    const frFilterSummaryEl = modalContainer.querySelector("#frFilterSummary");
+    const frArtistFilterSummaryEl = modalContainer.querySelector("#frArtistFilterSummary");
+    const syncNewReleasesFilterMeta = () => {
+        if (frFilterSummaryEl) {
+            const rt = followedReleasesConfig.releaseTypes || {};
+            let active = 0;
+            if (rt.album === false) active++;
+            if (rt.single === false) active++;
+            if (rt.compilation === false) active++;
+            if (followedReleasesConfig.includeAppearsOn === false) active++;
+            else if (followedReleasesConfig.includeAppearsOnCompilations && rt.compilation !== false) active++;
+            Object.values(followedReleasesConfig.versions || {}).forEach(v => { if (v && v !== 'all') active++; });
+            if (Array.isArray(followedReleasesConfig.keywords) && followedReleasesConfig.keywords.length > 0) active++;
+            frFilterSummaryEl.textContent = active > 0 ? `${active} active` : '';
+        }
+        if (frArtistFilterSummaryEl) {
+            const count = Array.isArray(followedReleasesConfig.selectedArtists) ? followedReleasesConfig.selectedArtists.length : 0;
+            frArtistFilterSummaryEl.textContent = count > 0
+                ? `${count} ${followedReleasesConfig.artistFilterMode === 'include' ? 'included' : 'excluded'}`
+                : '';
+        }
+    };
+    syncNewReleasesFilterMeta();
+
     const configFollowedReleasesFilterBtn = modalContainer.querySelector("#configFollowedReleasesFilterBtn");
     if (configFollowedReleasesFilterBtn) {
         configFollowedReleasesFilterBtn.addEventListener("click", () => {
-            showFollowedReleasesFilterModal();
+            showFollowedReleasesFilterModal(syncNewReleasesFilterMeta);
         });
     }
 
     const configArtistFilterBtn = modalContainer.querySelector("#configArtistFilterBtn");
     if (configArtistFilterBtn) {
         configArtistFilterBtn.addEventListener("click", () => {
-            showArtistFilterModal();
+            showArtistFilterModal(syncNewReleasesFilterMeta);
         });
     }
 
@@ -26507,6 +27119,7 @@
     const newReleasesLimitSelect = modalContainer.querySelector("#newReleasesLimitSelect");
     const followedReleasesDateModeSelect = modalContainer.querySelector("#followedReleasesDateModeSelect");
     const followedReleasesLimitSelect = modalContainer.querySelector("#followedReleasesLimitSelect");
+    const keepFullAlbumTracklistsToggle = modalContainer.querySelector("#keepFullAlbumTracklistsToggle");
 
     setDedicatedCoversToggle.addEventListener("change", () => {
         setDedicatedPlaylistCovers = setDedicatedCoversToggle.checked;
@@ -26546,6 +27159,11 @@
     followedReleasesLimitSelect.value = followedReleasesAlbumLimit;
     followedReleasesLimitSelect.addEventListener("change", () => {
         followedReleasesAlbumLimit = followedReleasesLimitSelect.value;
+        saveSettings();
+    });
+
+    keepFullAlbumTracklistsToggle?.addEventListener("change", () => {
+        followedReleasesConfig.keepFullAlbumTracklists = keepFullAlbumTracklistsToggle.checked;
         saveSettings();
     });
   }
@@ -77752,8 +78370,30 @@ shadowRoot.innerHTML = `
         }
     
         const releaseDateMode = followedReleasesConfig.releaseDateMode || 'standard';
-        const useTrueReleaseDate = releaseDateMode === 'trueFilterSort' || releaseDateMode === 'trueSortOnly';
-        const filterByTrueDate = releaseDateMode === 'trueFilterSort';
+        const isCompAppearsOnTrueDate = releaseDateMode === 'trueCompAppearsOn';
+        const useTrueReleaseDate = releaseDateMode === 'trueFilterSort' || releaseDateMode === 'trueSortOnly' || isCompAppearsOnTrueDate;
+        const filterByTrueDate = releaseDateMode === 'trueFilterSort' || isCompAppearsOnTrueDate;
+        const frReleaseTypes = {
+            album: followedReleasesConfig.releaseTypes?.album !== false,
+            single: followedReleasesConfig.releaseTypes?.single !== false,
+            compilation: followedReleasesConfig.releaseTypes?.compilation !== false
+        };
+        if (!frReleaseTypes.album && !frReleaseTypes.single && !frReleaseTypes.compilation) {
+            frReleaseTypes.album = frReleaseTypes.single = frReleaseTypes.compilation = true;
+        }
+        const includeAppearsOn = followedReleasesConfig.includeAppearsOn !== false;
+        const includeAppearsOnCompilations = Boolean(followedReleasesConfig.includeAppearsOnCompilations) && frReleaseTypes.compilation;
+        const keepFullAlbumTracklists = Boolean(followedReleasesConfig.keepFullAlbumTracklists);
+        const hasFormatFilter = !frReleaseTypes.album || !frReleaseTypes.single || !frReleaseTypes.compilation;
+        const hasReleaseTypeFilters = hasFormatFilter || !includeAppearsOn || includeAppearsOnCompilations;
+
+        const getReleaseFormatBucket = (rawType) => {
+            const t = String(rawType || 'album').toLowerCase();
+            if (t === 'compilation') return 'compilation';
+            if (t === 'single' || t === 'ep') return 'single';
+            return 'album';
+        };
+        const isAllowedReleaseFormat = (rawType) => Boolean(frReleaseTypes[getReleaseFormatBucket(rawType)]);
 
         const getAlbumReleaseDate = (dateObj) => {
             if (!dateObj) return null;
@@ -77775,8 +78415,8 @@ shadowRoot.innerHTML = `
         };
 
         const newReleasesMap = new Map();
-        
-        const BATCH_SIZE = 300;
+        const seenDiscographyUris = new Set();
+
         let compiledFrRegexes = [];
         const hasFrKeywords = followedReleasesConfig.keywords.length > 0;
         if (hasFrKeywords) {
@@ -77787,141 +78427,409 @@ shadowRoot.innerHTML = `
             });
         }
 
-        for (let i = 0; i < activeArtists.length; i += BATCH_SIZE) {
-            const artistBatch = activeArtists.slice(i, i + BATCH_SIZE);
-            updateProgress(`Scanning...`);
+        const dateLimitMs = dateLimit.getTime();
+        const nowMs = Date.now();
+        const cacheableCutoffMs = Math.min(dateLimitMs, nowMs - 180 * 86400000);
+        const waterfallRefreshCutoffMs = nowMs - 30 * 86400000;
+        const artistNameById = new Map(activeArtists.map(a => [a.id, a.name || '']));
+        const runAlbumMetaMap = new Map();
 
-            const batchPromises = artistBatch.map(artist => {
-                const variables = { uri: artist.uri, order: "DATE_DESC", offset: 0, limit: 20 };
-                return GraphQL.Request(GraphQL.Definitions.queryArtistDiscographyAll, variables)
-                    .catch(err => {
-                        console.warn(`Failed to fetch discography for ${artist.name}`, err);
-                        return null;
-                    });
+        const normalizeExt9Date = (rawDate) => {
+            if (!rawDate) return null;
+            const s = String(rawDate).trim();
+            if (/^\d{4}$/.test(s)) return `${s}-01-01`;
+            if (/^\d{4}-\d{2}$/.test(s)) return `${s}-01`;
+            return s;
+        };
+
+        const getRunOrCachedAlbumMeta = (albumId) => runAlbumMetaMap.get(albumId) || followedReleasesAlbumMetaCache.get(albumId) || null;
+
+        const storeAlbumMeta = (albumId, meta) => {
+            if (!meta) return;
+            const normDate = normalizeExt9Date(meta.releaseDate);
+            const dateMs = normDate ? new Date(normDate).getTime() : NaN;
+            const normalized = {
+                name: meta.name || '',
+                albumType: meta.albumType || 'album',
+                releaseDate: normDate,
+                datePrecision: meta.datePrecision || (normDate ? inferDatePrecision(normDate) : null),
+                dateMs,
+                artists: Array.isArray(meta.artists) ? meta.artists : [],
+                trackUris: Array.isArray(meta.trackUris) ? meta.trackUris : null
+            };
+            runAlbumMetaMap.set(albumId, normalized);
+            if (!isNaN(dateMs) && dateMs < cacheableCutoffMs) {
+                followedReleasesAlbumMetaCache.set(albumId, {
+                    name: normalized.name,
+                    albumType: normalized.albumType,
+                    releaseDate: normalized.releaseDate,
+                    datePrecision: normalized.datePrecision,
+                    dateMs: normalized.dateMs,
+                    artists: normalized.artists
+                });
+            }
+        };
+
+        const fetchMissingAlbumMetas = async (albumIds, progressLabel = null) => {
+            const uncachedUris = [];
+            for (const albumId of albumIds) {
+                if (!runAlbumMetaMap.has(albumId) && !followedReleasesAlbumMetaCache.has(albumId)) {
+                    uncachedUris.push(`spotify:album:${albumId}`);
+                }
+            }
+            if (uncachedUris.length === 0) return;
+            if (progressLabel) updateProgress(`${progressLabel} 0%`);
+            const fetchedMeta = await fetchAlbumMetadataBatch(uncachedUris, {
+                concurrency: 12,
+                batchSize: 500,
+                onProgress: progressLabel ? (done, total) => updateProgress(`${progressLabel} ${Math.round((done / total) * 100)}%`) : null
+            });
+            for (const [albumId, meta] of fetchedMeta) {
+                storeAlbumMeta(albumId, meta);
+            }
+        };
+
+        const registerPrimaryRelease = (uri, albumData, artistName) => {
+            const existing = newReleasesMap.get(uri);
+            if (existing) {
+                existing._fromDiscography = true;
+                existing._isAppearsOn = false;
+                if (albumData._trackUris?.length && !existing._trackUris?.length) existing._trackUris = albumData._trackUris;
+                if (artistName && (!existing._releaseArtistName || artistName.localeCompare(existing._releaseArtistName) < 0)) {
+                    existing._releaseArtistName = artistName;
+                }
+            } else {
+                newReleasesMap.set(uri, {
+                    ...albumData,
+                    uri,
+                    _fromDiscography: true,
+                    _isAppearsOn: false,
+                    _releaseArtistName: artistName
+                });
+            }
+        };
+
+        let fallbackArtists = [];
+        const metaClient = getMetadataClient();
+
+        if (metaClient) {
+            updateProgress(activeArtists.length > 250 ? "Scan 0%" : "Scanning...");
+            const failedArtistUris = new Set();
+            const discoByArtist = await fetchArtistDiscographyBatchEsperanto(activeArtists.map(a => a.uri), {
+                concurrency: 8,
+                batchSize: 250,
+                includeAppearsOn,
+                maxAppearsOn: 50,
+                forceFresh: true,
+                freshCooldownMs: 60000,
+                onProgress: activeArtists.length > 250
+                    ? (done, total) => updateProgress(`Scan ${Math.round((done / total) * 100)}%`)
+                    : null,
+                failedUrisOut: failedArtistUris
             });
 
-            const batchResponses = await Promise.all(batchPromises);
+            if (discoByArtist.size === 0 && activeArtists.length > 0) {
+                fallbackArtists = activeArtists;
+            } else {
+                if (failedArtistUris.size > 0) {
+                    fallbackArtists = activeArtists.filter(a => failedArtistUris.has(a.uri));
+                }
 
-            for (const response of batchResponses) {
-                if (!response || response.errors || !response.data?.artistUnion) continue;
-                
-                const releases = response.data.artistUnion.discography?.all?.items;
-                if (releases) {
-                    for (const release of releases) {
-                        const album = release.releases?.items?.[0];
-                        if (!album) continue;
-                        
-                        if (hasFrKeywords && followedReleasesConfig.filterMode === 'exclude' && followedReleasesConfig.filterAlbum && album.name) {
-                            const albumMatches = compiledFrRegexes.some(regex => regex.test(album.name));
-                            if (albumMatches) continue; 
+                const cursors = [];
+                for (const [artistId, disco] of discoByArtist) {
+                    for (const id of disco.albums) seenDiscographyUris.add(`spotify:album:${id}`);
+                    for (const id of disco.singles) seenDiscographyUris.add(`spotify:album:${id}`);
+                    for (const id of disco.compilations) seenDiscographyUris.add(`spotify:album:${id}`);
+
+                    const artistName = artistNameById.get(artistId) || '';
+                    if (frReleaseTypes.album && disco.albums.length > 0) cursors.push({ artistName, arr: disco.albums, next: 0, oldStreak: 0, done: false });
+                    if (frReleaseTypes.single && disco.singles.length > 0) cursors.push({ artistName, arr: disco.singles, next: 0, oldStreak: 0, done: false });
+                    if (frReleaseTypes.compilation && disco.compilations.length > 0) cursors.push({ artistName, arr: disco.compilations, next: 0, oldStreak: 0, done: false });
+                }
+
+                let wave = 0;
+                const INIT_DEPTH = 3;
+                const STOP_STREAK = 3;
+                const WAVE_STEP = 5;
+                while (true) {
+                    const waveIds = new Set();
+                    const take = wave === 0 ? INIT_DEPTH : WAVE_STEP;
+                    for (const c of cursors) {
+                        if (c.done) continue;
+                        const end = Math.min(c.arr.length, c.next + take);
+                        for (let i = c.next; i < end; i++) waveIds.add(c.arr[i]);
+                        c._end = end;
+                    }
+                    if (waveIds.size === 0) break;
+
+                    await fetchMissingAlbumMetas(waveIds, wave === 0 ? "Check" : null);
+
+                    let anyActive = false;
+                    for (const c of cursors) {
+                        if (c.done) continue;
+                        for (let i = c.next; i < c._end; i++) {
+                            const albumId = c.arr[i];
+                            const meta = getRunOrCachedAlbumMeta(albumId);
+                            if (meta && !isNaN(meta.dateMs) && meta.dateMs >= dateLimitMs) {
+                                c.oldStreak = 0;
+                                if (!isAllowedReleaseFormat(meta.albumType)) continue;
+                                if (hasFrKeywords && followedReleasesConfig.filterMode === 'exclude' && followedReleasesConfig.filterAlbum && meta.name) {
+                                    if (compiledFrRegexes.some(regex => regex.test(meta.name))) continue;
+                                }
+                                registerPrimaryRelease(`spotify:album:${albumId}`, {
+                                    name: meta.name || '',
+                                    type: meta.albumType || 'album',
+                                    date: { isoString: meta.releaseDate, precision: meta.datePrecision || inferDatePrecision(meta.releaseDate) },
+                                    _trackUris: meta.trackUris || null
+                                }, c.artistName);
+                            } else {
+                                c.oldStreak++;
+                            }
                         }
+                        c.next = c._end;
+                        if (c.oldStreak >= STOP_STREAK || c.next >= c.arr.length) c.done = true;
+                        else anyActive = true;
+                    }
+                    wave++;
+                    if (!anyActive) break;
+                }
 
-                        const albumDate = getAlbumReleaseDate(album?.date);
-                        if (albumDate) {
-                            const releaseDate = new Date(albumDate);
-                            if (!isNaN(releaseDate.getTime()) && releaseDate >= dateLimit) {
-                                newReleasesMap.set(album.uri, album);
+                if (includeAppearsOn) {
+                    const appearsOnCandidates = new Map();
+                    for (const [artistId, disco] of discoByArtist) {
+                        const fallbackName = artistNameById.get(artistId) || '';
+                        for (const albumId of disco.appearsOn) {
+                            const uri = `spotify:album:${albumId}`;
+                            if (seenDiscographyUris.has(uri) || newReleasesMap.has(uri)) continue;
+                            const existing = appearsOnCandidates.get(albumId);
+                            if (!existing) {
+                                appearsOnCandidates.set(albumId, { uri, fallbackArtistName: fallbackName });
+                            } else if (fallbackName && (!existing.fallbackArtistName || fallbackName.localeCompare(existing.fallbackArtistName) < 0)) {
+                                existing.fallbackArtistName = fallbackName;
+                            }
+                        }
+                    }
+
+                    if (appearsOnCandidates.size > 0) {
+                        await fetchMissingAlbumMetas(appearsOnCandidates.keys(), "Meta");
+
+                        for (const [albumId, cand] of appearsOnCandidates) {
+                            const meta = getRunOrCachedAlbumMeta(albumId);
+                            if (!meta?.releaseDate || meta.datePrecision === 'year') continue;
+
+                            const bucket = getReleaseFormatBucket(meta.albumType);
+                            if (bucket === 'compilation' ? !includeAppearsOnCompilations : !frReleaseTypes[bucket]) continue;
+
+                            if (hasFrKeywords && followedReleasesConfig.filterMode === 'exclude' && followedReleasesConfig.filterAlbum && meta.name) {
+                                if (compiledFrRegexes.some(regex => regex.test(meta.name))) continue;
+                            }
+
+                            if (isNaN(meta.dateMs) || meta.dateMs < dateLimitMs) continue;
+
+                            if (!newReleasesMap.has(cand.uri)) {
+                                newReleasesMap.set(cand.uri, {
+                                    uri: cand.uri,
+                                    name: meta.name || '',
+                                    type: meta.albumType || 'album',
+                                    date: { isoString: meta.releaseDate, precision: meta.datePrecision || inferDatePrecision(meta.releaseDate) },
+                                    _fromDiscography: false,
+                                    _isAppearsOn: true,
+                                    _releaseArtistName: meta.artists?.[0] || cand.fallbackArtistName || '',
+                                    _trackUris: meta.trackUris || null
+                                });
                             }
                         }
                     }
                 }
             }
-            await new Promise(resolve => setTimeout(resolve, 200));
+        } else {
+            fallbackArtists = activeArtists;
+        }
+
+        if (fallbackArtists.length > 0) {
+            const GQL_CONCURRENCY = 20;
+            const GQL_TIMEOUT_MS = 12000;
+            let nextFbIdx = 0;
+            let doneFb = 0;
+            let gqlPauseUntil = 0;
+
+            const gqlWorker = async () => {
+                while (nextFbIdx < fallbackArtists.length) {
+                    const artist = fallbackArtists[nextFbIdx++];
+                    let response = null;
+                    for (let attempt = 0; attempt < 3; attempt++) {
+                        const waitMs = gqlPauseUntil - Date.now();
+                        if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
+                        let timerId;
+                        try {
+                            const reqPromise = GraphQL.Request(GraphQL.Definitions.queryArtistDiscographyAll, {
+                                uri: artist.uri, order: "DATE_DESC", offset: 0, limit: 20
+                            });
+                            response = await Promise.race([
+                                reqPromise,
+                                new Promise((_, rej) => { timerId = setTimeout(() => rej(new Error("GraphQL timeout")), GQL_TIMEOUT_MS); })
+                            ]);
+                            break;
+                        } catch (err) {
+                            const is429 = err?.status === 429 || err?.response?.status === 429;
+                            if (is429 && attempt < 2) {
+                                const retryMs = Math.max(2000, Math.min(10000, Number(err?.retryAfter) || (2500 * (attempt + 1))));
+                                gqlPauseUntil = Math.max(gqlPauseUntil, Date.now() + retryMs);
+                                continue;
+                            }
+                            console.warn(`Failed to fetch discography for ${artist.name}`, err);
+                            break;
+                        } finally {
+                            clearTimeout(timerId);
+                        }
+                    }
+
+                    const releases = response && !response.errors ? response.data?.artistUnion?.discography?.all?.items : null;
+                    if (releases) {
+                        for (const release of releases) {
+                            const album = release.releases?.items?.[0];
+                            if (!album?.uri) continue;
+                            seenDiscographyUris.add(album.uri);
+                            if (!isAllowedReleaseFormat(album.type)) continue;
+                            if (hasFrKeywords && followedReleasesConfig.filterMode === 'exclude' && followedReleasesConfig.filterAlbum && album.name) {
+                                if (compiledFrRegexes.some(regex => regex.test(album.name))) continue;
+                            }
+                            const albumDate = getAlbumReleaseDate(album?.date);
+                            if (albumDate) {
+                                const releaseDate = new Date(albumDate);
+                                if (!isNaN(releaseDate.getTime()) && releaseDate >= dateLimit) {
+                                    registerPrimaryRelease(album.uri, album, artist.name || '');
+                                }
+                            }
+                        }
+                    }
+
+                    doneFb++;
+                    if (fallbackArtists.length > GQL_CONCURRENCY) {
+                        updateProgress(`Scan ${Math.round((doneFb / fallbackArtists.length) * 100)}%`);
+                    }
+                }
+            };
+
+            await Promise.all(Array.from({ length: Math.min(GQL_CONCURRENCY, fallbackArtists.length) }, () => gqlWorker()));
         }
 
         const allNewReleases = Array.from(newReleasesMap.values());
         if (allNewReleases.length === 0) {
             let errorMsg = `No new releases found in ${daysDesc}.`;
-            if (hasFrKeywords) errorMsg += ` (Your keyword filters might have excluded them).`;
+            const reasons = [];
+            if (hasReleaseTypeFilters) reasons.push("release type filters");
+            if (hasFrKeywords) reasons.push("keyword filters");
+            if (reasons.length > 0) errorMsg += ` (Your ${reasons.join(' and ')} might have excluded them).`;
             throw new Error(errorMsg);
+        }
+
+        if (metaClient) {
+            const refreshNow = Date.now();
+            const recentWaterfallUris = [];
+            for (const rel of allNewReleases) {
+                const relDateStr = getAlbumReleaseDate(rel.date);
+                const relMs = relDateStr ? new Date(relDateStr).getTime() : NaN;
+                if (!isNaN(relMs) && relMs >= waterfallRefreshCutoffMs && refreshNow - (followedReleasesAlbumExpireTs.get(rel.uri) || 0) >= 60000) {
+                    recentWaterfallUris.push(rel.uri);
+                }
+            }
+            if (recentWaterfallUris.length > 0) {
+                const refreshed = await fetchAlbumMetadataBatch(recentWaterfallUris, { concurrency: 10, batchSize: 200, forceFresh: true }).catch(() => new Map());
+                const refreshedTs = Date.now();
+                for (const uri of recentWaterfallUris) {
+                    const aid = uri.split(':')[2];
+                    const freshMeta = refreshed.get(aid);
+                    if (freshMeta) {
+                        followedReleasesAlbumExpireTs.set(uri, refreshedTs);
+                        const rel = newReleasesMap.get(uri);
+                        if (rel) {
+                            if (freshMeta.name) rel.name = freshMeta.name;
+                            if (freshMeta.albumType) rel.type = freshMeta.albumType;
+                            if (freshMeta.releaseDate) {
+                                const normDate = normalizeExt9Date(freshMeta.releaseDate);
+                                rel.date = { isoString: normDate, precision: freshMeta.datePrecision || inferDatePrecision(normDate) };
+                            }
+                            if (Array.isArray(freshMeta.trackUris) && freshMeta.trackUris.length > 0) rel._trackUris = freshMeta.trackUris;
+                        }
+                    }
+                }
+            }
         }
 
         updateProgress(`Get tracks...`);
         const verifiedNewTracks = [];
 
-        const CONCURRENCY = 5;
-        let processedCount = 0;
-        
-        for (let i = 0; i < allNewReleases.length; i += CONCURRENCY) {
-            const batch = allNewReleases.slice(i, i + CONCURRENCY);
-            const results = await Promise.all(batch.map(async (albumMeta) => {
-                try {
-                    const albumId = albumMeta.uri.split(':')[2];
-                    let tracks = await getAlbumTracks(albumId, getAlbumReleaseDate(albumMeta.date), false, albumMeta.name);
-                    
-                    if (!tracks || !Array.isArray(tracks)) tracks = [];
-                    const albumTotalTracks = tracks.length;
+        const appendProcessedAlbumTracks = (albumMeta, rawTracks) => {
+            let tracks = Array.isArray(rawTracks) ? rawTracks : [];
+            const albumTotalTracks = tracks.length;
 
-                    tracks = tracks.filter(t => {
-                        const trackArtistIds = (t.artistUris || []).map(uri => uri.split(':')[2]).filter(Boolean);
-                        return trackArtistIds.some(id => followedArtistIds.has(id));
-                    });
+            const shouldKeepFullAlbum = keepFullAlbumTracklists && albumMeta._fromDiscography === true;
+            if (!shouldKeepFullAlbum) {
+                tracks = tracks.filter(t => {
+                    const trackArtistIds = (t.artistUris || []).map(uri => uri.split(':')[2]).filter(Boolean);
+                    return trackArtistIds.some(id => followedArtistIds.has(id));
+                });
+            }
 
-                    tracks = tracks.filter(t => {
-                        const trackTitle = t.name || t.songTitle || "";
-                        const trackAlbum = t.albumName || albumMeta.name || "";
-                        
-                        if (hasFrKeywords) {
-                            let matchesKeyword = false;
-                            if (followedReleasesConfig.filterTitle && compiledFrRegexes.some(r => r.test(trackTitle))) matchesKeyword = true;
-                            if (followedReleasesConfig.filterAlbum && compiledFrRegexes.some(r => r.test(trackAlbum))) matchesKeyword = true;
-                            
-                            if (followedReleasesConfig.filterMode === 'keep' && !matchesKeyword) return false;
-                            if (followedReleasesConfig.filterMode === 'exclude' && matchesKeyword) return false;
-                        }
-                        
-                        const isLive = STRICT_LIVE_REGEX.test(trackTitle) || STRICT_LIVE_REGEX.test(trackAlbum);
-                        const isRemix = STRICT_REMIX_REGEX.test(trackTitle) || STRICT_REMIX_REGEX.test(trackAlbum);
-                        const isAcoustic = STRICT_ACOUSTIC_REGEX.test(trackTitle) || STRICT_ACOUSTIC_REGEX.test(trackAlbum);
-                        const isInstrumental = STRICT_INSTRUMENTAL_REGEX.test(trackTitle) || STRICT_INSTRUMENTAL_REGEX.test(trackAlbum);
-                        
-                        const { live, remix, acoustic, instrumental } = followedReleasesConfig.versions;
-                        
-                        if (live === 'exclude' && isLive) return false;
-                        if (remix === 'exclude' && isRemix) return false;
-                        if (acoustic === 'exclude' && isAcoustic) return false;
-                        if (instrumental === 'exclude' && isInstrumental) return false;
-                        
-                        const onlyReqs = [];
-                        if (live === 'require') onlyReqs.push(isLive);
-                        if (remix === 'require') onlyReqs.push(isRemix);
-                        if (acoustic === 'require') onlyReqs.push(isAcoustic);
-                        if (instrumental === 'require') onlyReqs.push(isInstrumental);
-                        
-                        if (onlyReqs.length > 0 && !onlyReqs.some(Boolean)) {
-                            return false;
-                        }
-                        
-                        return true;
-                    });
+            tracks = tracks.filter(t => {
+                const trackTitle = t.name || t.songTitle || "";
+                const trackAlbum = t.albumName || albumMeta.name || "";
 
-                    if (!useTrueReleaseDate && followedReleasesAlbumLimit !== 'all') {
-                        const limit = parseInt(followedReleasesAlbumLimit, 10);
-                        if (!isNaN(limit)) tracks = tracks.slice(0, limit);
-                    }
-                    
-                    return tracks.map(t => ({
-                        track: t,
-                        albumMeta: albumMeta,
-                        albumTotalTracks
-                    }));
-                } catch (e) { return []; }
-            }));
-            
-            results.flat().forEach(item => {
-                const t = item.track;
-                const meta = item.albumMeta;
-                const albumId = meta.uri.split(':')[2];
+                if (hasFrKeywords) {
+                    let matchesKeyword = false;
+                    if (followedReleasesConfig.filterTitle && compiledFrRegexes.some(r => r.test(trackTitle))) matchesKeyword = true;
+                    if (followedReleasesConfig.filterAlbum && compiledFrRegexes.some(r => r.test(trackAlbum))) matchesKeyword = true;
+
+                    if (followedReleasesConfig.filterMode === 'keep' && !matchesKeyword) return false;
+                    if (followedReleasesConfig.filterMode === 'exclude' && matchesKeyword) return false;
+                }
+
+                const isLive = STRICT_LIVE_REGEX.test(trackTitle) || STRICT_LIVE_REGEX.test(trackAlbum);
+                const isRemix = STRICT_REMIX_REGEX.test(trackTitle) || STRICT_REMIX_REGEX.test(trackAlbum);
+                const isAcoustic = STRICT_ACOUSTIC_REGEX.test(trackTitle) || STRICT_ACOUSTIC_REGEX.test(trackAlbum);
+                const isInstrumental = STRICT_INSTRUMENTAL_REGEX.test(trackTitle) || STRICT_INSTRUMENTAL_REGEX.test(trackAlbum);
+
+                const { live, remix, acoustic, instrumental } = followedReleasesConfig.versions;
+
+                if (live === 'exclude' && isLive) return false;
+                if (remix === 'exclude' && isRemix) return false;
+                if (acoustic === 'exclude' && isAcoustic) return false;
+                if (instrumental === 'exclude' && isInstrumental) return false;
+
+                const onlyReqs = [];
+                if (live === 'require') onlyReqs.push(isLive);
+                if (remix === 'require') onlyReqs.push(isRemix);
+                if (acoustic === 'require') onlyReqs.push(isAcoustic);
+                if (instrumental === 'require') onlyReqs.push(isInstrumental);
+
+                if (onlyReqs.length > 0 && !onlyReqs.some(Boolean)) {
+                    return false;
+                }
+
+                return true;
+            });
+
+            if (!useTrueReleaseDate && followedReleasesAlbumLimit !== 'all') {
+                const limit = parseInt(followedReleasesAlbumLimit, 10);
+                if (!isNaN(limit)) tracks = tracks.slice(0, limit);
+            }
+
+            const albumId = albumMeta.uri.split(':')[2];
+            const albumReleaseDate = getAlbumReleaseDate(albumMeta.date);
+            const albumReleasePrecision = getAlbumDatePrecision(albumMeta.date, albumReleaseDate);
+            const albumType = albumMeta.type || 'album';
+
+            for (const t of tracks) {
                 const trackId = t.uri.split(':')[2];
-                const albumReleaseDate = getAlbumReleaseDate(meta.date) || t.releaseDate;
-                const albumReleasePrecision = getAlbumDatePrecision(meta.date, albumReleaseDate);
+                const finalReleaseDate = albumReleaseDate || t.releaseDate;
                 const artists = t.track?.artists || (t.artistUris || []).map((u, idx) => ({ id: u.split(':')[2], name: (t.allArtists || "").split(', ')[idx] || 'Unknown' }));
-                const albumName = t.albumName || meta.name || '';
-                const albumType = meta.type || 'album';
+                const albumName = t.albumName || albumMeta.name || '';
                 const trackNumber = t.trackNumber || (t.track?.track_number) || 0;
                 const discNumber = t.discNumber || (t.track?.disc_number) || 1;
-                
-                const adapted = {
+                const extIds = t.external_ids || t.track?.external_ids || {};
+
+                verifiedNewTracks.push({
                     uri: t.uri,
                     id: trackId,
                     trackId,
@@ -77938,34 +78846,128 @@ shadowRoot.innerHTML = `
                     allArtists: t.allArtists || artists.map(a => a.name).join(', '),
                     playCount: t.playCount,
                     _playCountChecked: !!t._playCountFromGql,
+                    _isAppearsOn: Boolean(albumMeta._isAppearsOn),
+                    _releaseArtistName: albumMeta._releaseArtistName || (artists[0] && artists[0].name) || '',
                     albumId,
                     albumName,
                     albumType,
-                    releaseDate: albumReleaseDate,
+                    releaseDate: finalReleaseDate,
                     releaseDatePrecision: albumReleasePrecision,
+                    external_ids: extIds,
+                    track: { external_ids: extIds },
                     album: {
                         id: albumId,
                         name: albumName,
-                        release_date: albumReleaseDate,
+                        release_date: finalReleaseDate,
                         release_date_precision: albumReleasePrecision,
                         album_type: albumType,
-                        total_tracks: item.albumTotalTracks || 0
+                        total_tracks: albumTotalTracks || 0
                     }
-                };
-                verifiedNewTracks.push(adapted);
-            });
-            
-            processedCount += batch.length;
-            updateProgress(`Tracks ${Math.round((processedCount / allNewReleases.length) * 100)}%`);
+                });
+            }
+        };
+
+        const esperantoTrackUris = [];
+        for (const rel of allNewReleases) {
+            if (Array.isArray(rel._trackUris) && rel._trackUris.length > 0) {
+                for (const u of rel._trackUris) esperantoTrackUris.push(u);
+            }
+        }
+
+        let ext10TrackMap = new Map();
+        if (metaClient && esperantoTrackUris.length > 0) {
+            try {
+                ext10TrackMap = await fetchCoreMetadataBatch(esperantoTrackUris, {
+                    skipIdb: true,
+                    concurrency: 10,
+                    batchSize: 500,
+                    onProgress: (pct) => updateProgress(`Tracks ${pct}%`)
+                });
+            } catch (e) {
+                console.warn("[Sort-Play] Esperanto batch track metadata failed, falling back to getAlbumTracks", e);
+                ext10TrackMap = new Map();
+            }
+        }
+
+        const fallbackTrackAlbums = [];
+        for (const albumMeta of allNewReleases) {
+            const uris = albumMeta._trackUris;
+            if (Array.isArray(uris) && uris.length > 0 && ext10TrackMap.size > 0) {
+                const builtTracks = [];
+                let complete = true;
+                const albumReleaseDate = getAlbumReleaseDate(albumMeta.date);
+                for (let idx = 0; idx < uris.length; idx++) {
+                    const uri = uris[idx];
+                    const cm = ext10TrackMap.get(uri);
+                    if (!cm || !cm.name || !Array.isArray(cm.artists) || cm.artists.length === 0 || cm.duration_ms == null) {
+                        complete = false;
+                        break;
+                    }
+                    const artists = cm.artists.map(a => ({
+                        id: a.id || (a.uri ? a.uri.split(':')[2] : null),
+                        name: a.name || 'Unknown',
+                        uri: a.uri || (a.id ? `spotify:artist:${a.id}` : null)
+                    }));
+                    builtTracks.push({
+                        uri,
+                        name: cm.name,
+                        songTitle: cm.name,
+                        albumName: albumMeta.name || cm.album?.name || '',
+                        artistUris: artists.map(a => a.uri).filter(Boolean),
+                        allArtists: artists.map(a => a.name).join(', '),
+                        durationMilis: cm.duration_ms || 0,
+                        durationMs: cm.duration_ms || 0,
+                        trackNumber: cm.trackNumber || (idx + 1),
+                        discNumber: cm.discNumber || 1,
+                        playCount: "N/A",
+                        _playCountFromGql: false,
+                        releaseDate: albumReleaseDate || cm.releaseDate || null,
+                        external_ids: cm.external_ids || {},
+                        track: {
+                            artists,
+                            track_number: cm.trackNumber || (idx + 1),
+                            disc_number: cm.discNumber || 1,
+                            external_ids: cm.external_ids || {}
+                        }
+                    });
+                }
+                if (complete) {
+                    appendProcessedAlbumTracks(albumMeta, builtTracks);
+                    continue;
+                }
+            }
+            fallbackTrackAlbums.push(albumMeta);
+        }
+
+        if (fallbackTrackAlbums.length > 0) {
+            const CONCURRENCY = 5;
+            let processedCount = 0;
+            for (let i = 0; i < fallbackTrackAlbums.length; i += CONCURRENCY) {
+                const batch = fallbackTrackAlbums.slice(i, i + CONCURRENCY);
+                const results = await Promise.all(batch.map(async (albumMeta) => {
+                    try {
+                        const albumId = albumMeta.uri.split(':')[2];
+                        const tracks = await getAlbumTracks(albumId, getAlbumReleaseDate(albumMeta.date), false, albumMeta.name);
+                        return { albumMeta, tracks };
+                    } catch {
+                        return { albumMeta, tracks: [] };
+                    }
+                }));
+                for (const { albumMeta, tracks } of results) {
+                    appendProcessedAlbumTracks(albumMeta, tracks);
+                }
+                processedCount += batch.length;
+                updateProgress(`Tracks ${Math.round((processedCount / fallbackTrackAlbums.length) * 100)}%`);
+            }
         }
         
-        updateProgress("Deduplicating...");
+        updateProgress("Dedup...");
         const trackGroups = new Map();
 
         const getFirstWord = (title) => {
             if (!title) return "";
-            const match = title.toLowerCase().match(/[a-z0-9]+/);
-            return match ? match[0] : "";
+            const match = title.toLowerCase().match(/[\p{L}\p{N}]+/u);
+            return match ? match[0] : title.toLowerCase().trim();
         };
 
         for (const track of verifiedNewTracks) {
@@ -77983,12 +78985,14 @@ shadowRoot.innerHTML = `
 
         const finalDeduplicatedTracks = [];
 
-        const getTypeScore = (type) => {
-            const t = (type || '').toLowerCase();
-            if (t === 'album') return 3;
-            if (t === 'compilation') return 2;
-            if (t === 'single') return 1;
-            return 0;
+        const getTypeScore = (track) => {
+            const t = (track.album?.album_type || track.albumType || '').toLowerCase();
+            let base = 0;
+            if (t === 'album') base = 4;
+            else if (t === 'ep') base = 3;
+            else if (t === 'single') base = 2;
+            else if (t === 'compilation') base = 1;
+            return track._isAppearsOn ? base : base + 10;
         };
 
         for (const group of trackGroups.values()) {
@@ -78009,8 +79013,8 @@ shadowRoot.innerHTML = `
             }
 
             group.sort((a, b) => {
-                const scoreA = getTypeScore(a.album.album_type);
-                const scoreB = getTypeScore(b.album.album_type);
+                const scoreA = getTypeScore(a);
+                const scoreB = getTypeScore(b);
                 if (scoreA !== scoreB) {
                     return scoreB - scoreA;
                 }
@@ -78037,24 +79041,47 @@ shadowRoot.innerHTML = `
         console.log(`Followed Releases: Verified ${verifiedNewTracks.length} tracks, deduplicated to ${genuinelyNewTracks.length} tracks.`);
 
         if (useTrueReleaseDate && genuinelyNewTracks.length > 0) {
-            updateProgress("True Date 0%");
-            genuinelyNewTracks = await processTrueReleaseDatesConcurrently(genuinelyNewTracks, (progress) => {
-                updateProgress(`True Date ${progress}%`);
+            const isCompOrAppearsOnTrack = (t) => Boolean(t._isAppearsOn) || String(t.album?.album_type || t.albumType || '').toLowerCase() === 'compilation';
+            const targetedIndices = [];
+            const targetedTracks = [];
+            genuinelyNewTracks.forEach((track, idx) => {
+                if (!isCompAppearsOnTrueDate || isCompOrAppearsOnTrack(track)) {
+                    targetedIndices.push(idx);
+                    targetedTracks.push(track);
+                }
             });
 
-            genuinelyNewTracks = genuinelyNewTracks.map(track => {
-                let effDate = track.trueReleaseDate || track.album?.release_date || track.releaseDate || null;
-                let effPrec = track.trueReleaseDatePrecision || track.releaseDatePrecision || inferDatePrecision(effDate);
-                if (track._earliestGroupDate && isStrictlyEarlierDate(track._earliestGroupDate, track._earliestGroupPrecision, effDate, effPrec)) {
-                    effDate = track._earliestGroupDate;
-                    effPrec = track._earliestGroupPrecision;
-                }
-                return { ...track, _effectiveReleaseDate: effDate, _effectiveReleasePrecision: effPrec };
-            });
+            if (targetedTracks.length > 0) {
+                updateProgress("True Date 0%");
+                const resolvedTargeted = await processTrueReleaseDatesConcurrently(targetedTracks, (progress) => {
+                    updateProgress(`True Date ${progress}%`);
+                });
+                const updatedTracks = genuinelyNewTracks.map(track => ({
+                    ...track,
+                    _effectiveReleaseDate: track.album?.release_date || track.releaseDate || null,
+                    _effectiveReleasePrecision: track.album?.release_date_precision || track.releaseDatePrecision || inferDatePrecision(track.album?.release_date || track.releaseDate || null)
+                }));
+                targetedIndices.forEach((origIdx, i) => {
+                    const track = resolvedTargeted[i];
+                    let effDate = track.trueReleaseDate || track.album?.release_date || track.releaseDate || null;
+                    let effPrec = track.trueReleaseDatePrecision || track.releaseDatePrecision || inferDatePrecision(effDate);
+                    if (track._earliestGroupDate && isStrictlyEarlierDate(track._earliestGroupDate, track._earliestGroupPrecision, effDate, effPrec)) {
+                        effDate = track._earliestGroupDate;
+                        effPrec = track._earliestGroupPrecision;
+                    }
+                    updatedTracks[origIdx] = { ...track, _trueDateChecked: true, _effectiveReleaseDate: effDate, _effectiveReleasePrecision: effPrec };
+                });
+                genuinelyNewTracks = updatedTracks;
+            } else {
+                genuinelyNewTracks.forEach(track => {
+                    track._effectiveReleaseDate = track.album?.release_date || track.releaseDate || null;
+                });
+            }
 
             if (filterByTrueDate) {
                 const dateLimitMs = dateLimit.getTime();
                 genuinelyNewTracks = genuinelyNewTracks.filter(track => {
+                    if (isCompAppearsOnTrueDate && !track._trueDateChecked) return true;
                     const dTime = track._effectiveReleaseDate ? new Date(track._effectiveReleaseDate).getTime() : NaN;
                     if (isNaN(dTime)) return true;
                     return dTime >= dateLimitMs;
@@ -78098,6 +79125,7 @@ shadowRoot.innerHTML = `
             let errorMsg = "No genuinely new tracks found after verification and deduplication.";
             const hasVersionFilters = Object.values(followedReleasesConfig.versions).some(val => val !== 'all');
             const filterReasons = [];
+            if (hasReleaseTypeFilters) filterReasons.push("release type filters");
             if (hasFrKeywords || hasVersionFilters) filterReasons.push("keyword/version filters");
             if (filterByTrueDate) filterReasons.push("True Release Date filter");
             if (filterReasons.length > 0) errorMsg += ` (Your ${filterReasons.join(' and ')} might have excluded them).`;
@@ -78118,8 +79146,8 @@ shadowRoot.innerHTML = `
                 return dateB - dateA;
             }
 
-            const artistA = (a.artists && a.artists[0] && a.artists[0].name) || '';
-            const artistB = (b.artists && b.artists[0] && b.artists[0].name) || '';
+            const artistA = a._releaseArtistName || (a.artists && a.artists[0] && a.artists[0].name) || '';
+            const artistB = b._releaseArtistName || (b.artists && b.artists[0] && b.artists[0].name) || '';
             const artistCompare = artistA.localeCompare(artistB);
             if (artistCompare !== 0) {
                 return artistCompare;
@@ -78130,6 +79158,11 @@ shadowRoot.innerHTML = `
             const albumCompare = albumNameA.localeCompare(albumNameB);
             if (albumCompare !== 0) {
                 return albumCompare; 
+            }
+
+            const albumIdCompare = String(a.albumId || '').localeCompare(String(b.albumId || ''));
+            if (albumIdCompare !== 0) {
+                return albumIdCompare;
             }
 
             const discA = a.disc_number || 1;
@@ -78145,15 +79178,19 @@ shadowRoot.innerHTML = `
         const playlistName = "New Releases: Followed";
         const dateModeDesc = releaseDateMode === 'trueFilterSort'
             ? 'filtered & sorted by true release date'
-            : (releaseDateMode === 'trueSortOnly' ? 'sorted by true release date' : 'sorted by release date');
+            : (releaseDateMode === 'trueSortOnly'
+                ? 'sorted by true release date'
+                : (isCompAppearsOnTrueDate
+                    ? 'with true release date filtering on compilations & appears on'
+                    : 'sorted by release date'));
         let playlistDescription = `All new releases from artists you follow from ${daysDesc} (since ${dateLimit.toLocaleDateString(undefined, { timeZone: 'UTC' })}), ${dateModeDesc}.`;
         const hasVersionFilters = Object.values(followedReleasesConfig.versions).some(val => val !== 'all');
-        if (hasFrKeywords && hasVersionFilters) {
-            playlistDescription += ` (Filtered by keywords & versions).`;
-        } else if (hasFrKeywords) {
-            playlistDescription += ` (Filtered by keywords).`;
-        } else if (hasVersionFilters) {
-            playlistDescription += ` (Filtered by versions).`;
+        const activeFilterNotes = [];
+        if (hasReleaseTypeFilters) activeFilterNotes.push('release types');
+        if (hasFrKeywords) activeFilterNotes.push('keywords');
+        if (hasVersionFilters) activeFilterNotes.push('versions');
+        if (activeFilterNotes.length > 0) {
+            playlistDescription += ` (Filtered by ${activeFilterNotes.join(', ')}).`;
         }
         playlistDescription += ` Created by Sort-Play.`;
         
